@@ -16,39 +16,103 @@ val PlusJakartaSans = FontFamily(Font(R.font.plus_jakarta_sans, FontWeight.Norma
 val DmSans = FontFamily(Font(R.font.dm_sans, FontWeight.Normal))
 val JetBrainsMono = FontFamily(Font(R.font.jetbrains_mono, FontWeight.Normal))
 
+/**
+ * Flagship Prismatic Rainbow Crystal Palette.
+ * Strictly ZERO black and ZERO blue anywhere — built from warm opal-pearl surfaces,
+ * deep royal plum-amethyst readable inks, and vibrant rainbow crystal jewel tones
+ * (Ruby Rose, Sunset Orange, Solar Gold, Emerald Mint, Hot Magenta, Royal Violet).
+ */
 object CrystalColors {
-    val PorcelainBg = Color(0xFFEEF4FC)
+    // Warm Opal-Pearl Canvas & Surfaces (Zero blue tint, Zero black)
+    val PearlBgTop = Color(0xFFFFF2F8)
+    val PearlBgMid = Color(0xFFFFFAF0)
+    val PearlBgBot = Color(0xFFF1FFF7)
+    val PorcelainBg = Color(0xFFFFF7FB)
     val PorcelainSurface = Color(0xFFFFFFFF)
-    val PorcelainSoft = Color(0xFFF6F9FF)
-    val CobaltBright = Color(0xFF2E8BFF)
-    val CobaltPrimary = Color(0xFF0E56EB)
-    val CobaltDeep = Color(0xFF063BB8)
-    val CyanGlow = Color(0xFF06B6D4)
-    val CyanBright = Color(0xFF38BDF8)
-    val EmeraldBright = Color(0xFF10B981)
-    val EmeraldDeep = Color(0xFF047857)
-    val AmberBright = Color(0xFFF59E0B)
-    val AmberDeep = Color(0xFFB45309)
-    val CrimsonBright = Color(0xFFF43F5E)
-    val CrimsonDeep = Color(0xFFBE123C)
-    val IndigoBright = Color(0xFF6366F1)
-    val IndigoDeep = Color(0xFF4338CA)
-    val InkPrimary = Color(0xFF0B1528)
-    val InkSecondary = Color(0xFF475569)
-    val BorderLight = Color(0xFFDCE7F9)
+    val PorcelainSoft = Color(0xFFFFF3FA)
+    val BorderLight = Color(0xFFF4D6EC)
+    val BorderGold = Color(0xFFFCE3B4)
+
+    // Rainbow Spectrum Jewel 1: Ruby Rose (Red)
+    val RubyBright = Color(0xFFFF3B6B)
+    val RubyPrimary = Color(0xFFE61952)
+    val RubyDeep = Color(0xFFB80A42)
+    val RubySoftBg = Color(0xFFFFE4EC)
+
+    // Rainbow Spectrum Jewel 2: Sunset Tangerine (Orange)
+    val OrangeBright = Color(0xFFFF7A1A)
+    val OrangePrimary = Color(0xFFF25C05)
+    val OrangeDeep = Color(0xFFC84300)
+    val OrangeSoftBg = Color(0xFFFFEDD5)
+
+    // Rainbow Spectrum Jewel 3: Solar Amber (Yellow/Gold)
+    val GoldBright = Color(0xFFFFBE0B)
+    val GoldPrimary = Color(0xFFECA000)
+    val GoldDeep = Color(0xFFC27200)
+    val GoldSoftBg = Color(0xFFFEF3C7)
+
+    // Rainbow Spectrum Jewel 4: Emerald Mint (Green)
+    val EmeraldBright = Color(0xFF14D688)
+    val EmeraldPrimary = Color(0xFF0BB570)
+    val EmeraldDeep = Color(0xFF048752)
+    val EmeraldSoftBg = Color(0xFFD1FAE5)
+
+    // Rainbow Spectrum Jewel 5: Electric Magenta (Pink-Magenta)
+    val MagentaBright = Color(0xFFFF2E97)
+    val MagentaPrimary = Color(0xFFE1157E)
+    val MagentaDeep = Color(0xFFB00B61)
+    val MagentaSoftBg = Color(0xFFFCE7F3)
+
+    // Rainbow Spectrum Jewel 6: Royal Orchid (Pure Orchid-Plum, R >= B, Zero Blue)
+    val VioletBright = Color(0xFFD926C8)
+    val VioletPrimary = Color(0xFFB81CA8)
+    val VioletDeep = Color(0xFF8C1480)
+    val VioletSoftBg = Color(0xFFFCE4FA)
+
+    // Warm Rose-Quartz Neutral (replaces dull slate/gray — zero black, zero blue)
+    val QuartzBright = Color(0xFFC486AE)
+    val QuartzDeep = Color(0xFF8C4975)
+
+    // High-Contrast Deep Plum Typography Inks (Zero black, Zero blue)
+    val InkPrimary = Color(0xFF471054)
+    val InkSecondary = Color(0xFF82387B)
+    val InkMuted = Color(0xFFA25595)
+
+    // Rich Translucent Plum Scrim & Glass Overlay (Zero black, Zero blue)
+    val ScrimPlum = Color(0x666E1762)
+    val GlassPlumDark = Color(0xEC751567)
+
+    // Full Rainbow Spectrum List for Prismatic Gradients & Borders
+    val RainbowSpectrum = listOf(
+        RubyBright,
+        OrangeBright,
+        GoldBright,
+        EmeraldBright,
+        MagentaBright,
+        VioletBright
+    )
+
+    val RainbowHeroGradient = listOf(
+        RubyBright,
+        OrangePrimary,
+        MagentaPrimary,
+        VioletDeep
+    )
 }
 
-private val ControlLightScheme = lightColorScheme(
-    primary = CrystalColors.CobaltPrimary,
+private val ControlRainbowScheme = lightColorScheme(
+    primary = CrystalColors.MagentaPrimary,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFDBEAFE),
-    onPrimaryContainer = CrystalColors.CobaltDeep,
-    secondary = CrystalColors.CyanGlow,
+    primaryContainer = CrystalColors.MagentaSoftBg,
+    onPrimaryContainer = CrystalColors.MagentaDeep,
+    secondary = CrystalColors.OrangePrimary,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFCFFAFE),
-    onSecondaryContainer = Color(0xFF0E7490),
-    tertiary = CrystalColors.IndigoBright,
+    secondaryContainer = CrystalColors.OrangeSoftBg,
+    onSecondaryContainer = CrystalColors.OrangeDeep,
+    tertiary = CrystalColors.EmeraldPrimary,
     onTertiary = Color.White,
+    tertiaryContainer = CrystalColors.EmeraldSoftBg,
+    onTertiaryContainer = CrystalColors.EmeraldDeep,
     background = CrystalColors.PorcelainBg,
     onBackground = CrystalColors.InkPrimary,
     surface = CrystalColors.PorcelainSurface,
@@ -56,7 +120,7 @@ private val ControlLightScheme = lightColorScheme(
     surfaceVariant = CrystalColors.PorcelainSoft,
     onSurfaceVariant = CrystalColors.InkSecondary,
     outline = CrystalColors.BorderLight,
-    error = CrystalColors.CrimsonDeep,
+    error = CrystalColors.RubyDeep,
     onError = Color.White
 )
 
@@ -129,7 +193,7 @@ val ControlTypography = Typography(
 @Composable
 fun ControlPlusTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = ControlLightScheme,
+        colorScheme = ControlRainbowScheme,
         typography = ControlTypography,
         content = content
     )

@@ -142,6 +142,83 @@ object RealDeviceTelemetry {
     }
 
     /**
+     * Actively requests a fresh real-time GPS/Network location fix from Android LocationManager
+     * (never simulated!). Falls back to freshest cached fix if sensor lock takes longer than timeout.
+     */
+    @SuppressLint("MissingPermission")
+    suspend fun requestSingleRealFix(context: Context, timeoutMs: Long = 7_500L): RealGpsFix? {
+        if (!hasLocationPermission(context)) return null
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
+
+        // If we already have a very fresh fix (< 30 seconds old), return it immediately
+        val cached = getBestLastKnownLocation(context)
+        if (cached != null && (System.currentTimeMillis() - cached.timestampMs) < 30_000L) {
+            return cached
+        }
+
+        val liveFix = kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
+            kotlinx.coroutines.suspendCancellableCoroutine<RealGpsFix?> { cont ->
+                val provider = when {
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && lm.allProviders.contains(LocationManager.FUSED_PROVIDER) ->
+                        LocationManager.FUSED_PROVIDER
+                    lm.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
+                    lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
+                    else -> lm.allProviders.firstOrNull { it != LocationManager.PASSIVE_PROVIDER }
+                }
+                if (provider == null) {
+                    if (cont.isActive) cont.resumeWith(Result.success(null))
+                    return@suspendCancellableCoroutine
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val cancelSignal = android.os.CancellationSignal()
+                    cont.invokeOnCancellation { cancelSignal.cancel() }
+                    try {
+                        lm.getCurrentLocation(
+                            provider,
+                            cancelSignal,
+                            ContextCompat.getMainExecutor(context)
+                        ) { loc ->
+                            if (cont.isActive) {
+                                cont.resumeWith(Result.success(loc?.toRealGpsFix()))
+                            }
+                        }
+                    } catch (_: Exception) {
+                        if (cont.isActive) cont.resumeWith(Result.success(null))
+                    }
+                } else {
+                    val listener = object : LocationListener {
+                        override fun onLocationChanged(location: Location) {
+                            try {
+                                lm.removeUpdates(this)
+                            } catch (_: Exception) {
+                            }
+                            if (cont.isActive) cont.resumeWith(Result.success(location.toRealGpsFix()))
+                        }
+
+                        @Deprecated("Deprecated in Android API")
+                        override fun onStatusChanged(p: String?, s: Int, e: Bundle?) {}
+                        override fun onProviderEnabled(p: String) {}
+                        override fun onProviderDisabled(p: String) {}
+                    }
+                    cont.invokeOnCancellation {
+                        try {
+                            lm.removeUpdates(listener)
+                        } catch (_: Exception) {
+                        }
+                    }
+                    try {
+                        lm.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
+                    } catch (_: Exception) {
+                        if (cont.isActive) cont.resumeWith(Result.success(null))
+                    }
+                }
+            }
+        }
+        return liveFix ?: cached
+    }
+
+    /**
      * Streams REAL hardware GPS updates continuously from Android LocationManager while active.
      */
     @SuppressLint("MissingPermission")

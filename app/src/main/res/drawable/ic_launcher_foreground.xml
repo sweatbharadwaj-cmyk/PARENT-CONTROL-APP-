@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_control_plus_clean"
+        android:drawable="@drawable/img_control_plus_rainbow_icon_1797336389047"
         android:gravity="center" />
 </layer-list>

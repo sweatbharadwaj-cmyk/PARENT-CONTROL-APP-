@@ -24,13 +24,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddLocationAlt
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -38,6 +43,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -64,6 +70,7 @@ import com.aistudio.safenest.ui.components.CrystalSquareTag
 import com.aistudio.safenest.ui.components.InteractiveLayeredMap
 import com.aistudio.safenest.ui.components.MapDetailsConfig
 import com.aistudio.safenest.ui.components.MapLayerType
+import com.aistudio.safenest.ui.components.RainbowCrystalButton
 import com.aistudio.safenest.ui.theme.CrystalColors
 import com.aistudio.safenest.ui.theme.JetBrainsMono
 import java.text.SimpleDateFormat
@@ -107,7 +114,15 @@ fun MovementMapScreen(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("Link a device to track live location movement.", color = CrystalColors.InkSecondary)
+            CrystalCircleThumbnail(
+                initials = "",
+                topColor = CrystalColors.OrangeBright,
+                bottomColor = CrystalColors.OrangeDeep,
+                icon = Icons.Filled.Explore,
+                size = 56.dp
+            )
+            Spacer(Modifier.height(10.dp))
+            Text("Add a profile first to track real-time satellite GPS.", color = CrystalColors.InkSecondary)
         }
         return
     }
@@ -127,33 +142,41 @@ fun MovementMapScreen(
     )
 
     val timeFmt = remember { SimpleDateFormat("hh:mm a", Locale.getDefault()) }
+    val hasValidGps = !(device.lat == 0.0 && device.lng == 0.0)
+    val timelineOrbs = listOf(
+        CrystalColors.EmeraldBright to CrystalColors.EmeraldDeep,
+        CrystalColors.OrangeBright to CrystalColors.OrangeDeep,
+        CrystalColors.MagentaBright to CrystalColors.MagentaDeep,
+        CrystalColors.GoldBright to CrystalColors.GoldDeep,
+        CrystalColors.VioletBright to CrystalColors.VioletDeep
+    )
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 116.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Live Interactive 3-Layer Google Maps-Style View (Default | Satellite | Terrain)
+        // Live Interactive 3-Layer Google Maps-Style View
         item {
-            CrystalCard(cornerRadius = 22.dp, contentPadding = PaddingValues(14.dp)) {
+            CrystalCard(cornerRadius = 24.dp, contentPadding = PaddingValues(14.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Layers, null, tint = CrystalColors.CobaltPrimary, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Filled.Layers, null, tint = CrystalColors.MagentaPrimary, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "Live 3-Layer Map",
+                            text = "Live 3-Layer Real GPS Map",
                             style = MaterialTheme.typography.titleMedium,
                             color = CrystalColors.InkPrimary
                         )
                     }
                     CrystalSquareTag(
                         text = "${String.format("%.1f", device.speedKmh)} KM/H",
-                        bgColor = Color(0xFFDBEAFE),
-                        textColor = CrystalColors.CobaltDeep
+                        bgColor = CrystalColors.OrangeSoftBg,
+                        textColor = CrystalColors.OrangeDeep
                     )
                 }
 
@@ -191,16 +214,21 @@ fun MovementMapScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "LAT ${String.format("%.5f", device.lat)}  •  LNG ${String.format("%.5f", device.lng)}  •  ±${device.accuracy}m",
+                            text = if (hasValidGps) {
+                                "LAT ${String.format("%.5f", device.lat)}  •  LNG ${String.format("%.5f", device.lng)}  •  ±${device.accuracy}m"
+                            } else {
+                                "No fake coordinates — tap Sync Real GPS below"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             fontFamily = JetBrainsMono,
                             color = CrystalColors.InkSecondary
                         )
                     }
+                    Spacer(Modifier.width(8.dp))
                     CrystalSquareTag(
-                        text = if (device.insideSafeZone) "SAFE ZONE" else "ALERT ZONE",
-                        bgColor = if (device.insideSafeZone) Color(0xFFD1FAE5) else Color(0xFFFFE4E6),
-                        textColor = if (device.insideSafeZone) CrystalColors.EmeraldDeep else CrystalColors.CrimsonDeep
+                        text = if (!hasValidGps) "AWAITING GPS" else if (device.insideSafeZone) "SAFE ZONE" else "ALERT ZONE",
+                        bgColor = if (!hasValidGps) CrystalColors.GoldSoftBg else if (device.insideSafeZone) CrystalColors.EmeraldSoftBg else CrystalColors.RubySoftBg,
+                        textColor = if (!hasValidGps) CrystalColors.GoldDeep else if (device.insideSafeZone) CrystalColors.EmeraldDeep else CrystalColors.RubyDeep
                     )
                 }
 
@@ -210,7 +238,7 @@ fun MovementMapScreen(
                     Text(
                         text = permissionNotice.orEmpty(),
                         style = MaterialTheme.typography.labelMedium,
-                        color = CrystalColors.CrimsonDeep,
+                        color = CrystalColors.RubyDeep,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(Modifier.height(8.dp))
@@ -220,11 +248,9 @@ fun MovementMapScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    CrystalShineButton(
+                    RainbowCrystalButton(
                         text = "Sync Real GPS",
                         icon = Icons.Filled.GpsFixed,
-                        topColor = CrystalColors.CobaltBright,
-                        bottomColor = CrystalColors.CobaltDeep,
                         onClick = {
                             if (RealDeviceTelemetry.hasLocationPermission(context)) {
                                 permissionNotice = null
@@ -252,7 +278,7 @@ fun MovementMapScreen(
             }
         }
 
-        // Chronological Movement Trail ("Where Device Traveled")
+        // Chronological Real GPS Timeline
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -260,10 +286,10 @@ fun MovementMapScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Route, null, tint = CrystalColors.CobaltPrimary, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.Route, null, tint = CrystalColors.OrangePrimary, modifier = Modifier.size(19.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "Movement Timeline (${device.routeHistory.size} stops)",
+                        text = "Real GPS Timeline (${device.routeHistory.size} fixes)",
                         style = MaterialTheme.typography.titleMedium,
                         color = CrystalColors.InkPrimary
                     )
@@ -272,38 +298,64 @@ fun MovementMapScreen(
         }
 
         val reversedRoute = device.routeHistory.reversed()
-        itemsIndexed(reversedRoute, key = { idx, pt -> "${pt.timestampMs}_$idx" }) { idx, pt ->
-            val isLatest = idx == 0
-            CrystalCard(cornerRadius = 16.dp, contentPadding = PaddingValues(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CrystalCircleThumbnail(
-                        initials = if (isLatest) "NOW" else "${reversedRoute.size - idx}",
-                        topColor = if (isLatest) CrystalColors.EmeraldBright else CrystalColors.CobaltBright,
-                        bottomColor = if (isLatest) CrystalColors.EmeraldDeep else CrystalColors.CobaltDeep,
-                        size = 40.dp
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = pt.label,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = CrystalColors.InkPrimary
+        if (reversedRoute.isEmpty()) {
+            item {
+                CrystalCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CrystalCircleThumbnail(
+                            initials = "",
+                            topColor = CrystalColors.GoldBright,
+                            bottomColor = CrystalColors.OrangeDeep,
+                            icon = Icons.Filled.LocationOn,
+                            size = 42.dp
                         )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Waiting for Real Satellite Fixes", style = MaterialTheme.typography.titleMedium, color = CrystalColors.InkPrimary)
+                            Text(
+                                "Tap 'Sync Real GPS' or activate PIN-Locked Device Sync Mode on the second phone to stream genuine live coordinates.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = CrystalColors.InkSecondary
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            itemsIndexed(reversedRoute, key = { idx, pt -> "${pt.timestampMs}_$idx" }) { idx, pt ->
+                val isLatest = idx == 0
+                val (orbTop, orbBot) = timelineOrbs[idx % timelineOrbs.size]
+                CrystalCard(cornerRadius = 18.dp, contentPadding = PaddingValues(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CrystalCircleThumbnail(
+                            initials = if (isLatest) "NOW" else "${reversedRoute.size - idx}",
+                            topColor = orbTop,
+                            bottomColor = orbBot,
+                            size = 42.dp
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = pt.label,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = CrystalColors.InkPrimary
+                            )
+                            Text(
+                                text = "${String.format("%.5f", pt.lat)}, ${String.format("%.5f", pt.lng)} • ${String.format("%.1f", pt.speedKmh)} km/h",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = JetBrainsMono,
+                                color = CrystalColors.InkSecondary
+                            )
+                        }
                         Text(
-                            text = "${String.format("%.4f", pt.lat)}, ${String.format("%.4f", pt.lng)} • ${String.format("%.1f", pt.speedKmh)} km/h",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = JetBrainsMono,
-                            color = CrystalColors.InkSecondary
+                            text = timeFmt.format(Date(pt.timestampMs.takeIf { it > 0 } ?: System.currentTimeMillis())),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = CrystalColors.MagentaDeep
                         )
                     }
-                    Text(
-                        text = timeFmt.format(Date(pt.timestampMs.takeIf { it > 0 } ?: System.currentTimeMillis())),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = CrystalColors.CobaltDeep
-                    )
                 }
             }
         }
@@ -315,16 +367,20 @@ fun MovementMapScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Geofence Zones (${geofences.size})",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = CrystalColors.InkPrimary
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Shield, null, tint = CrystalColors.EmeraldPrimary, modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "Geofence Zones (${geofences.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = CrystalColors.InkPrimary
+                    )
+                }
                 CrystalShineButton(
                     text = "Add Zone",
                     icon = Icons.Filled.AddLocationAlt,
-                    topColor = CrystalColors.EmeraldBright,
-                    bottomColor = CrystalColors.EmeraldDeep,
+                    topColor = CrystalColors.VioletBright,
+                    bottomColor = CrystalColors.VioletDeep,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     onClick = { showAddZoneDialog = true },
                     modifier = Modifier.testTag("add_geofence_btn")
@@ -334,17 +390,17 @@ fun MovementMapScreen(
 
         items(geofences, key = { it.id }) { zone ->
             val isRestricted = zone.type == "RESTRICTED"
-            CrystalCard(cornerRadius = 16.dp, contentPadding = PaddingValues(14.dp)) {
+            CrystalCard(cornerRadius = 18.dp, contentPadding = PaddingValues(14.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CrystalCircleThumbnail(
-                        initials = if (isRestricted) "R" else "S",
-                        topColor = if (isRestricted) CrystalColors.CrimsonBright else CrystalColors.EmeraldBright,
-                        bottomColor = if (isRestricted) CrystalColors.CrimsonDeep else CrystalColors.EmeraldDeep,
+                        initials = "",
+                        topColor = if (isRestricted) CrystalColors.RubyBright else CrystalColors.EmeraldBright,
+                        bottomColor = if (isRestricted) CrystalColors.RubyDeep else CrystalColors.EmeraldDeep,
                         icon = if (isRestricted) Icons.Filled.Warning else Icons.Filled.GpsFixed,
-                        size = 42.dp
+                        size = 44.dp
                     )
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -361,10 +417,16 @@ fun MovementMapScreen(
                     }
                     Switch(
                         checked = zone.active,
-                        onCheckedChange = { onToggleGeofence(zone) }
+                        onCheckedChange = { onToggleGeofence(zone) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = CrystalColors.EmeraldPrimary,
+                            uncheckedThumbColor = Color.White,
+                            uncheckedTrackColor = CrystalColors.QuartzBright.copy(alpha = 0.45f)
+                        )
                     )
                     IconButton(onClick = { onDeleteGeofence(zone.id) }) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Delete zone", tint = CrystalColors.CrimsonDeep)
+                        Icon(Icons.Filled.Delete, contentDescription = "Delete zone", tint = CrystalColors.RubyDeep)
                     }
                 }
             }
@@ -378,14 +440,15 @@ fun MovementMapScreen(
 
         AlertDialog(
             onDismissRequest = { showAddZoneDialog = false },
-            title = { Text("Create Geofence Zone", fontWeight = FontWeight.Bold) },
+            title = { Text("Create Geofence Zone", fontWeight = FontWeight.Bold, color = CrystalColors.InkPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("Zone Name") },
+                        label = { Text("Zone Name (e.g. Home, School)") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
@@ -393,20 +456,21 @@ fun MovementMapScreen(
                         onValueChange = { radiusText = it.filter { ch -> ch.isDigit() } },
                         label = { Text("Radius (meters)") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CrystalShineButton(
                             text = "Safe Zone",
-                            topColor = if (zoneType == "SAFE") CrystalColors.EmeraldBright else Color(0xFF94A3B8),
-                            bottomColor = if (zoneType == "SAFE") CrystalColors.EmeraldDeep else Color(0xFF475569),
+                            topColor = if (zoneType == "SAFE") CrystalColors.EmeraldBright else CrystalColors.QuartzBright,
+                            bottomColor = if (zoneType == "SAFE") CrystalColors.EmeraldDeep else CrystalColors.QuartzDeep,
                             onClick = { zoneType = "SAFE" },
                             modifier = Modifier.weight(1f)
                         )
                         CrystalShineButton(
                             text = "Restricted",
-                            topColor = if (zoneType == "RESTRICTED") CrystalColors.CrimsonBright else Color(0xFF94A3B8),
-                            bottomColor = if (zoneType == "RESTRICTED") CrystalColors.CrimsonDeep else Color(0xFF475569),
+                            topColor = if (zoneType == "RESTRICTED") CrystalColors.RubyBright else CrystalColors.QuartzBright,
+                            bottomColor = if (zoneType == "RESTRICTED") CrystalColors.RubyDeep else CrystalColors.QuartzDeep,
                             onClick = { zoneType = "RESTRICTED" },
                             modifier = Modifier.weight(1f)
                         )
@@ -416,9 +480,14 @@ fun MovementMapScreen(
             confirmButton = {
                 CrystalShineButton(
                     text = "Save Zone",
+                    icon = Icons.Filled.CheckCircle,
+                    topColor = CrystalColors.EmeraldBright,
+                    bottomColor = CrystalColors.EmeraldDeep,
                     onClick = {
                         val r = radiusText.toIntOrNull()?.coerceIn(25, 50000) ?: 500
-                        onAddGeofence(name, device.lat, device.lng, r, zoneType)
+                        val targetLat = if (hasValidGps) device.lat else 20.5937
+                        val targetLng = if (hasValidGps) device.lng else 78.9629
+                        onAddGeofence(name, targetLat, targetLng, r, zoneType)
                         showAddZoneDialog = false
                     }
                 )
@@ -426,8 +495,8 @@ fun MovementMapScreen(
             dismissButton = {
                 CrystalShineButton(
                     text = "Cancel",
-                    topColor = Color(0xFF64748B),
-                    bottomColor = Color(0xFF334155),
+                    topColor = CrystalColors.QuartzBright,
+                    bottomColor = CrystalColors.QuartzDeep,
                     onClick = { showAddZoneDialog = false }
                 )
             }

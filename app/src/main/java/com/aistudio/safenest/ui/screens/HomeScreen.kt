@@ -1,5 +1,8 @@
 package com.aistudio.safenest.ui.screens
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,28 +20,32 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.BatteryStd
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Contacts
-import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.ContactPhone
+import androidx.compose.material.icons.filled.DevicesOther
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.GpsFixed
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Icon
@@ -52,6 +59,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +76,7 @@ import com.aistudio.safenest.ui.components.CrystalCircularGauge
 import com.aistudio.safenest.ui.components.CrystalHeroCard
 import com.aistudio.safenest.ui.components.CrystalShineButton
 import com.aistudio.safenest.ui.components.CrystalSquareTag
+import com.aistudio.safenest.ui.components.RainbowCrystalButton
 import com.aistudio.safenest.ui.theme.CrystalColors
 import com.aistudio.safenest.ui.theme.JetBrainsMono
 
@@ -79,7 +88,7 @@ fun HomeScreen(
     onSelectDevice: (String) -> Unit,
     onToggleLock: (ManagedDevice) -> Unit,
     onToggleAlarm: (ManagedDevice) -> Unit,
-    onToggleAudio: (ManagedDevice) -> Unit,
+    onSyncRealGpsNow: (ManagedDevice) -> Unit,
     onApplyMode: (ManagedDevice, ControlMode) -> Unit,
     onPriorityAlert: (ManagedDevice) -> Unit,
     onAckAlert: (String) -> Unit,
@@ -88,14 +97,35 @@ fun HomeScreen(
     onOpenDevicePicker: () -> Unit,
     onOpenPairSyncDialog: () -> Unit
 ) {
+    val context = LocalContext.current
+    val gpsPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
+            RealDeviceTelemetry.hasLocationPermission(context)
+        if (granted && device != null) {
+            onSyncRealGpsNow(device)
+        }
+    }
+
+    val rainbowOrbPairs = listOf(
+        CrystalColors.RubyBright to CrystalColors.RubyDeep,
+        CrystalColors.OrangeBright to CrystalColors.OrangeDeep,
+        CrystalColors.GoldBright to CrystalColors.GoldDeep,
+        CrystalColors.EmeraldBright to CrystalColors.EmeraldDeep,
+        CrystalColors.MagentaBright to CrystalColors.MagentaDeep,
+        CrystalColors.VioletBright to CrystalColors.VioletDeep
+    )
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 116.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Prominent All Profiles & Accounts Strip right at the TOP of Home
+        // Prominent Rainbow Profiles & Accounts Strip at TOP of Home
         item {
-            CrystalCard(cornerRadius = 20.dp, contentPadding = PaddingValues(14.dp)) {
+            CrystalCard(cornerRadius = 22.dp, contentPadding = PaddingValues(14.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -109,7 +139,7 @@ fun HomeScreen(
                             color = CrystalColors.InkPrimary
                         )
                         Text(
-                            text = "Tap any profile to switch or add new accounts",
+                            text = "Switch profiles or add new linked accounts",
                             style = MaterialTheme.typography.labelSmall,
                             color = CrystalColors.InkSecondary
                         )
@@ -132,18 +162,21 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    items(devices, key = { it.id }) { prof ->
+                    itemsIndexed(devices, key = { _, p -> p.id }) { idx, prof ->
                         val isSelected = prof.id == device?.id
+                        val (orbTop, orbBot) = rainbowOrbPairs[idx % rainbowOrbPairs.size]
                         val initials = prof.profileName.split(" ").take(2).joinToString("") { it.take(1) }.ifBlank { "P" }
                         Column(
                             modifier = Modifier
-                                .width(72.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (isSelected) Color(0xFFE6F0FF) else Color(0xFFF6F9FE))
+                                .width(76.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    if (isSelected) CrystalColors.MagentaSoftBg else CrystalColors.PorcelainSoft
+                                )
                                 .border(
                                     width = if (isSelected) 2.dp else 1.dp,
-                                    color = if (isSelected) CrystalColors.CobaltPrimary else CrystalColors.BorderLight,
-                                    shape = RoundedCornerShape(14.dp)
+                                    color = if (isSelected) CrystalColors.MagentaPrimary else CrystalColors.BorderLight,
+                                    shape = RoundedCornerShape(16.dp)
                                 )
                                 .clickable { onSelectDevice(prof.id) }
                                 .padding(vertical = 8.dp, horizontal = 4.dp)
@@ -153,8 +186,8 @@ fun HomeScreen(
                             Box {
                                 CrystalCircleThumbnail(
                                     initials = initials,
-                                    topColor = if (isSelected) CrystalColors.CobaltBright else CrystalColors.IndigoBright,
-                                    bottomColor = if (isSelected) CrystalColors.CobaltDeep else CrystalColors.IndigoDeep,
+                                    topColor = orbTop,
+                                    bottomColor = orbBot,
                                     size = 46.dp
                                 )
                                 Box(
@@ -162,7 +195,7 @@ fun HomeScreen(
                                         .align(Alignment.BottomEnd)
                                         .size(13.dp)
                                         .clip(CircleShape)
-                                        .background(if (prof.online) CrystalColors.EmeraldBright else Color(0xFF94A3B8))
+                                        .background(if (prof.online) CrystalColors.EmeraldBright else CrystalColors.QuartzBright)
                                         .border(2.dp, Color.White, CircleShape)
                                 )
                             }
@@ -171,21 +204,21 @@ fun HomeScreen(
                                 text = prof.profileName.substringBefore(" "),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                color = if (isSelected) CrystalColors.CobaltDeep else CrystalColors.InkPrimary,
+                                color = if (isSelected) CrystalColors.MagentaDeep else CrystalColors.InkPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
-                    // 360-degree Crystal Circular "+ Add" Card right in the Profiles Carousel
+                    // 360-degree Crystal Circular "+ Add" Card
                     item {
                         Column(
                             modifier = Modifier
-                                .width(72.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Color(0xFFECFDF5))
-                                .border(1.5.dp, CrystalColors.EmeraldBright.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                                .width(76.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(CrystalColors.EmeraldSoftBg)
+                                .border(1.5.dp, CrystalColors.EmeraldBright.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
                                 .clickable(onClick = onOpenLinkDevice)
                                 .padding(vertical = 8.dp, horizontal = 4.dp)
                                 .testTag("carousel_add_profile_btn"),
@@ -216,21 +249,32 @@ fun HomeScreen(
 
         if (device == null) {
             item {
-                CrystalCard {
-                    Text(
-                        text = "No Profiles Linked Yet",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = CrystalColors.InkPrimary
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "Add your first profile to monitor live 3-layer location movement, installed apps, contacts, and .CSV / .DB exports.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = CrystalColors.InkSecondary
-                    )
+                CrystalHeroCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CrystalCircleThumbnail(
+                            initials = "",
+                            topColor = CrystalColors.GoldBright,
+                            bottomColor = CrystalColors.OrangeDeep,
+                            icon = Icons.Filled.PersonAdd,
+                            size = 54.dp
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Add Your First Profile",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "Zero fake data — add a real profile to get a 6-digit pairing code and stream real hardware GPS over Firebase.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color.White.copy(alpha = 0.90f)
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(14.dp))
                     CrystalShineButton(
-                        text = "Add First Profile",
+                        text = "Add First Profile & Get 6-Digit Code",
                         icon = Icons.Filled.PersonAdd,
                         topColor = CrystalColors.EmeraldBright,
                         bottomColor = CrystalColors.EmeraldDeep,
@@ -242,7 +286,7 @@ fun HomeScreen(
             return@LazyColumn
         }
 
-        // Flagship Luminous Hero Card
+        // Flagship Prismatic Rainbow Hero Card
         item {
             val usageRatio = if (device.dailyScreenTimeLimitMin > 0) {
                 (device.totalMinutesUsedToday.toFloat() / device.dailyScreenTimeLimitMin.toFloat()).coerceIn(0f, 1f)
@@ -255,8 +299,8 @@ fun HomeScreen(
                 ) {
                     CrystalCircleThumbnail(
                         initials = device.profileName.split(" ").take(2).joinToString("") { it.take(1) }.ifBlank { "D" },
-                        topColor = CrystalColors.CyanBright,
-                        bottomColor = CrystalColors.IndigoDeep,
+                        topColor = CrystalColors.GoldBright,
+                        bottomColor = CrystalColors.OrangeDeep,
                         size = 54.dp
                     )
                     Spacer(Modifier.width(12.dp))
@@ -271,7 +315,7 @@ fun HomeScreen(
                         Text(
                             text = "${device.deviceModel} • ${device.phone}",
                             style = MaterialTheme.typography.labelMedium,
-                            color = Color.White.copy(alpha = 0.88f),
+                            color = Color.White.copy(alpha = 0.90f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -279,7 +323,7 @@ fun HomeScreen(
                             Text(
                                 text = device.groupName,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = CrystalColors.CyanBright,
+                                color = CrystalColors.GoldBright,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -290,35 +334,35 @@ fun HomeScreen(
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             CrystalSquareTag(
-                                text = if (device.online) "LIVE ONLINE" else "OFFLINE",
-                                bgColor = if (device.online) CrystalColors.EmeraldBright.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.25f),
+                                text = if (device.online) "LIVE ONLINE" else "READY TO PAIR",
+                                bgColor = if (device.online) CrystalColors.EmeraldBright.copy(alpha = 0.34f) else Color.White.copy(alpha = 0.22f),
                                 textColor = Color.White
                             )
                             CrystalSquareTag(
                                 text = "CODE $pairCodeFormatted",
-                                bgColor = Color.White.copy(alpha = 0.22f),
+                                bgColor = Color.White.copy(alpha = 0.24f),
                                 textColor = Color.White
                             )
                         }
                     }
                     CrystalCircularGauge(
-                        progress = 1f - (usageRatio * 0.6f),
-                        centerValue = "${device.battery}%",
+                        progress = if (device.battery > 0) (device.battery / 100f).coerceIn(0.08f, 1f) else (1f - usageRatio * 0.5f),
+                        centerValue = if (device.battery > 0) "${device.battery}%" else "--",
                         centerSubtitle = device.networkType,
-                        ringColor = if (device.battery > 25) CrystalColors.CyanBright else CrystalColors.AmberBright,
+                        ringColor = if (device.battery > 25 || device.battery == 0) CrystalColors.GoldBright else CrystalColors.RubyBright,
                         size = 72.dp
                     )
                 }
 
                 Spacer(Modifier.height(14.dp))
 
-                // Live Active App & Real-Time Location Movement Bar
+                // Live Telemetry Readout Bar
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color.White.copy(alpha = 0.14f))
-                        .border(1.dp, Color.White.copy(alpha = 0.26f), RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(Color.White.copy(alpha = 0.16f))
+                        .border(1.1.dp, Color.White.copy(alpha = 0.34f), RoundedCornerShape(15.dp))
                         .padding(12.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -327,13 +371,15 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.Apps, null, tint = CrystalColors.CyanBright, modifier = Modifier.size(16.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Filled.GridView, null, tint = CrystalColors.GoldBright, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = "Active App: ${device.activeApp}",
+                                    text = "Status: ${device.activeApp}",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = Color.White
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -357,9 +403,9 @@ fun HomeScreen(
                             Icon(Icons.Filled.LocationOn, null, tint = CrystalColors.EmeraldBright, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = "${device.locationLabel} • ${device.routeHistory.size} route stops",
+                                text = "${device.locationLabel} • ${device.routeHistory.size} GPS fixes",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = Color.White.copy(alpha = 0.92f),
+                                color = Color.White.copy(alpha = 0.94f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -369,7 +415,7 @@ fun HomeScreen(
 
                 Spacer(Modifier.height(14.dp))
 
-                // 2x2 Crystal Polished Remote Control Buttons
+                // 2x2 Real Crystal Remote Control Buttons (100% REAL actions — zero fake toggles!)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -377,16 +423,16 @@ fun HomeScreen(
                     CrystalShineButton(
                         text = if (device.screenLocked) "Unlock" else "Lock Screen",
                         icon = if (device.screenLocked) Icons.Filled.LockOpen else Icons.Filled.Lock,
-                        topColor = if (device.screenLocked) CrystalColors.EmeraldBright else CrystalColors.CrimsonBright,
-                        bottomColor = if (device.screenLocked) CrystalColors.EmeraldDeep else CrystalColors.CrimsonDeep,
+                        topColor = if (device.screenLocked) CrystalColors.EmeraldBright else CrystalColors.RubyBright,
+                        bottomColor = if (device.screenLocked) CrystalColors.EmeraldDeep else CrystalColors.RubyDeep,
                         onClick = { onToggleLock(device) },
                         modifier = Modifier.weight(1f).testTag("home_lock_button")
                     )
                     CrystalShineButton(
                         text = if (device.alarmRinging) "Stop Alarm" else "Ring Alarm",
                         icon = if (device.alarmRinging) Icons.Filled.NotificationsOff else Icons.Filled.NotificationsActive,
-                        topColor = if (device.alarmRinging) CrystalColors.AmberBright else Color(0xFF38BDF8),
-                        bottomColor = if (device.alarmRinging) CrystalColors.AmberDeep else Color(0xFF0284C7),
+                        topColor = if (device.alarmRinging) CrystalColors.GoldBright else CrystalColors.OrangeBright,
+                        bottomColor = if (device.alarmRinging) CrystalColors.GoldDeep else CrystalColors.OrangeDeep,
                         onClick = { onToggleAlarm(device) },
                         modifier = Modifier.weight(1f).testTag("home_alarm_button")
                     )
@@ -399,18 +445,29 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     CrystalShineButton(
-                        text = if (device.ambientAudioActive) "Stop Audio" else "Live Audio",
-                        icon = Icons.Filled.Headphones,
-                        topColor = if (device.ambientAudioActive) CrystalColors.EmeraldBright else CrystalColors.IndigoBright,
-                        bottomColor = if (device.ambientAudioActive) CrystalColors.EmeraldDeep else CrystalColors.IndigoDeep,
-                        onClick = { onToggleAudio(device) },
-                        modifier = Modifier.weight(1f).testTag("home_audio_button")
+                        text = "Sync Real GPS",
+                        icon = Icons.Filled.GpsFixed,
+                        topColor = CrystalColors.EmeraldBright,
+                        bottomColor = CrystalColors.EmeraldDeep,
+                        onClick = {
+                            if (RealDeviceTelemetry.hasLocationPermission(context)) {
+                                onSyncRealGpsNow(device)
+                            } else {
+                                gpsPermissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION
+                                    )
+                                )
+                            }
+                        },
+                        modifier = Modifier.weight(1f).testTag("home_sync_gps_button")
                     )
                     CrystalShineButton(
                         text = "Priority Ping",
                         icon = Icons.Filled.Warning,
-                        topColor = CrystalColors.AmberBright,
-                        bottomColor = CrystalColors.AmberDeep,
+                        topColor = CrystalColors.GoldBright,
+                        bottomColor = CrystalColors.GoldDeep,
                         onClick = { onPriorityAlert(device) },
                         modifier = Modifier.weight(1f).testTag("home_ping_button")
                     )
@@ -418,18 +475,16 @@ fun HomeScreen(
 
                 Spacer(Modifier.height(10.dp))
 
-                CrystalShineButton(
+                RainbowCrystalButton(
                     text = "6-Digit Pair & PIN-Locked Sync Mode",
                     icon = Icons.Filled.QrCode2,
-                    topColor = CrystalColors.CyanBright,
-                    bottomColor = Color(0xFF0369A1),
                     onClick = onOpenPairSyncDialog,
                     modifier = Modifier.fillMaxWidth().testTag("home_pair_sync_button")
                 )
             }
         }
 
-        // Control Mode Switcher (Normal / Restricted / Lockdown — NO Study Mode, NO Bedtime)
+        // Rainbow Control Mode Switcher (Normal / Restricted / Lockdown)
         item {
             CrystalCard {
                 Row(
@@ -437,15 +492,19 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Device Control Mode",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = CrystalColors.InkPrimary
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Shield, null, tint = CrystalColors.MagentaPrimary, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Device Control Mode",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = CrystalColors.InkPrimary
+                        )
+                    }
                     CrystalSquareTag(
                         text = "${devices.size} LINKED",
-                        bgColor = Color(0xFFDBEAFE),
-                        textColor = CrystalColors.CobaltDeep
+                        bgColor = CrystalColors.VioletSoftBg,
+                        textColor = CrystalColors.VioletDeep
                     )
                 }
                 Spacer(Modifier.height(12.dp))
@@ -457,8 +516,8 @@ fun HomeScreen(
                         val active = device.activeMode == mode
                         val (topCol, botCol) = when (mode) {
                             ControlMode.NORMAL -> CrystalColors.EmeraldBright to CrystalColors.EmeraldDeep
-                            ControlMode.RESTRICTED -> CrystalColors.CobaltBright to CrystalColors.CobaltDeep
-                            ControlMode.LOCKDOWN -> CrystalColors.CrimsonBright to CrystalColors.CrimsonDeep
+                            ControlMode.RESTRICTED -> CrystalColors.OrangeBright to CrystalColors.OrangeDeep
+                            ControlMode.LOCKDOWN -> CrystalColors.RubyBright to CrystalColors.RubyDeep
                         }
                         CrystalShineButton(
                             text = mode.label,
@@ -467,8 +526,8 @@ fun HomeScreen(
                                 ControlMode.RESTRICTED -> Icons.Filled.Shield
                                 ControlMode.LOCKDOWN -> Icons.Filled.Security
                             },
-                            topColor = if (active) topCol else Color(0xFF64748B),
-                            bottomColor = if (active) botCol else Color(0xFF334155),
+                            topColor = if (active) topCol else CrystalColors.QuartzBright,
+                            bottomColor = if (active) botCol else CrystalColors.QuartzDeep,
                             onClick = { onApplyMode(device, mode) },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
                             modifier = Modifier.weight(1f).testTag("mode_${mode.name.lowercase()}_btn")
@@ -478,27 +537,27 @@ fun HomeScreen(
             }
         }
 
-        // Quick Module Tiles (Apps, Contacts+.CSV/.DB, Movement, Link Device)
+        // Rainbow Quick Module Tiles (Real Expressive Icons!)
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 QuickCrystalModuleTile(
-                    title = "Installed Apps",
-                    value = "${device.apps.size} Apps",
-                    subtitle = "${device.totalMinutesUsedToday}m today",
-                    icon = Icons.Filled.Apps,
-                    topColor = CrystalColors.CobaltBright,
-                    bottomColor = CrystalColors.CobaltDeep,
+                    title = "App Policies",
+                    value = "${device.apps.size} Rules",
+                    subtitle = "${device.dailyScreenTimeLimitMin}m daily cap",
+                    icon = Icons.Filled.GridView,
+                    topColor = CrystalColors.MagentaBright,
+                    bottomColor = CrystalColors.MagentaDeep,
                     onClick = { onNavigateTab(ControlTab.APPS) },
                     modifier = Modifier.weight(1f).testTag("tile_apps")
                 )
                 QuickCrystalModuleTile(
                     title = "Contacts & .DB",
-                    value = "${device.contacts.size} Numbers",
-                    subtitle = ".CSV & .DB ready",
-                    icon = Icons.Filled.Contacts,
+                    value = "${device.contacts.size} Saved",
+                    subtitle = ".CSV & .DB export",
+                    icon = Icons.Filled.ContactPhone,
                     topColor = CrystalColors.EmeraldBright,
                     bottomColor = CrystalColors.EmeraldDeep,
                     onClick = { onNavigateTab(ControlTab.CONTACTS) },
@@ -513,23 +572,23 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 QuickCrystalModuleTile(
-                    title = "Live Movement",
-                    value = "${device.routeHistory.size} Stops",
-                    subtitle = if (device.insideSafeZone) "Inside Safe Zone" else "Outside Zone",
-                    icon = Icons.Filled.Speed,
-                    topColor = CrystalColors.CyanBright,
-                    bottomColor = Color(0xFF0284C7),
+                    title = "3-Layer Map",
+                    value = "${device.routeHistory.size} Fixes",
+                    subtitle = if (device.insideSafeZone) "Safe Perimeter" else "Zone Alert",
+                    icon = Icons.Filled.Explore,
+                    topColor = CrystalColors.OrangeBright,
+                    bottomColor = CrystalColors.OrangeDeep,
                     onClick = { onNavigateTab(ControlTab.MOVEMENT) },
                     modifier = Modifier.weight(1f).testTag("tile_movement")
                 )
                 QuickCrystalModuleTile(
-                    title = "Add / Manage",
-                    value = "${devices.size} Profiles",
-                    subtitle = "Tap to switch or add",
-                    icon = Icons.Filled.Smartphone,
-                    topColor = CrystalColors.IndigoBright,
-                    bottomColor = CrystalColors.IndigoDeep,
-                    onClick = onOpenDevicePicker,
+                    title = "Monitor Wall",
+                    value = "${devices.size} Devices",
+                    subtitle = "Tap to inspect all",
+                    icon = Icons.Filled.DevicesOther,
+                    topColor = CrystalColors.VioletBright,
+                    bottomColor = CrystalColors.VioletDeep,
+                    onClick = { onNavigateTab(ControlTab.MIRROR) },
                     modifier = Modifier.weight(1f).testTag("tile_switch_device")
                 )
             }
@@ -542,18 +601,22 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Live Activity Alerts",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = CrystalColors.InkPrimary
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.NotificationsActive, null, tint = CrystalColors.RubyPrimary, modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "Live Activity Alerts",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = CrystalColors.InkPrimary
+                    )
+                }
                 CrystalShineButton(
-                    text = "Add Profile",
-                    icon = Icons.Filled.PersonAdd,
-                    topColor = CrystalColors.EmeraldBright,
-                    bottomColor = CrystalColors.EmeraldDeep,
+                    text = "Manage All",
+                    icon = Icons.Filled.Smartphone,
+                    topColor = CrystalColors.OrangeBright,
+                    bottomColor = CrystalColors.OrangeDeep,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    onClick = onOpenLinkDevice,
+                    onClick = onOpenDevicePicker,
                     modifier = Modifier.testTag("home_link_device_button")
                 )
             }
@@ -563,32 +626,44 @@ fun HomeScreen(
         if (visibleAlerts.isEmpty()) {
             item {
                 CrystalCard {
-                    Text(
-                        text = "All Clear — No Unresolved Alerts",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = CrystalColors.EmeraldDeep
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Real-time geofence, contact, and keyword alerts appear here instantly.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = CrystalColors.InkSecondary
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CrystalCircleThumbnail(
+                            initials = "",
+                            topColor = CrystalColors.EmeraldBright,
+                            bottomColor = CrystalColors.EmeraldDeep,
+                            icon = Icons.Filled.VerifiedUser,
+                            size = 42.dp
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "All Clear — No Unresolved Alerts",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = CrystalColors.EmeraldDeep
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "Real-time geofence alerts and priority pings appear here automatically.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = CrystalColors.InkSecondary
+                            )
+                        }
+                    }
                 }
             }
         } else {
             items(visibleAlerts, key = { it.id }) { alert ->
-                CrystalCard(cornerRadius = 18.dp, contentPadding = PaddingValues(14.dp)) {
+                CrystalCard(cornerRadius = 20.dp, contentPadding = PaddingValues(14.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val isCritical = alert.severity == "CRITICAL" || alert.severity == "HIGH"
                         CrystalCircleThumbnail(
-                            initials = alert.category.take(2),
-                            topColor = if (isCritical) CrystalColors.CrimsonBright else CrystalColors.CobaltBright,
-                            bottomColor = if (isCritical) CrystalColors.CrimsonDeep else CrystalColors.CobaltDeep,
-                            size = 42.dp,
+                            initials = "",
+                            topColor = if (isCritical) CrystalColors.RubyBright else CrystalColors.OrangeBright,
+                            bottomColor = if (isCritical) CrystalColors.RubyDeep else CrystalColors.OrangeDeep,
+                            size = 44.dp,
                             icon = if (isCritical) Icons.Filled.Warning else Icons.Filled.NotificationsActive
                         )
                         Spacer(Modifier.width(12.dp))
@@ -607,8 +682,8 @@ fun HomeScreen(
                                 )
                                 CrystalSquareTag(
                                     text = alert.severity,
-                                    bgColor = if (isCritical) Color(0xFFFFE4E6) else Color(0xFFDBEAFE),
-                                    textColor = if (isCritical) CrystalColors.CrimsonDeep else CrystalColors.CobaltDeep
+                                    bgColor = if (isCritical) CrystalColors.RubySoftBg else CrystalColors.GoldSoftBg,
+                                    textColor = if (isCritical) CrystalColors.RubyDeep else CrystalColors.GoldDeep
                                 )
                             }
                             Spacer(Modifier.height(3.dp))
@@ -647,13 +722,13 @@ private fun QuickCrystalModuleTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(20.dp)
     Column(
         modifier = modifier
-            .shadow(8.dp, shape, ambientColor = bottomColor.copy(alpha = 0.18f))
+            .shadow(10.dp, shape, ambientColor = bottomColor.copy(alpha = 0.24f), spotColor = bottomColor.copy(alpha = 0.26f))
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFF6FAFF))))
-            .border(1.dp, CrystalColors.BorderLight, shape)
+            .background(Brush.linearGradient(listOf(Color.White, Color(0xFFFFF8FC), topColor.copy(alpha = 0.08f))))
+            .border(1.3.dp, topColor.copy(alpha = 0.35f), shape)
             .clickable(onClick = onClick)
             .padding(14.dp)
     ) {
@@ -662,17 +737,13 @@ private fun QuickCrystalModuleTile(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .shadow(6.dp, CircleShape, ambientColor = bottomColor.copy(alpha = 0.4f))
-                    .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(topColor, bottomColor)))
-                    .border(1.5.dp, Color.White.copy(alpha = 0.85f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-            }
+            CrystalCircleThumbnail(
+                initials = "",
+                topColor = topColor,
+                bottomColor = bottomColor,
+                icon = icon,
+                size = 42.dp
+            )
             Text(
                 text = value,
                 style = MaterialTheme.typography.labelLarge,
@@ -684,6 +755,7 @@ private fun QuickCrystalModuleTile(
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
             color = CrystalColors.InkPrimary
         )
         Text(

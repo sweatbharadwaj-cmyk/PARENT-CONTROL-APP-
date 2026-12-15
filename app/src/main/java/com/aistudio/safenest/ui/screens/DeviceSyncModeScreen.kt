@@ -24,13 +24,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.BatteryStd
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.ContentCopy
@@ -56,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,23 +82,19 @@ import com.aistudio.safenest.ui.components.CrystalCircleThumbnail
 import com.aistudio.safenest.ui.components.CrystalHeroCard
 import com.aistudio.safenest.ui.components.CrystalShineButton
 import com.aistudio.safenest.ui.components.CrystalSquareTag
+import com.aistudio.safenest.ui.components.RainbowCrystalButton
 import com.aistudio.safenest.ui.theme.CrystalColors
 import com.aistudio.safenest.ui.theme.JetBrainsMono
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * 6-Digit Pairing Code & PIN-Locked Device Sync Setup Modal.
- * Works both on Phone 1 (shows the 6-digit Pairing Code) and on Phone 2
- * (enter the 6-digit code + set an Admin PIN to lock Phone 2 into real-time Firebase GPS sync).
- */
 @Composable
 fun PairDeviceSyncDialog(
     activeDevice: ManagedDevice?,
     allDevices: List<ManagedDevice>,
-    isLocalMode: Boolean,
     onActivateDeviceSyncMode: (ManagedDevice, String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -122,9 +119,9 @@ fun PairDeviceSyncDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.QrCode2, null, tint = CrystalColors.CobaltPrimary, modifier = Modifier.size(22.dp))
+                Icon(Icons.Filled.QrCode2, null, tint = CrystalColors.MagentaPrimary, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("6-Digit Live Device Pairing", fontWeight = FontWeight.ExtraBold)
+                Text("6-Digit Live Device Pairing", fontWeight = FontWeight.ExtraBold, color = CrystalColors.InkPrimary)
             }
         },
         text = {
@@ -136,20 +133,16 @@ fun PairDeviceSyncDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(CrystalColors.CobaltBright, CrystalColors.CobaltDeep)
-                                )
-                            )
-                            .border(1.2.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Brush.linearGradient(CrystalColors.RainbowHeroGradient))
+                            .border(1.4.dp, Color.White.copy(alpha = 0.72f), RoundedCornerShape(18.dp))
                             .padding(14.dp)
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                             Text(
                                 text = "PAIRING CODE FOR ${activeDevice.profileName.uppercase()}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.85f),
+                                color = Color.White.copy(alpha = 0.90f),
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(Modifier.height(4.dp))
@@ -181,23 +174,19 @@ fun PairDeviceSyncDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (isLocalMode) Color(0xFFFEF3C7) else Color(0xFFEFF6FF))
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(CrystalColors.MagentaSoftBg)
                         .border(
                             1.dp,
-                            if (isLocalMode) Color(0xFFF59E0B) else Color(0xFFBFDBFE),
-                            RoundedCornerShape(12.dp)
+                            CrystalColors.MagentaBright.copy(alpha = 0.45f),
+                            RoundedCornerShape(14.dp)
                         )
                         .padding(10.dp)
                 ) {
                     Text(
-                        text = if (isLocalMode) {
-                            "Local Mode active: Real GPS works on this phone now. For live 2-phone sync across two mobiles, sign in with the same Google account on both phones."
-                        } else {
-                            "2-Phone Live Sync: Install Control+ on the second phone, sign in with this Google account, enter this 6-digit code below, set an Admin PIN, and grant GPS permission."
-                        },
+                        text = "2-Phone Cloud Sync: Install Control+ on the second phone, sign in with this Google account, enter this 6-digit code, set an Admin PIN, and allow GPS permission.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (isLocalMode) CrystalColors.AmberDeep else CrystalColors.CobaltDeep
+                        color = CrystalColors.MagentaDeep
                     )
                 }
 
@@ -266,7 +255,7 @@ fun PairDeviceSyncDialog(
                     Text(
                         text = validationError.orEmpty(),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = CrystalColors.CrimsonDeep,
+                        color = CrystalColors.RubyDeep,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -274,7 +263,7 @@ fun PairDeviceSyncDialog(
         },
         confirmButton = {
             CrystalShineButton(
-                text = "Start PIN-Locked Sync",
+                text = "Start PIN Sync",
                 icon = Icons.Filled.PhonelinkLock,
                 topColor = CrystalColors.EmeraldBright,
                 bottomColor = CrystalColors.EmeraldDeep,
@@ -293,23 +282,14 @@ fun PairDeviceSyncDialog(
         dismissButton = {
             CrystalShineButton(
                 text = "Close",
-                topColor = Color(0xFF64748B),
-                bottomColor = Color(0xFF334155),
+                topColor = CrystalColors.QuartzBright,
+                bottomColor = CrystalColors.QuartzDeep,
                 onClick = onDismiss
             )
         }
     )
 }
 
-/**
- * Transparent, PIN-Locked Real-Time Device Sync Mode.
- * Runs continuously on the paired phone:
- * - Requests & streams REAL Android LocationManager GPS fixes + Geocoder street names
- * - Reads real BatteryManager % + charging state + ConnectivityManager network
- * - Pushes real updates live to Firebase Firestore (or Local Store)
- * - Listens live for Controller's remote commands (plays real audible alarm, shows Lockdown shield)
- * - Blocks accidental exit until the Admin enters the correct PIN.
- */
 @Composable
 fun DeviceSyncModeScreen(
     syncState: SyncModeState,
@@ -320,6 +300,7 @@ fun DeviceSyncModeScreen(
     onVerifyPinAndUnlock: (String) -> Boolean
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var hasLocationPerm by remember { mutableStateOf(RealDeviceTelemetry.hasLocationPermission(context)) }
     var lastFix by remember { mutableStateOf<RealGpsFix?>(null) }
     var syncCount by remember { mutableIntStateOf(0) }
@@ -343,33 +324,28 @@ fun DeviceSyncModeScreen(
         }
     }
 
-    // Intercept Back button while PIN-Locked Device Sync Mode is active
     BackHandler(enabled = true) {
         showPinDialog = true
     }
 
-    // Real audible alarm playback when Controller triggers "Ring Alarm" from Phone 1!
+    // Real audible alarm playback when Controller triggers "Ring Alarm"
     val alarmPlayer = remember(context) { DeviceAlarmPlayer(context) }
     val isAlarmRinging = pairedDevice?.alarmRinging == true
     LaunchedEffect(isAlarmRinging) {
-        if (isAlarmRinging) {
-            alarmPlayer.start()
-        } else {
-            alarmPlayer.stop()
-        }
+        if (isAlarmRinging) alarmPlayer.start() else alarmPlayer.stop()
     }
     DisposableEffect(Unit) {
         onDispose { alarmPlayer.stop() }
     }
 
-    // Real-time Android LocationManager GPS stream -> live Firebase Firestore push
+    // Continuous real hardware GPS stream -> live Firebase push
     LaunchedEffect(hasLocationPerm, pairedDevice?.id) {
         val target = pairedDevice ?: return@LaunchedEffect
         if (!hasLocationPerm) return@LaunchedEffect
         gpsStatusText = "Live GPS listener active (Hardware LocationManager)"
         RealDeviceTelemetry.observeRealGpsFixes(context, minTimeMs = 7_000L, minDistanceMeters = 8f)
             .catch { err ->
-                gpsStatusText = "GPS sensor warning: ${err.localizedMessage ?: "Enable phone Location"}"
+                gpsStatusText = "GPS sensor notice: ${err.localizedMessage ?: "Enable phone Location"}"
             }
             .collect { fix ->
                 lastFix = fix
@@ -386,9 +362,9 @@ fun DeviceSyncModeScreen(
             .background(
                 Brush.verticalGradient(
                     if (pairedDevice?.screenLocked == true) {
-                        listOf(Color(0xFF3A0D1C), Color(0xFF1F0710), Color(0xFF120409))
+                        listOf(CrystalColors.RubyPrimary, CrystalColors.MagentaDeep, CrystalColors.VioletDeep)
                     } else {
-                        listOf(Color(0xFFE1EEFF), CrystalColors.PorcelainBg, Color(0xFFF6F9FF))
+                        listOf(CrystalColors.PearlBgTop, CrystalColors.PearlBgMid, CrystalColors.PearlBgBot)
                     }
                 )
             )
@@ -403,16 +379,13 @@ fun DeviceSyncModeScreen(
                 .padding(horizontal = 20.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Remote Alarm Flashing Alert Banner
             if (isAlarmRinging) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(
-                            Brush.linearGradient(listOf(CrystalColors.CrimsonBright, CrystalColors.CrimsonDeep))
-                        )
-                        .border(2.dp, Color.White, RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Brush.linearGradient(listOf(CrystalColors.RubyBright, CrystalColors.OrangeDeep)))
+                        .border(2.dp, Color.White, RoundedCornerShape(20.dp))
                         .padding(16.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -435,21 +408,20 @@ fun DeviceSyncModeScreen(
                 }
             }
 
-            // Remote Screen Lock / Lockdown Shield Notice
             if (pairedDevice?.screenLocked == true) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Color.White.copy(alpha = 0.12f))
-                        .border(1.5.dp, CrystalColors.CrimsonBright, RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color.White.copy(alpha = 0.18f))
+                        .border(1.6.dp, Color.White.copy(alpha = 0.72f), RoundedCornerShape(20.dp))
                         .padding(18.dp)
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                         CrystalCircleThumbnail(
                             initials = "",
-                            topColor = CrystalColors.CrimsonBright,
-                            bottomColor = CrystalColors.CrimsonDeep,
+                            topColor = CrystalColors.GoldBright,
+                            bottomColor = CrystalColors.RubyDeep,
                             icon = Icons.Filled.Lock,
                             size = 56.dp
                         )
@@ -462,23 +434,22 @@ fun DeviceSyncModeScreen(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Active Mode: ${pairedDevice.activeMode.label} • GPS protection remains active.",
+                            text = "Active Mode: ${pairedDevice.activeMode.label} • Real GPS telemetry stays active.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.85f),
+                            color = Color.White.copy(alpha = 0.90f),
                             textAlign = TextAlign.Center
                         )
                     }
                 }
             }
 
-            // Main Transparent Device Sync Hero Card
             CrystalHeroCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CrystalCircleThumbnail(
-                        initials = (pairedDevice?.profileName ?: syncState.pairedProfileName).take(2),
+                        initials = "",
                         topColor = CrystalColors.EmeraldBright,
                         bottomColor = CrystalColors.EmeraldDeep,
                         icon = Icons.Filled.Shield,
@@ -494,18 +465,18 @@ fun DeviceSyncModeScreen(
                         Text(
                             text = "Profile: ${pairedDevice?.profileName ?: syncState.pairedProfileName}",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.9f)
+                            color = Color.White.copy(alpha = 0.92f)
                         )
                         Spacer(Modifier.height(6.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             CrystalSquareTag(
                                 text = if (isCloudConnected) "FIREBASE LIVE" else "LOCAL SYNC",
-                                bgColor = CrystalColors.EmeraldBright.copy(alpha = 0.3f),
+                                bgColor = CrystalColors.EmeraldBright.copy(alpha = 0.34f),
                                 textColor = Color.White
                             )
                             CrystalSquareTag(
                                 text = "PIN PROTECTED",
-                                bgColor = Color.White.copy(alpha = 0.22f),
+                                bgColor = Color.White.copy(alpha = 0.24f),
                                 textColor = Color.White
                             )
                         }
@@ -518,7 +489,7 @@ fun DeviceSyncModeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color.White.copy(alpha = 0.14f))
+                        .background(Color.White.copy(alpha = 0.16f))
                         .padding(12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -534,7 +505,7 @@ fun DeviceSyncModeScreen(
                         Text("${hwStatus.batteryPercent}%", color = Color.White, fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Wifi, null, tint = CrystalColors.CyanBright, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Filled.Wifi, null, tint = CrystalColors.GoldBright, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(5.dp))
                         Text(hwStatus.networkType, color = Color.White, fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold)
                     }
@@ -546,7 +517,6 @@ fun DeviceSyncModeScreen(
                 }
             }
 
-            // Real Hardware GPS Status & Permission Card
             CrystalCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -554,7 +524,7 @@ fun DeviceSyncModeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.GpsFixed, null, tint = CrystalColors.CobaltPrimary, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Filled.GpsFixed, null, tint = CrystalColors.OrangePrimary, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = "Real Hardware GPS Telemetry",
@@ -564,8 +534,8 @@ fun DeviceSyncModeScreen(
                     }
                     CrystalSquareTag(
                         text = if (hasLocationPerm) "GPS ON" else "NEED PERM",
-                        bgColor = if (hasLocationPerm) Color(0xFFD1FAE5) else Color(0xFFFFE4E6),
-                        textColor = if (hasLocationPerm) CrystalColors.EmeraldDeep else CrystalColors.CrimsonDeep
+                        bgColor = if (hasLocationPerm) CrystalColors.EmeraldSoftBg else CrystalColors.RubySoftBg,
+                        textColor = if (hasLocationPerm) CrystalColors.EmeraldDeep else CrystalColors.RubyDeep
                     )
                 }
 
@@ -579,14 +549,14 @@ fun DeviceSyncModeScreen(
 
                 Spacer(Modifier.height(8.dp))
 
-                val latShow = lastFix?.lat ?: pairedDevice?.lat
-                val lngShow = lastFix?.lng ?: pairedDevice?.lng
+                val latShow = lastFix?.lat ?: pairedDevice?.lat?.takeIf { it != 0.0 }
+                val lngShow = lastFix?.lng ?: pairedDevice?.lng?.takeIf { it != 0.0 }
                 if (latShow != null && lngShow != null) {
                     Text(
                         text = "LAT ${String.format(Locale.US, "%.5f", latShow)}  •  LNG ${String.format(Locale.US, "%.5f", lngShow)}",
                         style = MaterialTheme.typography.labelLarge,
                         fontFamily = JetBrainsMono,
-                        color = CrystalColors.CobaltDeep
+                        color = CrystalColors.MagentaDeep
                     )
                     Text(
                         text = "${pairedDevice?.locationLabel ?: "Acquiring street name..."} • Last push: $lastSyncTime",
@@ -598,11 +568,9 @@ fun DeviceSyncModeScreen(
                 Spacer(Modifier.height(12.dp))
 
                 if (!hasLocationPerm) {
-                    CrystalShineButton(
+                    RainbowCrystalButton(
                         text = "Enable Real GPS Permission",
                         icon = Icons.Filled.GpsFixed,
-                        topColor = CrystalColors.CobaltBright,
-                        bottomColor = CrystalColors.CobaltDeep,
                         onClick = {
                             locationPermissionLauncher.launch(
                                 arrayOf(
@@ -621,15 +589,18 @@ fun DeviceSyncModeScreen(
                         bottomColor = CrystalColors.EmeraldDeep,
                         onClick = {
                             val target = pairedDevice ?: return@CrystalShineButton
-                            val fix = RealDeviceTelemetry.getBestLastKnownLocation(context)
-                            if (fix != null) {
-                                lastFix = fix
-                                syncCount++
-                                lastSyncTime = timeFmt.format(Date(System.currentTimeMillis()))
-                                gpsStatusText = "Synced real fix via ${fix.provider.uppercase()} (±${fix.accuracyMeters}m)"
-                                onSyncRealFix(target, fix)
-                            } else {
-                                gpsStatusText = "Turn ON phone GPS/Location in Android Quick Settings, then retry."
+                            gpsStatusText = "Acquiring live satellite GPS fix..."
+                            scope.launch {
+                                val fix = RealDeviceTelemetry.requestSingleRealFix(context)
+                                if (fix != null) {
+                                    lastFix = fix
+                                    syncCount++
+                                    lastSyncTime = timeFmt.format(Date(System.currentTimeMillis()))
+                                    gpsStatusText = "Synced real fix via ${fix.provider.uppercase()} (±${fix.accuracyMeters}m)"
+                                    onSyncRealFix(target, fix)
+                                } else {
+                                    gpsStatusText = "Turn ON phone GPS/Location in Android Quick Settings, then retry."
+                                }
                             }
                         },
                         modifier = Modifier.fillMaxWidth().testTag("sync_push_gps_now_btn")
@@ -637,10 +608,39 @@ fun DeviceSyncModeScreen(
                 }
             }
 
-            // Admin PIN Unlock Button
+            // Live Synced Rules & Blocked Apps from Controller
+            if (pairedDevice != null) {
+                val blockedApps = pairedDevice.apps.filter { it.blocked }
+                CrystalCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Block, null, tint = CrystalColors.RubyPrimary, modifier = Modifier.size(19.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Active Synced Policies (${pairedDevice.activeMode.label})",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = CrystalColors.InkPrimary
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "Daily Limit: ${pairedDevice.dailyScreenTimeLimitMin}m • Active Geofences: ${geofences.count { it.active }} • Blocked Apps: ${blockedApps.size}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = CrystalColors.InkSecondary
+                    )
+                    if (blockedApps.isNotEmpty()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Restricted: ${blockedApps.joinToString(", ") { it.appName }}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = CrystalColors.RubyDeep
+                        )
+                    }
+                }
+            }
+
             CrystalCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Warning, null, tint = CrystalColors.AmberDeep, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.Warning, null, tint = CrystalColors.GoldDeep, modifier = Modifier.size(19.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = "Transparent Device Sync — PIN Protected",
@@ -658,8 +658,8 @@ fun DeviceSyncModeScreen(
                 CrystalShineButton(
                     text = "Unlock Admin Console (Enter PIN)",
                     icon = Icons.Filled.Key,
-                    topColor = CrystalColors.IndigoBright,
-                    bottomColor = CrystalColors.IndigoDeep,
+                    topColor = CrystalColors.VioletBright,
+                    bottomColor = CrystalColors.VioletDeep,
                     onClick = { showPinDialog = true },
                     modifier = Modifier.fillMaxWidth().testTag("unlock_sync_mode_btn")
                 )
@@ -673,7 +673,7 @@ fun DeviceSyncModeScreen(
 
         AlertDialog(
             onDismissRequest = { showPinDialog = false },
-            title = { Text("Enter Admin PIN", fontWeight = FontWeight.ExtraBold) },
+            title = { Text("Enter Admin PIN", fontWeight = FontWeight.ExtraBold, color = CrystalColors.InkPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
@@ -695,13 +695,16 @@ fun DeviceSyncModeScreen(
                         modifier = Modifier.fillMaxWidth().testTag("unlock_pin_input")
                     )
                     if (!pinError.isNullOrBlank()) {
-                        Text(pinError.orEmpty(), color = CrystalColors.CrimsonDeep, style = MaterialTheme.typography.bodyMedium)
+                        Text(pinError.orEmpty(), color = CrystalColors.RubyDeep, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             },
             confirmButton = {
                 CrystalShineButton(
                     text = "Verify & Unlock",
+                    icon = Icons.Filled.CheckCircle,
+                    topColor = CrystalColors.EmeraldBright,
+                    bottomColor = CrystalColors.EmeraldDeep,
                     onClick = {
                         if (onVerifyPinAndUnlock(attempt)) {
                             showPinDialog = false
@@ -715,8 +718,8 @@ fun DeviceSyncModeScreen(
             dismissButton = {
                 CrystalShineButton(
                     text = "Cancel",
-                    topColor = Color(0xFF64748B),
-                    bottomColor = Color(0xFF334155),
+                    topColor = CrystalColors.QuartzBright,
+                    bottomColor = CrystalColors.QuartzDeep,
                     onClick = { showPinDialog = false }
                 )
             }

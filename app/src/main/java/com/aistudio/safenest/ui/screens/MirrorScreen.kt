@@ -2,6 +2,7 @@ package com.aistudio.safenest.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,12 +18,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.BatteryStd
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DevicesOther
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.Monitor
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,9 +65,16 @@ fun MirrorScreen(
         devices.take(4)
     }
 
+    val viewportGradients = listOf(
+        listOf(CrystalColors.MagentaPrimary, CrystalColors.VioletDeep),
+        listOf(CrystalColors.OrangePrimary, CrystalColors.RubyDeep),
+        listOf(CrystalColors.EmeraldPrimary, CrystalColors.EmeraldDeep),
+        listOf(CrystalColors.VioletPrimary, CrystalColors.MagentaDeep)
+    )
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 116.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -73,23 +86,23 @@ fun MirrorScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Live Screen Monitor Wall",
+                            text = "Live Telemetry Monitor Wall",
                             style = MaterialTheme.typography.titleLarge,
                             color = Color.White
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Observe active apps, screen lock states, and trigger instant remote controls across up to 4 devices.",
+                            text = "Track live status, battery, GPS location, and trigger remote lock or alarm across up to 4 paired devices.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.88f)
+                            color = Color.White.copy(alpha = 0.90f)
                         )
                     }
                     Spacer(Modifier.width(10.dp))
                     CrystalCircleThumbnail(
                         initials = "",
-                        topColor = CrystalColors.CyanBright,
-                        bottomColor = CrystalColors.IndigoDeep,
-                        icon = Icons.Filled.Monitor,
+                        topColor = CrystalColors.GoldBright,
+                        bottomColor = CrystalColors.OrangeDeep,
+                        icon = Icons.Filled.DevicesOther,
                         size = 48.dp
                     )
                 }
@@ -99,7 +112,24 @@ fun MirrorScreen(
         if (activeSlotDevices.isEmpty()) {
             item {
                 CrystalCard {
-                    Text("No linked devices available for live mirror.", color = CrystalColors.InkSecondary)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CrystalCircleThumbnail(
+                            initials = "",
+                            topColor = CrystalColors.VioletBright,
+                            bottomColor = CrystalColors.VioletDeep,
+                            icon = Icons.Filled.DevicesOther,
+                            size = 44.dp
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("No Linked Devices Yet", style = MaterialTheme.typography.titleMedium, color = CrystalColors.InkPrimary)
+                            Text(
+                                "Add a profile from Home to monitor live device telemetry on this wall.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = CrystalColors.InkSecondary
+                            )
+                        }
+                    }
                 }
             }
         } else {
@@ -110,9 +140,11 @@ fun MirrorScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    rowItems.forEach { dev ->
+                    rowItems.forEachIndexed { colIdx, dev ->
+                        val gradientIdx = (rowIdx * 2 + colIdx) % viewportGradients.size
                         MirrorDeviceTile(
                             device = dev,
+                            liveGradient = viewportGradients[gradientIdx],
                             onFocus = { onSelectDevice(dev.id) },
                             onToggleLock = { onToggleLock(dev) },
                             onToggleAlarm = { onToggleAlarm(dev) },
@@ -126,15 +158,18 @@ fun MirrorScreen(
             }
         }
 
-        // Slot pin controls
         if (devices.size > 1) {
             item {
                 CrystalCard {
-                    Text(
-                        text = "Pin Devices to Monitor Wall",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = CrystalColors.InkPrimary
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.PushPin, null, tint = CrystalColors.OrangePrimary, modifier = Modifier.size(19.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Pin Devices to Monitor Wall",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = CrystalColors.InkPrimary
+                        )
+                    }
                     Spacer(Modifier.height(10.dp))
                     devices.forEach { dev ->
                         val pinned = activeSlotDevices.any { it.id == dev.id }
@@ -151,9 +186,10 @@ fun MirrorScreen(
                             }
                             CrystalShineButton(
                                 text = if (pinned) "Pinned" else "Pin",
-                                topColor = if (pinned) CrystalColors.EmeraldBright else CrystalColors.CobaltBright,
-                                bottomColor = if (pinned) CrystalColors.EmeraldDeep else CrystalColors.CobaltDeep,
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                icon = if (pinned) Icons.Filled.CheckCircle else Icons.Filled.PushPin,
+                                topColor = if (pinned) CrystalColors.EmeraldBright else CrystalColors.OrangeBright,
+                                bottomColor = if (pinned) CrystalColors.EmeraldDeep else CrystalColors.OrangeDeep,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                 onClick = {
                                     val currentIds = activeSlotDevices.map { it.id }
                                     val next = if (pinned && currentIds.size > 1) {
@@ -175,34 +211,36 @@ fun MirrorScreen(
 @Composable
 private fun MirrorDeviceTile(
     device: ManagedDevice,
+    liveGradient: List<Color>,
     onFocus: () -> Unit,
     onToggleLock: () -> Unit,
     onToggleAlarm: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    CrystalCard(modifier = modifier, cornerRadius = 18.dp, contentPadding = PaddingValues(12.dp)) {
-        // Dark screen mirror viewport simulation of live active state
+    CrystalCard(modifier = modifier, cornerRadius = 20.dp, contentPadding = PaddingValues(12.dp)) {
+        // Radiant Rainbow Crystal Live Telemetry Viewport (clickable to focus device!)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(144.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .height(152.dp)
+                .clip(RoundedCornerShape(15.dp))
                 .background(
-                    Brush.verticalGradient(
+                    Brush.linearGradient(
                         if (device.screenLocked) {
-                            listOf(Color(0xFF3F0D1D), Color(0xFF1F0710))
+                            listOf(CrystalColors.RubyPrimary, CrystalColors.RubyDeep)
                         } else {
-                            listOf(Color(0xFF0E2148), Color(0xFF0A1530))
+                            liveGradient
                         }
                     )
                 )
                 .border(
-                    1.dp,
-                    if (device.screenLocked) CrystalColors.CrimsonBright.copy(alpha = 0.6f)
-                    else CrystalColors.CyanBright.copy(alpha = 0.45f),
-                    RoundedCornerShape(14.dp)
+                    1.4.dp,
+                    Color.White.copy(alpha = 0.65f),
+                    RoundedCornerShape(15.dp)
                 )
+                .clickable(onClick = onFocus)
                 .padding(10.dp)
+                .testTag("mirror_tile_${device.id}")
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -214,14 +252,14 @@ private fun MirrorDeviceTile(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CrystalSquareTag(
-                        text = if (device.screenLocked) "LOCKED" else "LIVE",
-                        bgColor = if (device.screenLocked) CrystalColors.CrimsonBright else CrystalColors.EmeraldBright,
+                        text = if (device.screenLocked) "LOCKED" else if (device.online) "LIVE" else "IDLE",
+                        bgColor = if (device.screenLocked) Color.White.copy(alpha = 0.25f) else CrystalColors.EmeraldBright,
                         textColor = Color.White
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.BatteryStd, null, tint = Color.White, modifier = Modifier.size(13.dp))
                         Text(
-                            text = "${device.battery}%",
+                            text = if (device.battery > 0) "${device.battery}%" else "--",
                             style = MaterialTheme.typography.labelSmall,
                             fontFamily = JetBrainsMono,
                             color = Color.White
@@ -231,10 +269,10 @@ private fun MirrorDeviceTile(
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     CrystalCircleThumbnail(
-                        initials = device.activeApp.take(2),
-                        topColor = if (device.screenLocked) CrystalColors.CrimsonBright else CrystalColors.CyanBright,
-                        bottomColor = if (device.screenLocked) CrystalColors.CrimsonDeep else CrystalColors.CobaltDeep,
-                        icon = if (device.screenLocked) Icons.Filled.Lock else Icons.Filled.Apps,
+                        initials = "",
+                        topColor = if (device.screenLocked) CrystalColors.GoldBright else CrystalColors.GoldBright,
+                        bottomColor = if (device.screenLocked) CrystalColors.RubyDeep else CrystalColors.OrangeDeep,
+                        icon = if (device.screenLocked) Icons.Filled.Lock else Icons.Filled.GridView,
                         size = 42.dp
                     )
                     Spacer(Modifier.height(6.dp))
@@ -247,33 +285,53 @@ private fun MirrorDeviceTile(
                     )
                 }
 
-                Text(
-                    text = device.locationLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.72f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.LocationOn, null, tint = CrystalColors.GoldBright, modifier = Modifier.size(12.dp))
+                    Spacer(Modifier.width(3.dp))
+                    Text(
+                        text = device.locationLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.90f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
 
         Spacer(Modifier.height(10.dp))
 
-        Text(
-            text = device.profileName,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = CrystalColors.InkPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = "${device.deviceModel} • ${device.networkType}",
-            style = MaterialTheme.typography.labelSmall,
-            color = CrystalColors.InkSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = device.profileName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = CrystalColors.InkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${device.deviceModel} • ${device.networkType}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CrystalColors.InkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Icon(
+                imageVector = Icons.Filled.OpenInNew,
+                contentDescription = "Open device",
+                tint = CrystalColors.MagentaPrimary,
+                modifier = Modifier
+                    .size(20.dp)
+                    .clickable(onClick = onFocus)
+            )
+        }
 
         Spacer(Modifier.height(10.dp))
 
@@ -284,8 +342,8 @@ private fun MirrorDeviceTile(
             CrystalShineButton(
                 text = if (device.screenLocked) "Open" else "Lock",
                 icon = if (device.screenLocked) Icons.Filled.LockOpen else Icons.Filled.Lock,
-                topColor = if (device.screenLocked) CrystalColors.EmeraldBright else CrystalColors.CrimsonBright,
-                bottomColor = if (device.screenLocked) CrystalColors.EmeraldDeep else CrystalColors.CrimsonDeep,
+                topColor = if (device.screenLocked) CrystalColors.EmeraldBright else CrystalColors.RubyBright,
+                bottomColor = if (device.screenLocked) CrystalColors.EmeraldDeep else CrystalColors.RubyDeep,
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
                 onClick = onToggleLock,
                 modifier = Modifier.weight(1f)
@@ -293,8 +351,8 @@ private fun MirrorDeviceTile(
             CrystalShineButton(
                 text = "Ring",
                 icon = Icons.Filled.NotificationsActive,
-                topColor = CrystalColors.CobaltBright,
-                bottomColor = CrystalColors.CobaltDeep,
+                topColor = CrystalColors.OrangeBright,
+                bottomColor = CrystalColors.OrangeDeep,
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
                 onClick = onToggleAlarm,
                 modifier = Modifier.weight(1f)

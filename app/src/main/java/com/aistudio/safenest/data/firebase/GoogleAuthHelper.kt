@@ -246,7 +246,7 @@ private suspend fun launchGoogleBrowserOAuth(
             onAuthCancelled()
         } else {
             Log.e(AUTH_TAG, "Google Browser OAuth failed", e)
-            onAuthError("Google Sign-In failed: $msg. You can also tap 'Continue on This Device' to open Control+ immediately.")
+            onAuthError("Google Sign-In failed: $msg. Please check your internet connection and try again.")
         }
     }
 }

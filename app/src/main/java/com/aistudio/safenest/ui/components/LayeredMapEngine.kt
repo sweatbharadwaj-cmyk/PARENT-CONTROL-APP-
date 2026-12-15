@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Map
@@ -80,7 +81,6 @@ import com.aistudio.safenest.data.model.GeofenceZone
 import com.aistudio.safenest.data.model.LocationWaypoint
 import com.aistudio.safenest.data.model.ManagedDevice
 import com.aistudio.safenest.ui.theme.CrystalColors
-import com.aistudio.safenest.ui.theme.JetBrainsMono
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -99,12 +99,6 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.tan
 
-/**
- * The 3 Google Maps-style base map layers:
- * 1. DEFAULT   — Clean street map with roads, avenues, parks, buildings & landmarks
- * 2. SATELLITE — High-resolution aerial Earth imagery + optional hybrid road/place labels
- * 3. TERRAIN   — Topographic relief with elevation contours, hills, valleys & water
- */
 enum class MapLayerType(
     val title: String,
     val badge: String,
@@ -131,9 +125,6 @@ enum class MapLayerType(
     )
 }
 
-/**
- * Google Maps-style "Map details" overlays layered over any of the 3 base map types.
- */
 data class MapDetailsConfig(
     val showTraffic: Boolean = true,
     val showGeofences: Boolean = true,
@@ -141,9 +132,6 @@ data class MapDetailsConfig(
     val showSatelliteLabels: Boolean = true
 )
 
-/**
- * Thread-safe in-memory tile bitmap cache for fast, fluid layer switching and panning.
- */
 private object MapTileCache {
     private val cache = object : LruCache<String, ImageBitmap>(220) {}
 
@@ -233,10 +221,7 @@ private fun satelliteRoadUrls(z: Int, x: Int, y: Int): List<String> = listOf(
 )
 
 /**
- * Full-featured interactive 3-Layer Google Maps-style Native Map View.
- * Loads real HTTPS map tiles (Default Street, Satellite Hybrid, Topographic Terrain),
- * supports pinch-to-zoom, pan, +/- buttons, recenter, fullscreen toggle, and a
- * dedicated Google Maps Layers Drawer with Map Types + Map Details.
+ * Full-featured interactive 3-Layer Google Maps-style Native Map View (Rainbow Crystal Edition — ZERO Black, ZERO Blue UI).
  */
 @Composable
 fun InteractiveLayeredMap(
@@ -252,37 +237,41 @@ fun InteractiveLayeredMap(
     onToggleFullscreen: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var centerLat by remember(device.id) { mutableDoubleStateOf(device.lat) }
-    var centerLng by remember(device.id) { mutableDoubleStateOf(device.lng) }
-    var zoom by remember(device.id) { mutableFloatStateOf(14.5f) }
+    val hasValidGps = !(device.lat == 0.0 && device.lng == 0.0)
+    var centerLat by remember(device.id) { mutableDoubleStateOf(if (hasValidGps) device.lat else 20.5937) }
+    var centerLng by remember(device.id) { mutableDoubleStateOf(if (hasValidGps) device.lng else 78.9629) }
+    var zoom by remember(device.id) { mutableFloatStateOf(if (hasValidGps) 15.0f else 4.5f) }
     var canvasSize by remember { mutableStateOf(IntSize(800, 600)) }
     var tileTick by remember { mutableIntStateOf(0) }
     var showLayersPanel by remember { mutableStateOf(false) }
 
-    // Follow newly recorded live device movement steps automatically
     LaunchedEffect(device.lat, device.lng) {
-        centerLat = device.lat
-        centerLng = device.lng
+        if (!(device.lat == 0.0 && device.lng == 0.0)) {
+            centerLat = device.lat
+            centerLng = device.lng
+            if (zoom < 12f) zoom = 15.2f
+        }
     }
 
-    val trail = remember(device.routeHistory, device.lat, device.lng) {
+    val trail = remember(device.routeHistory, device.lat, device.lng, hasValidGps) {
         if (device.routeHistory.isNotEmpty()) device.routeHistory
-        else listOf(
-            LocationWaypoint(
-                lat = device.lat,
-                lng = device.lng,
-                speedKmh = device.speedKmh,
-                accuracy = device.accuracy,
-                timestampMs = System.currentTimeMillis(),
-                label = device.locationLabel
+        else if (hasValidGps) {
+            listOf(
+                LocationWaypoint(
+                    lat = device.lat,
+                    lng = device.lng,
+                    speedKmh = device.speedKmh,
+                    accuracy = device.accuracy,
+                    timestampMs = System.currentTimeMillis(),
+                    label = device.locationLabel
+                )
             )
-        )
+        } else emptyList()
     }
 
     val tileZoom = floor(zoom).toInt().coerceIn(3, 18)
     val maxTileIdx = (1 shl tileZoom)
 
-    // Compute visible tiles and fetch them concurrently on IO dispatcher
     val visibleTileCoords = remember(centerLat, centerLng, zoom, canvasSize, tileZoom) {
         val (cwX, cwY) = latLngToWorldPx(centerLat, centerLng, zoom.toDouble())
         val scaleFactor = 2.0.pow(zoom.toDouble() - tileZoom.toDouble())
@@ -334,18 +323,14 @@ fun InteractiveLayeredMap(
             .clip(containerShape)
             .clipToBounds()
             .border(
-                width = if (isFullscreen) 0.dp else 1.5.dp,
-                color = when (activeLayer) {
-                    MapLayerType.DEFAULT -> CrystalColors.CobaltPrimary.copy(alpha = 0.28f)
-                    MapLayerType.SATELLITE -> CrystalColors.CyanBright.copy(alpha = 0.48f)
-                    MapLayerType.TERRAIN -> CrystalColors.EmeraldBright.copy(alpha = 0.42f)
-                },
+                width = if (isFullscreen) 0.dp else 1.8.dp,
+                brush = Brush.linearGradient(CrystalColors.RainbowSpectrum),
                 shape = containerShape
             )
             .onSizeChanged { canvasSize = it }
             .pointerInput(Unit) {
                 detectTransformGestures { _, pan, gestureZoom, _ ->
-                    val newZoom = (zoom + (ln(gestureZoom.toDouble()) / ln(2.0)).toFloat()).coerceIn(5f, 18f)
+                    val newZoom = (zoom + (ln(gestureZoom.toDouble()) / ln(2.0)).toFloat()).coerceIn(3.5f, 18f)
                     val (curX, curY) = latLngToWorldPx(centerLat, centerLng, zoom.toDouble())
                     val (nLat, nLng) = worldPxToLatLng(curX - pan.x, curY - pan.y, zoom.toDouble())
                     centerLat = nLat
@@ -354,9 +339,7 @@ fun InteractiveLayeredMap(
                 }
             }
     ) {
-        // Real Web-Mercator Tile + Live Telemetry Canvas
         Canvas(modifier = Modifier.fillMaxSize()) {
-            // Read tileTick to trigger redraw whenever async tiles arrive
             val tick = tileTick
             @Suppress("UNUSED_EXPRESSION")
             tick
@@ -369,10 +352,8 @@ fun InteractiveLayeredMap(
             val scaleFactor = 2.0.pow(zoom.toDouble() - tileZoom.toDouble())
             val tileDrawPx = (TILE_SIZE * scaleFactor)
 
-            // 1. Layer-specific high-craft procedural backdrop (instant visual feedback while tiles stream)
             drawLayerFallbackBackdrop(activeLayer, centerWorldX, centerWorldY)
 
-            // 2. Render fetched real map tiles in exact Web Mercator positions
             visibleTileCoords.forEach { (rawTx, wrappedX, ty) ->
                 val left = (rawTx * tileDrawPx - centerWorldX + halfW).roundToInt()
                 val top = (ty * tileDrawPx - centerWorldY + halfH).roundToInt()
@@ -387,7 +368,6 @@ fun InteractiveLayeredMap(
                     )
                 }
 
-                // Hybrid Satellite Road + Place Labels overlay (just like Google Maps Satellite!)
                 if (activeLayer == MapLayerType.SATELLITE && detailsConfig.showSatelliteLabels) {
                     MapTileCache.get("SAT_ROADS_${tileZoom}_${wrappedX}_${ty}")?.let { bmp ->
                         drawImage(
@@ -416,16 +396,15 @@ fun InteractiveLayeredMap(
                 )
             }
 
-            // 3. Active Geofence Zones (true meter-scaled radius!)
             if (detailsConfig.showGeofences) {
                 geofences.filter { it.active }.forEach { zone ->
                     val center = project(zone.lat, zone.lng)
-                    val zColor = if (zone.type == "RESTRICTED") CrystalColors.CrimsonBright else CrystalColors.EmeraldBright
+                    val zColor = if (zone.type == "RESTRICTED") CrystalColors.RubyBright else CrystalColors.EmeraldBright
                     val rPx = metersToPixels(zone.radiusMeters.toDouble(), zone.lat, zoom.toDouble())
                         .coerceIn(22f, w * 0.65f)
                     drawCircle(color = zColor.copy(alpha = 0.18f), radius = rPx, center = center)
                     drawCircle(
-                        color = zColor.copy(alpha = 0.85f),
+                        color = zColor.copy(alpha = 0.88f),
                         radius = rPx,
                         center = center,
                         style = Stroke(width = 3f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
@@ -435,20 +414,18 @@ fun InteractiveLayeredMap(
 
             val projectedPoints = trail.map { project(it.lat, it.lng) }
 
-            // 4. Optional Google Maps-style Live Traffic Flow Ribbons
             if (detailsConfig.showTraffic && projectedPoints.size >= 2) {
                 for (i in 0 until projectedPoints.lastIndex) {
                     val start = projectedPoints[i]
                     val end = projectedPoints[i + 1]
                     val speed = trail.getOrNull(i + 1)?.speedKmh ?: device.speedKmh
                     val trafficColor = when {
-                        speed < 8.0 -> Color(0xFFEF4444)   // Heavy traffic (Red)
-                        speed < 18.0 -> Color(0xFFF59E0B)  // Moderate traffic (Amber)
-                        else -> Color(0xFF10B981)          // Smooth flow (Green)
+                        speed < 8.0 -> CrystalColors.RubyBright
+                        speed < 18.0 -> CrystalColors.GoldBright
+                        else -> CrystalColors.EmeraldBright
                     }
-                    // Offset parallel traffic lane ribbon beside route
                     drawLine(
-                        color = trafficColor.copy(alpha = 0.85f),
+                        color = trafficColor.copy(alpha = 0.86f),
                         start = Offset(start.x + 6f, start.y + 6f),
                         end = Offset(end.x + 6f, end.y + 6f),
                         strokeWidth = 7f,
@@ -457,7 +434,6 @@ fun InteractiveLayeredMap(
                 }
             }
 
-            // 5. Real-Time Movement Breadcrumb Polyline + Directional Chevrons
             if (detailsConfig.showRouteTrail && projectedPoints.size >= 2) {
                 val routePath = Path().apply {
                     moveTo(projectedPoints.first().x, projectedPoints.first().y)
@@ -465,7 +441,7 @@ fun InteractiveLayeredMap(
                         lineTo(projectedPoints[i].x, projectedPoints[i].y)
                     }
                 }
-                val outerColor = if (activeLayer == MapLayerType.SATELLITE) Color.White.copy(alpha = 0.72f) else CrystalColors.CobaltDeep.copy(alpha = 0.38f)
+                val outerColor = if (activeLayer == MapLayerType.SATELLITE) Color.White.copy(alpha = 0.78f) else CrystalColors.VioletDeep.copy(alpha = 0.34f)
                 drawPath(
                     path = routePath,
                     color = outerColor,
@@ -473,13 +449,10 @@ fun InteractiveLayeredMap(
                 )
                 drawPath(
                     path = routePath,
-                    brush = Brush.linearGradient(
-                        listOf(CrystalColors.CobaltPrimary, CrystalColors.CyanBright, CrystalColors.EmeraldBright)
-                    ),
-                    style = Stroke(width = 6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    brush = Brush.linearGradient(CrystalColors.RainbowSpectrum),
+                    style = Stroke(width = 6.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
                 )
 
-                // Directional arrowheads along movement segments
                 for (i in 0 until projectedPoints.lastIndex) {
                     val p1 = projectedPoints[i]
                     val p2 = projectedPoints[i + 1]
@@ -498,35 +471,33 @@ fun InteractiveLayeredMap(
                     drawLine(Color.White, rightWing, mid, strokeWidth = 3f, cap = StrokeCap.Round)
                 }
 
-                // Historical stop pins
-                projectedPoints.dropLast(1).forEach { pt ->
+                projectedPoints.dropLast(1).forEachIndexed { i, pt ->
                     drawCircle(Color.White, radius = 8f, center = pt)
-                    drawCircle(CrystalColors.CobaltPrimary, radius = 5f, center = pt)
+                    drawCircle(CrystalColors.RainbowSpectrum[i % CrystalColors.RainbowSpectrum.size], radius = 5.2f, center = pt)
                 }
             }
 
-            // 6. Live Pulsing Current Position Pin
-            val currentPos = projectedPoints.lastOrNull() ?: project(device.lat, device.lng)
-            drawCircle(
-                color = CrystalColors.CobaltPrimary.copy(alpha = pulseAlpha * 0.75f),
-                radius = pulseRadius,
-                center = currentPos
-            )
-            drawCircle(
-                color = Color.Black.copy(alpha = 0.25f),
-                radius = 15f,
-                center = Offset(currentPos.x, currentPos.y + 3f)
-            )
-            drawCircle(Color.White, radius = 14f, center = currentPos)
-            drawCircle(
-                color = if (device.insideSafeZone) CrystalColors.CobaltPrimary else CrystalColors.CrimsonBright,
-                radius = 9.5f,
-                center = currentPos
-            )
-            drawCircle(Color.White.copy(alpha = 0.75f), radius = 3.2f, center = Offset(currentPos.x - 2.5f, currentPos.y - 2.5f))
+            // Live Pulsing Current Position Pin (ONLY drawn when real GPS coordinates exist!)
+            if (hasValidGps) {
+                val currentPos = projectedPoints.lastOrNull() ?: project(device.lat, device.lng)
+                val pinColor = if (device.insideSafeZone) CrystalColors.MagentaPrimary else CrystalColors.RubyBright
+                drawCircle(
+                    color = pinColor.copy(alpha = pulseAlpha * 0.78f),
+                    radius = pulseRadius,
+                    center = currentPos
+                )
+                drawCircle(
+                    color = CrystalColors.VioletDeep.copy(alpha = 0.28f),
+                    radius = 15f,
+                    center = Offset(currentPos.x, currentPos.y + 3f)
+                )
+                drawCircle(Color.White, radius = 14f, center = currentPos)
+                drawCircle(color = pinColor, radius = 9.5f, center = currentPos)
+                drawCircle(Color.White.copy(alpha = 0.82f), radius = 3.2f, center = Offset(currentPos.x - 2.5f, currentPos.y - 2.5f))
+            }
         }
 
-        // Top-Left Active Layer Readout + Traffic Legend (when enabled)
+        // Top-Left Active Layer Readout + Awaiting GPS notice + Traffic Legend
         Column(
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -535,14 +506,14 @@ fun InteractiveLayeredMap(
         ) {
             Row(
                 modifier = Modifier
-                    .shadow(8.dp, RoundedCornerShape(10.dp))
+                    .shadow(8.dp, RoundedCornerShape(10.dp), ambientColor = CrystalColors.MagentaPrimary.copy(alpha = 0.35f))
                     .clip(RoundedCornerShape(10.dp))
                     .background(
-                        if (activeLayer == MapLayerType.SATELLITE) Color(0xEB0B1B36) else Color(0xF5FFFFFF)
+                        if (activeLayer == MapLayerType.SATELLITE) CrystalColors.GlassPlumDark else Color(0xF8FFFBFD)
                     )
                     .border(
-                        1.dp,
-                        if (activeLayer == MapLayerType.SATELLITE) CrystalColors.CyanBright.copy(alpha = 0.5f) else CrystalColors.BorderLight,
+                        1.2.dp,
+                        if (activeLayer == MapLayerType.SATELLITE) CrystalColors.GoldBright.copy(alpha = 0.65f) else CrystalColors.BorderLight,
                         RoundedCornerShape(10.dp)
                     )
                     .clickable { showLayersPanel = true }
@@ -552,7 +523,7 @@ fun InteractiveLayeredMap(
                 Icon(
                     imageVector = activeLayer.icon,
                     contentDescription = null,
-                    tint = if (activeLayer == MapLayerType.SATELLITE) CrystalColors.CyanBright else CrystalColors.CobaltPrimary,
+                    tint = if (activeLayer == MapLayerType.SATELLITE) CrystalColors.GoldBright else CrystalColors.MagentaPrimary,
                     modifier = Modifier.size(15.dp)
                 )
                 Spacer(Modifier.width(6.dp))
@@ -564,25 +535,45 @@ fun InteractiveLayeredMap(
                 )
             }
 
+            if (!hasValidGps) {
+                Row(
+                    modifier = Modifier
+                        .shadow(8.dp, RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Brush.horizontalGradient(listOf(CrystalColors.OrangePrimary, CrystalColors.MagentaPrimary)))
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.GpsFixed, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = "Tap Sync Real GPS to lock live pin",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White
+                    )
+                }
+            }
+
             if (detailsConfig.showTraffic) {
                 Row(
                     modifier = Modifier
                         .shadow(6.dp, RoundedCornerShape(8.dp))
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xE80F172A))
+                        .background(CrystalColors.GlassPlumDark)
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text("Traffic:", fontSize = 9.sp, color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.Bold)
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF10B981)))
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFF59E0B)))
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFEF4444)))
+                    Text("Traffic:", fontSize = 9.sp, color = Color.White.copy(alpha = 0.90f), fontWeight = FontWeight.Bold)
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(CrystalColors.EmeraldBright))
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(CrystalColors.GoldBright))
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(CrystalColors.RubyBright))
                 }
             }
         }
 
-        // Top-Right Google Maps-style Solid Crystal Layers & Fullscreen Circle Buttons
+        // Top-Right Rainbow Crystal Layers & Fullscreen Circle Buttons
         Column(
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -594,8 +585,8 @@ fun InteractiveLayeredMap(
                 onClick = { showLayersPanel = !showLayersPanel },
                 contentDescriptionText = "Open map layers",
                 size = 44.dp,
-                topColor = CrystalColors.CobaltBright,
-                bottomColor = CrystalColors.CobaltDeep,
+                topColor = CrystalColors.MagentaBright,
+                bottomColor = CrystalColors.MagentaDeep,
                 modifier = Modifier.testTag("map_layers_fab")
             ) {
                 Icon(Icons.Filled.Layers, null, tint = Color.White, modifier = Modifier.size(21.dp))
@@ -605,8 +596,8 @@ fun InteractiveLayeredMap(
                 onClick = onToggleFullscreen,
                 contentDescriptionText = if (isFullscreen) "Exit full screen map" else "Expand full screen map",
                 size = 40.dp,
-                topColor = Color(0xFF334155),
-                bottomColor = Color(0xFF0F172A),
+                topColor = CrystalColors.VioletBright,
+                bottomColor = CrystalColors.VioletDeep,
                 modifier = Modifier.testTag("map_fullscreen_btn")
             ) {
                 Icon(
@@ -618,7 +609,7 @@ fun InteractiveLayeredMap(
             }
         }
 
-        // Bottom-Right Zoom (+ / -) & Recenter Controls
+        // Bottom-Right Rainbow Zoom (+ / -) & Recenter Controls
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -630,27 +621,33 @@ fun InteractiveLayeredMap(
                 onClick = { zoom = (zoom + 1f).coerceAtMost(18f) },
                 contentDescriptionText = "Zoom in",
                 size = 38.dp,
-                topColor = Color(0xFF2563EB),
-                bottomColor = Color(0xFF1E3A8A),
+                topColor = CrystalColors.OrangeBright,
+                bottomColor = CrystalColors.OrangeDeep,
                 modifier = Modifier.testTag("map_zoom_in_btn")
             ) {
                 Icon(Icons.Filled.Add, null, tint = Color.White, modifier = Modifier.size(18.dp))
             }
             CrystalCircleButton(
-                onClick = { zoom = (zoom - 1f).coerceAtLeast(5f) },
+                onClick = { zoom = (zoom - 1f).coerceAtLeast(3.5f) },
                 contentDescriptionText = "Zoom out",
                 size = 38.dp,
-                topColor = Color(0xFF2563EB),
-                bottomColor = Color(0xFF1E3A8A),
+                topColor = CrystalColors.GoldBright,
+                bottomColor = CrystalColors.GoldDeep,
                 modifier = Modifier.testTag("map_zoom_out_btn")
             ) {
                 Icon(Icons.Filled.Remove, null, tint = Color.White, modifier = Modifier.size(18.dp))
             }
             CrystalCircleButton(
                 onClick = {
-                    centerLat = device.lat
-                    centerLng = device.lng
-                    zoom = 15f
+                    if (hasValidGps) {
+                        centerLat = device.lat
+                        centerLng = device.lng
+                        zoom = 15.2f
+                    } else {
+                        centerLat = 20.5937
+                        centerLng = 78.9629
+                        zoom = 4.5f
+                    }
                 },
                 contentDescriptionText = "Recenter on live device",
                 size = 40.dp,
@@ -662,31 +659,36 @@ fun InteractiveLayeredMap(
             }
         }
 
-        // Bottom Quick 3-Layer Switcher Bar (Default | Satellite | Terrain — 1 tap switching!)
+        // Bottom Quick 3-Layer Rainbow Switcher Bar (Default=Orange | Satellite=Magenta | Terrain=Emerald)
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .padding(horizontal = 10.dp, vertical = 8.dp)
-                .shadow(10.dp, RoundedCornerShape(14.dp))
+                .shadow(10.dp, RoundedCornerShape(14.dp), ambientColor = CrystalColors.MagentaPrimary.copy(alpha = 0.25f))
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xF4FFFFFF))
-                .border(1.dp, Color.White, RoundedCornerShape(14.dp))
+                .background(Color(0xF8FFFBFD))
+                .border(1.2.dp, Color.White, RoundedCornerShape(14.dp))
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             MapLayerType.entries.forEach { layer ->
                 val selected = layer == activeLayer
                 val btnShape = RoundedCornerShape(10.dp)
+                val (selTop, selBot) = when (layer) {
+                    MapLayerType.DEFAULT -> CrystalColors.OrangeBright to CrystalColors.OrangeDeep
+                    MapLayerType.SATELLITE -> CrystalColors.MagentaBright to CrystalColors.VioletDeep
+                    MapLayerType.TERRAIN -> CrystalColors.EmeraldBright to CrystalColors.EmeraldDeep
+                }
                 Row(
                     modifier = Modifier
                         .weight(1f)
                         .clip(btnShape)
                         .background(
                             if (selected) {
-                                Brush.verticalGradient(listOf(CrystalColors.CobaltBright, CrystalColors.CobaltDeep))
+                                Brush.verticalGradient(listOf(selTop, selBot))
                             } else {
-                                Brush.verticalGradient(listOf(Color(0xFFF1F5FD), Color(0xFFE7EFFB)))
+                                Brush.verticalGradient(listOf(CrystalColors.PorcelainSoft, CrystalColors.MagentaSoftBg))
                             }
                         )
                         .clickable { onSelectLayer(layer) }
@@ -714,12 +716,12 @@ fun InteractiveLayeredMap(
             }
         }
 
-        // Google Maps-style Floating Layers & Map Details Drawer Overlay
+        // Google Maps-style Floating Layers & Map Details Drawer Overlay (Warm Plum Scrim — Zero Black)
         if (showLayersPanel) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.42f))
+                    .background(CrystalColors.ScrimPlum)
                     .clickable { showLayersPanel = false }
                     .padding(12.dp),
                 contentAlignment = Alignment.BottomCenter
@@ -737,10 +739,6 @@ fun InteractiveLayeredMap(
     }
 }
 
-/**
- * Authentic Google Maps-inspired "Map Type (3 Layers)" + "Map Details" picker sheet
- * with rich miniature preview thumbnails for Default, Satellite, and Terrain.
- */
 @Composable
 fun MapLayersSheetCard(
     activeLayer: MapLayerType,
@@ -752,7 +750,7 @@ fun MapLayersSheetCard(
 ) {
     CrystalCard(
         modifier = modifier,
-        cornerRadius = 20.dp,
+        cornerRadius = 22.dp,
         contentPadding = PaddingValues(14.dp)
     ) {
         Row(
@@ -761,7 +759,7 @@ fun MapLayersSheetCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Layers, null, tint = CrystalColors.CobaltPrimary, modifier = Modifier.size(20.dp))
+                Icon(Icons.Filled.Layers, null, tint = CrystalColors.MagentaPrimary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = "Map Type (3 Layers)",
@@ -774,8 +772,8 @@ fun MapLayersSheetCard(
                 onClick = onClose,
                 contentDescriptionText = "Close layers panel",
                 size = 34.dp,
-                topColor = Color(0xFF64748B),
-                bottomColor = Color(0xFF334155)
+                topColor = CrystalColors.RubyBright,
+                bottomColor = CrystalColors.RubyDeep
             ) {
                 Icon(Icons.Filled.Close, null, tint = Color.White, modifier = Modifier.size(16.dp))
             }
@@ -783,21 +781,25 @@ fun MapLayersSheetCard(
 
         Spacer(Modifier.height(10.dp))
 
-        // 3 Visual Layer Preview Cards: Default | Satellite | Terrain
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             MapLayerType.entries.forEach { layer ->
                 val selected = layer == activeLayer
+                val accentColor = when (layer) {
+                    MapLayerType.DEFAULT -> CrystalColors.OrangePrimary
+                    MapLayerType.SATELLITE -> CrystalColors.MagentaPrimary
+                    MapLayerType.TERRAIN -> CrystalColors.EmeraldPrimary
+                }
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(if (selected) Color(0xFFE8F1FF) else Color(0xFFF6F8FD))
+                        .background(if (selected) accentColor.copy(alpha = 0.14f) else CrystalColors.PorcelainSoft)
                         .border(
                             width = if (selected) 2.dp else 1.dp,
-                            color = if (selected) CrystalColors.CobaltPrimary else CrystalColors.BorderLight,
+                            color = if (selected) accentColor else CrystalColors.BorderLight,
                             shape = RoundedCornerShape(14.dp)
                         )
                         .clickable { onSelectLayer(layer) }
@@ -816,7 +818,7 @@ fun MapLayersSheetCard(
                             Icon(
                                 imageVector = Icons.Filled.CheckCircle,
                                 contentDescription = "Selected layer",
-                                tint = CrystalColors.CobaltPrimary,
+                                tint = accentColor,
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
                                     .padding(4.dp)
@@ -831,7 +833,7 @@ fun MapLayersSheetCard(
                         text = layer.title,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
-                        color = if (selected) CrystalColors.CobaltDeep else CrystalColors.InkPrimary
+                        color = if (selected) accentColor else CrystalColors.InkPrimary
                     )
                     Text(
                         text = layer.description,
@@ -864,7 +866,7 @@ fun MapLayersSheetCard(
                 label = "Traffic",
                 icon = Icons.Filled.Traffic,
                 active = detailsConfig.showTraffic,
-                accentColor = CrystalColors.AmberDeep,
+                accentColor = CrystalColors.GoldDeep,
                 onClick = { onUpdateDetails(detailsConfig.copy(showTraffic = !detailsConfig.showTraffic)) },
                 modifier = Modifier.weight(1f).testTag("detail_toggle_traffic")
             )
@@ -880,7 +882,7 @@ fun MapLayersSheetCard(
                 label = "Trail",
                 icon = Icons.Filled.Route,
                 active = detailsConfig.showRouteTrail,
-                accentColor = CrystalColors.CobaltPrimary,
+                accentColor = CrystalColors.OrangeDeep,
                 onClick = { onUpdateDetails(detailsConfig.copy(showRouteTrail = !detailsConfig.showRouteTrail)) },
                 modifier = Modifier.weight(1f).testTag("detail_toggle_trail")
             )
@@ -888,7 +890,7 @@ fun MapLayersSheetCard(
                 label = "Labels",
                 icon = Icons.Filled.Label,
                 active = detailsConfig.showSatelliteLabels,
-                accentColor = CrystalColors.IndigoBright,
+                accentColor = CrystalColors.MagentaDeep,
                 onClick = { onUpdateDetails(detailsConfig.copy(showSatelliteLabels = !detailsConfig.showSatelliteLabels)) },
                 modifier = Modifier.weight(1f).testTag("detail_toggle_labels")
             )
@@ -909,7 +911,7 @@ private fun MapDetailToggleTile(
     Column(
         modifier = modifier
             .clip(shape)
-            .background(if (active) accentColor.copy(alpha = 0.14f) else Color(0xFFF3F6FC))
+            .background(if (active) accentColor.copy(alpha = 0.14f) else CrystalColors.PorcelainSoft)
             .border(
                 width = if (active) 1.5.dp else 1.dp,
                 color = if (active) accentColor else CrystalColors.BorderLight,
@@ -936,9 +938,6 @@ private fun MapDetailToggleTile(
     }
 }
 
-/**
- * Painted miniature preview thumbnail for each of the 3 Google Maps layers.
- */
 @Composable
 private fun MapLayerMiniPreview(layer: MapLayerType, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
@@ -946,31 +945,28 @@ private fun MapLayerMiniPreview(layer: MapLayerType, modifier: Modifier = Modifi
         val h = size.height
         when (layer) {
             MapLayerType.DEFAULT -> {
-                // Crisp Google-style cream/porcelain city blocks + parks + blue water + amber highway
-                drawRect(Color(0xFFF2EFE9))
+                drawRect(Color(0xFFFFF6EB))
                 drawRect(Color(0xFFCDE8C6), topLeft = Offset(w * 0.06f, h * 0.08f), size = Size(w * 0.36f, h * 0.36f))
-                drawRect(Color(0xFFAAD3DF), topLeft = Offset(w * 0.62f, h * 0.56f), size = Size(w * 0.38f, h * 0.44f))
+                drawRect(Color(0xFFFDE6B8), topLeft = Offset(w * 0.62f, h * 0.56f), size = Size(w * 0.38f, h * 0.44f))
                 drawLine(Color.White, Offset(0f, h * 0.48f), Offset(w, h * 0.48f), strokeWidth = 6f)
                 drawLine(Color.White, Offset(w * 0.46f, 0f), Offset(w * 0.46f, h), strokeWidth = 6f)
-                drawLine(Color(0xFFFBBF24), Offset(0f, h * 0.78f), Offset(w, h * 0.20f), strokeWidth = 4.5f)
+                drawLine(CrystalColors.OrangeBright, Offset(0f, h * 0.78f), Offset(w, h * 0.20f), strokeWidth = 4.5f)
             }
             MapLayerType.SATELLITE -> {
-                // Deep Earth aerial imagery with green canopy clusters, dark roofs & cyan highway
                 drawRect(
-                    Brush.linearGradient(listOf(Color(0xFF142B24), Color(0xFF1B3A2F), Color(0xFF0E202B)))
+                    Brush.linearGradient(listOf(Color(0xFF217A52), Color(0xFF2C9464), Color(0xFF6B2464)))
                 )
-                drawCircle(Color(0xFF234D36), radius = w * 0.25f, center = Offset(w * 0.22f, h * 0.30f))
-                drawCircle(Color(0xFF1F4432), radius = w * 0.22f, center = Offset(w * 0.78f, h * 0.72f))
-                drawRect(Color(0xFF475569).copy(alpha = 0.7f), topLeft = Offset(w * 0.42f, h * 0.20f), size = Size(w * 0.18f, h * 0.22f))
-                drawRect(Color(0xFF64748B).copy(alpha = 0.65f), topLeft = Offset(w * 0.65f, h * 0.16f), size = Size(w * 0.16f, h * 0.18f))
-                drawLine(Color(0xFFE2E8F0).copy(alpha = 0.7f), Offset(0f, h * 0.68f), Offset(w, h * 0.36f), strokeWidth = 3f)
+                drawCircle(Color(0xFF2E7D52), radius = w * 0.25f, center = Offset(w * 0.22f, h * 0.30f))
+                drawCircle(Color(0xFF276B45), radius = w * 0.22f, center = Offset(w * 0.78f, h * 0.72f))
+                drawRect(Color(0xFFC98A9E).copy(alpha = 0.65f), topLeft = Offset(w * 0.42f, h * 0.20f), size = Size(w * 0.18f, h * 0.22f))
+                drawRect(Color(0xFFE0B4A4).copy(alpha = 0.65f), topLeft = Offset(w * 0.65f, h * 0.16f), size = Size(w * 0.16f, h * 0.18f))
+                drawLine(CrystalColors.GoldBright.copy(alpha = 0.85f), Offset(0f, h * 0.68f), Offset(w, h * 0.36f), strokeWidth = 3f)
             }
             MapLayerType.TERRAIN -> {
-                // Topographic shaded relief + green foothills + elevation contour rings
                 drawRect(
-                    Brush.verticalGradient(listOf(Color(0xFFDCECC8), Color(0xFFEDF2DA), Color(0xFFD5E6BE)))
+                    Brush.verticalGradient(listOf(Color(0xFFDCECC8), Color(0xFFF5F3DA), Color(0xFFD5E6BE)))
                 )
-                val contourColor = Color(0xFF7B9E62).copy(alpha = 0.65f)
+                val contourColor = Color(0xFF6B9452).copy(alpha = 0.65f)
                 for (r in listOf(0.18f, 0.32f, 0.46f)) {
                     drawCircle(
                         color = contourColor,
@@ -985,16 +981,12 @@ private fun MapLayerMiniPreview(layer: MapLayerType, modifier: Modifier = Modifi
                         style = Stroke(width = 1.6f)
                     )
                 }
-                drawLine(Color(0xFF60A5FA), Offset(0f, h * 0.85f), Offset(w, h * 0.18f), strokeWidth = 3f)
+                drawLine(CrystalColors.EmeraldPrimary, Offset(0f, h * 0.85f), Offset(w, h * 0.18f), strokeWidth = 3f)
             }
         }
     }
 }
 
-/**
- * High-craft procedural backdrop drawn underneath real tiles so every layer immediately
- * displays its unmistakable visual identity even while tiles download or when offline.
- */
 private fun DrawScope.drawLayerFallbackBackdrop(
     layer: MapLayerType,
     centerWorldX: Double,
@@ -1008,50 +1000,50 @@ private fun DrawScope.drawLayerFallbackBackdrop(
 
     when (layer) {
         MapLayerType.DEFAULT -> {
-            drawRect(Color(0xFFEFF3F8))
+            drawRect(Color(0xFFFFF8F2))
             var x = ox
             while (x < w) {
-                drawLine(Color(0xFFDCE4EF), Offset(x, 0f), Offset(x, h), strokeWidth = 1.5f)
+                drawLine(Color(0xFFF3E2D4), Offset(x, 0f), Offset(x, h), strokeWidth = 1.5f)
                 x += gridStep
             }
             var y = oy
             while (y < h) {
-                drawLine(Color(0xFFDCE4EF), Offset(0f, y), Offset(w, y), strokeWidth = 1.5f)
+                drawLine(Color(0xFFF3E2D4), Offset(0f, y), Offset(w, y), strokeWidth = 1.5f)
                 y += gridStep
             }
         }
         MapLayerType.SATELLITE -> {
             drawRect(
-                Brush.linearGradient(listOf(Color(0xFF0B1F1D), Color(0xFF132D2A), Color(0xFF0A1926)))
+                Brush.linearGradient(listOf(Color(0xFF217A52), Color(0xFF2C9464), Color(0xFF6B2464)))
             )
             var x = ox
             while (x < w) {
-                drawLine(Color(0xFF38BDF8).copy(alpha = 0.08f), Offset(x, 0f), Offset(x, h), strokeWidth = 1f)
+                drawLine(CrystalColors.GoldBright.copy(alpha = 0.10f), Offset(x, 0f), Offset(x, h), strokeWidth = 1f)
                 x += gridStep
             }
             var y = oy
             while (y < h) {
-                drawLine(Color(0xFF38BDF8).copy(alpha = 0.08f), Offset(0f, y), Offset(w, y), strokeWidth = 1f)
+                drawLine(CrystalColors.GoldBright.copy(alpha = 0.10f), Offset(0f, y), Offset(w, y), strokeWidth = 1f)
                 y += gridStep
             }
         }
         MapLayerType.TERRAIN -> {
             drawRect(
-                Brush.verticalGradient(listOf(Color(0xFFDFECCF), Color(0xFFECF3DE), Color(0xFFD4E5BF)))
+                Brush.verticalGradient(listOf(Color(0xFFDFECCF), Color(0xFFF4F3DE), Color(0xFFD4E5BF)))
             )
             val contour = Color(0xFF6D9455).copy(alpha = 0.28f)
             for (i in 1..5) {
                 drawCircle(
                     color = contour,
-                    radius = i * 52f,
-                    center = Offset(w * 0.28f, h * 0.35f),
-                    style = Stroke(width = 1.6f)
+                    radius = (w * 0.12f) * i,
+                    center = Offset(w * 0.3f, h * 0.45f),
+                    style = Stroke(width = 2f)
                 )
                 drawCircle(
                     color = contour,
-                    radius = i * 44f,
-                    center = Offset(w * 0.78f, h * 0.72f),
-                    style = Stroke(width = 1.6f)
+                    radius = (w * 0.10f) * i,
+                    center = Offset(w * 0.78f, h * 0.68f),
+                    style = Stroke(width = 2f)
                 )
             }
         }

@@ -58,12 +58,11 @@ import com.aistudio.safenest.ui.theme.CrystalColors
 import com.aistudio.safenest.ui.theme.JetBrainsMono
 
 /**
- * Flagship Jewel-Gloss Crystal-Shine Squircle Button (NO dull pill/capsule shapes).
+ * Flagship Diamond-Glass Crystal-Shine Squircle Button (ZERO black, ZERO blue, ZERO pill capsules).
  * Features:
- * - Springy physical press-scale response (1.0f -> 0.96f)
- * - 3-stop rich jewel depth gradient (luminous top -> saturated mid -> deep base)
- * - Curved mirror-glass specular top dome reflection + bottom caustic rim light
- * - Dual-tone luminous crystal bevel border + color-matched elevation glow
+ * - Springy physical press-scale response (1.0f -> 0.95f)
+ * - 3-stop jewel crystal gradient + curved mirror-glass specular dome + diagonal diamond sheen
+ * - Caustic bottom bounce shimmer + iridescent luminous pearl bevel rim
  */
 @Composable
 fun CrystalShineButton(
@@ -71,38 +70,38 @@ fun CrystalShineButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    topColor: Color = CrystalColors.CobaltBright,
-    bottomColor: Color = CrystalColors.CobaltDeep,
+    topColor: Color = CrystalColors.MagentaBright,
+    bottomColor: Color = CrystalColors.VioletDeep,
     contentColor: Color = Color.White,
     enabled: Boolean = true,
-    cornerRadius: Dp = 15.dp,
+    cornerRadius: Dp = 16.dp,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
 ) {
     val shape = RoundedCornerShape(cornerRadius)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled) 0.96f else 1f,
+        targetValue = if (isPressed && enabled) 0.95f else 1f,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "crystalBtnScale"
     )
-    val alphaFactor = if (enabled) 1f else 0.55f
-    val midColor = remember(topColor, bottomColor) { lerp(topColor, bottomColor, 0.48f) }
-    val glossTop = remember(topColor) { lerp(topColor, Color.White, 0.16f) }
+    val alphaFactor = if (enabled) 1f else 0.52f
+    val midColor = remember(topColor, bottomColor) { lerp(topColor, bottomColor, 0.46f) }
+    val glossTop = remember(topColor) { lerp(topColor, Color.White, 0.22f) }
 
     Box(
         modifier = modifier
             .scale(scale)
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .shadow(
-                elevation = if (!enabled) 2.dp else if (isPressed) 4.dp else 13.dp,
+                elevation = if (!enabled) 2.dp else if (isPressed) 5.dp else 15.dp,
                 shape = shape,
-                ambientColor = bottomColor.copy(alpha = 0.55f),
-                spotColor = bottomColor.copy(alpha = 0.65f)
+                ambientColor = bottomColor.copy(alpha = 0.56f),
+                spotColor = bottomColor.copy(alpha = 0.68f)
             )
             .clip(shape)
             .background(
-                Brush.verticalGradient(
+                Brush.linearGradient(
                     colors = listOf(
                         glossTop.copy(alpha = alphaFactor),
                         midColor.copy(alpha = alphaFactor),
@@ -111,14 +110,14 @@ fun CrystalShineButton(
                 )
             )
             .drawWithContent {
-                // Curved upper crystal mirror dome reflection
                 val inset = 2.dp.toPx()
                 val cr = (cornerRadius.toPx() - inset).coerceAtLeast(4f)
+                // Upper curved mirror-glass crystal dome reflection
                 drawRoundRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = 0.46f),
-                            Color.White.copy(alpha = 0.14f),
+                            Color.White.copy(alpha = 0.55f),
+                            Color.White.copy(alpha = 0.16f),
                             Color.Transparent
                         ),
                         startY = inset,
@@ -128,38 +127,38 @@ fun CrystalShineButton(
                     size = Size((size.width - inset * 2f).coerceAtLeast(0f), size.height * 0.50f),
                     cornerRadius = CornerRadius(cr, cr)
                 )
-                // Diagonal jewel gleam streak
+                // Diagonal diamond prism gleam
                 drawRect(
                     brush = Brush.linearGradient(
                         colors = listOf(
                             Color.Transparent,
-                            Color.White.copy(alpha = 0.16f),
+                            Color.White.copy(alpha = 0.22f),
                             Color.Transparent
                         ),
                         start = Offset(0f, 0f),
-                        end = Offset(size.width * 0.65f, size.height)
+                        end = Offset(size.width * 0.62f, size.height)
                     )
                 )
-                // Bottom caustic bounce shimmer (gives 3D glass lens depth)
+                // Bottom caustic warm glass refraction glow
                 drawRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            Color.White.copy(alpha = 0.18f)
+                            Color.White.copy(alpha = 0.24f)
                         ),
-                        startY = size.height * 0.78f,
+                        startY = size.height * 0.76f,
                         endY = size.height
                     )
                 )
                 drawContent()
             }
             .border(
-                width = 1.4.dp,
+                width = 1.5.dp,
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.82f),
-                        Color.White.copy(alpha = 0.20f),
-                        Color.White.copy(alpha = 0.42f)
+                        Color.White.copy(alpha = 0.90f),
+                        Color.White.copy(alpha = 0.24f),
+                        Color.White.copy(alpha = 0.52f)
                     )
                 ),
                 shape = shape
@@ -167,7 +166,7 @@ fun CrystalShineButton(
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
-                indication = ripple(color = Color.White.copy(alpha = 0.4f)),
+                indication = ripple(color = Color.White.copy(alpha = 0.45f)),
                 role = Role.Button,
                 onClick = onClick
             )
@@ -200,9 +199,108 @@ fun CrystalShineButton(
 }
 
 /**
- * True 360-degree Spherical Crystal-Shine Button.
- * Solid jewel-colored fill (NEVER transparent) with springy press physics,
- * 3D glossy dome highlight, caustic bottom bounce glow, and luminous white bevel ring.
+ * Full-Spectrum Rainbow Crystal Primary Action Button (Ruby -> Orange -> Gold -> Magenta -> Violet).
+ */
+@Composable
+fun RainbowCrystalButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    cornerRadius: Dp = 16.dp,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 13.dp)
+) {
+    val shape = RoundedCornerShape(cornerRadius)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && enabled) 0.96f else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "rainbowBtnScale"
+    )
+    Box(
+        modifier = modifier
+            .scale(scale)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .shadow(
+                elevation = if (isPressed) 5.dp else 16.dp,
+                shape = shape,
+                ambientColor = CrystalColors.MagentaPrimary.copy(alpha = 0.55f),
+                spotColor = CrystalColors.OrangePrimary.copy(alpha = 0.62f)
+            )
+            .clip(shape)
+            .background(
+                Brush.horizontalGradient(
+                    colors = listOf(
+                        CrystalColors.RubyBright,
+                        CrystalColors.OrangeBright,
+                        CrystalColors.MagentaBright,
+                        CrystalColors.VioletBright
+                    )
+                )
+            )
+            .drawWithContent {
+                val inset = 2.dp.toPx()
+                val cr = (cornerRadius.toPx() - inset).coerceAtLeast(4f)
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color.White.copy(alpha = 0.54f), Color.White.copy(alpha = 0.12f), Color.Transparent),
+                        startY = inset,
+                        endY = size.height * 0.54f
+                    ),
+                    topLeft = Offset(inset, inset),
+                    size = Size((size.width - inset * 2f).coerceAtLeast(0f), size.height * 0.50f),
+                    cornerRadius = CornerRadius(cr, cr)
+                )
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.24f)),
+                        startY = size.height * 0.78f,
+                        endY = size.height
+                    )
+                )
+                drawContent()
+            }
+            .border(
+                width = 1.6.dp,
+                brush = Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.94f), Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.60f))
+                ),
+                shape = shape
+            )
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = ripple(color = Color.White.copy(alpha = 0.45f)),
+                role = Role.Button,
+                onClick = onClick
+            )
+            .padding(contentPadding),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(
+                text = text,
+                color = Color.White,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/**
+ * True 360-degree Spherical Diamond Crystal Button (Solid rainbow jewel fill — NEVER transparent, NEVER black/blue).
  */
 @Composable
 fun CrystalCircleButton(
@@ -210,19 +308,19 @@ fun CrystalCircleButton(
     contentDescriptionText: String,
     modifier: Modifier = Modifier,
     size: Dp = 48.dp,
-    topColor: Color = CrystalColors.CobaltBright,
-    bottomColor: Color = CrystalColors.CobaltDeep,
+    topColor: Color = CrystalColors.MagentaBright,
+    bottomColor: Color = CrystalColors.VioletDeep,
     badgeCount: Int = 0,
     content: @Composable () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.92f else 1f,
+        targetValue = if (isPressed) 0.91f else 1f,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "crystalCircleScale"
     )
-    val glossTop = remember(topColor) { lerp(topColor, Color.White, 0.18f) }
+    val glossTop = remember(topColor) { lerp(topColor, Color.White, 0.24f) }
 
     Box(
         modifier = modifier
@@ -235,10 +333,10 @@ fun CrystalCircleButton(
             modifier = Modifier
                 .fillMaxSize()
                 .shadow(
-                    elevation = if (isPressed) 4.dp else 12.dp,
+                    elevation = if (isPressed) 4.dp else 13.dp,
                     shape = CircleShape,
-                    ambientColor = bottomColor.copy(alpha = 0.55f),
-                    spotColor = bottomColor.copy(alpha = 0.65f)
+                    ambientColor = bottomColor.copy(alpha = 0.58f),
+                    spotColor = bottomColor.copy(alpha = 0.70f)
                 )
                 .clip(CircleShape)
                 .background(
@@ -247,12 +345,12 @@ fun CrystalCircleButton(
                     )
                 )
                 .drawWithContent {
-                    // Top crystal orb reflection
+                    // Spherical diamond crown reflection
                     drawOval(
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.62f),
-                                Color.White.copy(alpha = 0.14f),
+                                Color.White.copy(alpha = 0.68f),
+                                Color.White.copy(alpha = 0.16f),
                                 Color.Transparent
                             ),
                             startY = this.size.height * 0.04f,
@@ -261,33 +359,30 @@ fun CrystalCircleButton(
                         topLeft = Offset(this.size.width * 0.14f, this.size.height * 0.05f),
                         size = Size(this.size.width * 0.72f, this.size.height * 0.44f)
                     )
-                    // Bottom caustic bounce light
+                    // Lower caustic orb glow
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.28f),
-                                Color.Transparent
-                            ),
+                            colors = listOf(Color.White.copy(alpha = 0.34f), Color.Transparent),
                             center = Offset(this.size.width * 0.52f, this.size.height * 0.92f),
-                            radius = this.size.minDimension * 0.45f
+                            radius = this.size.minDimension * 0.46f
                         )
                     )
                     drawContent()
                 }
                 .border(
-                    width = 1.6.dp,
+                    width = 1.8.dp,
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = 0.92f),
-                            Color.White.copy(alpha = 0.25f),
-                            Color.White.copy(alpha = 0.48f)
+                            Color.White.copy(alpha = 0.96f),
+                            Color.White.copy(alpha = 0.28f),
+                            Color.White.copy(alpha = 0.56f)
                         )
                     ),
                     shape = CircleShape
                 )
                 .clickable(
                     interactionSource = interactionSource,
-                    indication = ripple(color = Color.White.copy(alpha = 0.4f)),
+                    indication = ripple(color = Color.White.copy(alpha = 0.45f)),
                     role = Role.Button,
                     onClick = onClick
                 ),
@@ -301,11 +396,11 @@ fun CrystalCircleButton(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .size(20.dp)
-                    .shadow(5.dp, CircleShape)
+                    .shadow(6.dp, CircleShape, ambientColor = CrystalColors.RubyDeep)
                     .clip(CircleShape)
                     .background(
                         Brush.verticalGradient(
-                            listOf(CrystalColors.CrimsonBright, CrystalColors.CrimsonDeep)
+                            listOf(CrystalColors.RubyBright, CrystalColors.RubyDeep)
                         )
                     )
                     .border(1.5.dp, Color.White, CircleShape),
@@ -316,7 +411,7 @@ fun CrystalCircleButton(
                     color = Color.White,
                     fontSize = 9.sp,
                     fontFamily = JetBrainsMono,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.ExtraBold
                 )
             }
         }
@@ -324,7 +419,7 @@ fun CrystalCircleButton(
 }
 
 /**
- * 360-Degree Crystal Polished Circular Avatar / App Thumbnail with glass orb sheen.
+ * 360-Degree Crystal Polished Circular Avatar / App Jewel Orb with real glass specular sheen.
  */
 @Composable
 fun CrystalCircleThumbnail(
@@ -335,15 +430,15 @@ fun CrystalCircleThumbnail(
     size: Dp = 46.dp,
     icon: ImageVector? = null
 ) {
-    val glossTop = remember(topColor) { lerp(topColor, Color.White, 0.16f) }
+    val glossTop = remember(topColor) { lerp(topColor, Color.White, 0.22f) }
     Box(
         modifier = modifier
             .size(size)
             .shadow(
-                elevation = 10.dp,
+                elevation = 11.dp,
                 shape = CircleShape,
-                ambientColor = bottomColor.copy(alpha = 0.48f),
-                spotColor = bottomColor.copy(alpha = 0.58f)
+                ambientColor = bottomColor.copy(alpha = 0.50f),
+                spotColor = bottomColor.copy(alpha = 0.62f)
             )
             .clip(CircleShape)
             .background(Brush.linearGradient(listOf(glossTop, topColor, bottomColor)))
@@ -351,8 +446,8 @@ fun CrystalCircleThumbnail(
                 drawOval(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = 0.58f),
-                            Color.White.copy(alpha = 0.10f),
+                            Color.White.copy(alpha = 0.65f),
+                            Color.White.copy(alpha = 0.14f),
                             Color.Transparent
                         ),
                         startY = this.size.height * 0.04f,
@@ -363,17 +458,17 @@ fun CrystalCircleThumbnail(
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.25f), Color.Transparent),
+                        colors = listOf(Color.White.copy(alpha = 0.30f), Color.Transparent),
                         center = Offset(this.size.width * 0.5f, this.size.height * 0.92f),
-                        radius = this.size.minDimension * 0.42f
+                        radius = this.size.minDimension * 0.44f
                     )
                 )
                 drawContent()
             }
             .border(
-                width = 1.6.dp,
+                width = 1.8.dp,
                 brush = Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.92f), Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.45f))
+                    listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.54f))
                 ),
                 shape = CircleShape
             ),
@@ -384,7 +479,7 @@ fun CrystalCircleThumbnail(
                 imageVector = icon,
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(size * 0.48f)
+                modifier = Modifier.size(size * 0.50f)
             )
         } else {
             Text(
@@ -398,12 +493,13 @@ fun CrystalCircleThumbnail(
 }
 
 /**
- * Porcelain Silk Surface Card with luminous crystal bevel highlight.
+ * Opal-Pearl Crystal Silk Card with iridescent rainbow-tinted luminous crystal border.
+ * Strictly zero black shadow, zero blue surface.
  */
 @Composable
 fun CrystalCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 20.dp,
+    cornerRadius: Dp = 22.dp,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -412,21 +508,39 @@ fun CrystalCard(
         modifier = modifier
             .fillMaxWidth()
             .shadow(
-                elevation = 10.dp,
+                elevation = 12.dp,
                 shape = shape,
-                ambientColor = Color(0xFF0E2954).copy(alpha = 0.10f),
-                spotColor = Color(0xFF0E2954).copy(alpha = 0.14f)
+                ambientColor = CrystalColors.MagentaPrimary.copy(alpha = 0.14f),
+                spotColor = CrystalColors.OrangePrimary.copy(alpha = 0.16f)
             )
             .clip(shape)
             .background(
-                Brush.verticalGradient(
-                    listOf(Color.White, Color(0xFFF8FBFF))
+                Brush.linearGradient(
+                    listOf(Color.White, Color(0xFFFFFAFD), Color(0xFFFFFBF2))
                 )
             )
+            .drawWithContent {
+                // Subtle top crystal glass sheen across card rim
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color.White.copy(alpha = 0.85f), Color.Transparent),
+                        startY = 0f,
+                        endY = size.height * 0.22f
+                    )
+                )
+                drawContent()
+            }
             .border(
-                width = 1.2.dp,
-                brush = Brush.verticalGradient(
-                    listOf(Color.White, CrystalColors.BorderLight)
+                width = 1.4.dp,
+                brush = Brush.linearGradient(
+                    listOf(
+                        CrystalColors.RubyBright.copy(alpha = 0.30f),
+                        CrystalColors.OrangeBright.copy(alpha = 0.26f),
+                        CrystalColors.GoldBright.copy(alpha = 0.28f),
+                        CrystalColors.EmeraldBright.copy(alpha = 0.28f),
+                        CrystalColors.MagentaBright.copy(alpha = 0.30f),
+                        CrystalColors.VioletBright.copy(alpha = 0.30f)
+                    )
                 ),
                 shape = shape
             )
@@ -436,12 +550,13 @@ fun CrystalCard(
 }
 
 /**
- * Flagship Cobalt-Sapphire Luminous Hero Surface Card.
+ * Flagship Prismatic Rainbow Crystal Hero Card (Ruby -> Sunset Orange -> Hot Magenta -> Royal Violet).
+ * Features diamond crystal bokeh highlights and luminous prismatic glass bevel.
  */
 @Composable
 fun CrystalHeroCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 24.dp,
+    cornerRadius: Dp = 26.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(cornerRadius)
@@ -449,45 +564,58 @@ fun CrystalHeroCard(
         modifier = modifier
             .fillMaxWidth()
             .shadow(
-                elevation = 18.dp,
+                elevation = 20.dp,
                 shape = shape,
-                ambientColor = CrystalColors.CobaltPrimary.copy(alpha = 0.45f),
-                spotColor = CrystalColors.CobaltDeep.copy(alpha = 0.56f)
+                ambientColor = CrystalColors.MagentaPrimary.copy(alpha = 0.44f),
+                spotColor = CrystalColors.OrangeDeep.copy(alpha = 0.52f)
             )
             .clip(shape)
             .background(
                 Brush.linearGradient(
-                    colors = listOf(
-                        CrystalColors.CobaltBright,
-                        CrystalColors.CobaltPrimary,
-                        CrystalColors.CobaltDeep
-                    )
+                    colors = CrystalColors.RainbowHeroGradient
                 )
             )
             .drawWithContent {
+                // Warm solar gold upper-right prism bloom
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            CrystalColors.CyanBright.copy(alpha = 0.34f),
+                            CrystalColors.GoldBright.copy(alpha = 0.42f),
                             Color.Transparent
                         ),
                         center = Offset(size.width * 0.90f, size.height * 0.12f),
-                        radius = size.width * 0.65f
+                        radius = size.width * 0.62f
                     )
                 )
+                // Emerald-mint lower-left iridescent refraction highlight
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            CrystalColors.EmeraldBright.copy(alpha = 0.24f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.12f, size.height * 0.92f),
+                        radius = size.width * 0.50f
+                    )
+                )
+                // Mirror-glass upper sheen band
                 drawRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.18f), Color.Transparent),
+                        colors = listOf(Color.White.copy(alpha = 0.24f), Color.Transparent),
                         startY = 0f,
-                        endY = size.height * 0.28f
+                        endY = size.height * 0.30f
                     )
                 )
                 drawContent()
             }
             .border(
-                width = 1.4.dp,
-                brush = Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.68f), Color.White.copy(alpha = 0.16f))
+                width = 1.6.dp,
+                brush = Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.84f),
+                        CrystalColors.GoldBright.copy(alpha = 0.60f),
+                        Color.White.copy(alpha = 0.35f)
+                    )
                 ),
                 shape = shape
             )
@@ -497,7 +625,7 @@ fun CrystalHeroCard(
 }
 
 /**
- * Modern Glossy Squircle Status Badge (NOT pill/capsule) with subtle crystal sheen.
+ * Modern Glossy Crystal Squircle Badge (NOT pill/capsule) with crystal gleam.
  */
 @Composable
 fun CrystalSquareTag(
@@ -509,20 +637,20 @@ fun CrystalSquareTag(
     val shape = RoundedCornerShape(9.dp)
     Box(
         modifier = modifier
-            .shadow(3.dp, shape, ambientColor = textColor.copy(alpha = 0.18f))
+            .shadow(4.dp, shape, ambientColor = textColor.copy(alpha = 0.22f))
             .clip(shape)
             .background(bgColor)
             .drawWithContent {
                 drawRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.45f), Color.Transparent),
+                        colors = listOf(Color.White.copy(alpha = 0.48f), Color.Transparent),
                         startY = 0f,
-                        endY = size.height * 0.55f
+                        endY = size.height * 0.56f
                     )
                 )
                 drawContent()
             }
-            .border(1.dp, textColor.copy(alpha = 0.32f), shape)
+            .border(1.1.dp, textColor.copy(alpha = 0.34f), shape)
             .padding(horizontal = 9.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -538,15 +666,15 @@ fun CrystalSquareTag(
 }
 
 /**
- * Smooth Circular Telemetry Progress Gauge with luminous arc.
+ * Smooth Circular Rainbow Crystal Telemetry Gauge with luminous arc.
  */
 @Composable
 fun CrystalCircularGauge(
     progress: Float,
     centerValue: String,
     centerSubtitle: String,
-    ringColor: Color = CrystalColors.CyanBright,
-    trackColor: Color = Color.White.copy(alpha = 0.22f),
+    ringColor: Color = CrystalColors.GoldBright,
+    trackColor: Color = Color.White.copy(alpha = 0.25f),
     textColor: Color = Color.White,
     size: Dp = 74.dp
 ) {
@@ -566,7 +694,9 @@ fun CrystalCircularGauge(
                 style = Stroke(width = stroke, cap = StrokeCap.Round)
             )
             drawArc(
-                color = ringColor,
+                brush = Brush.sweepGradient(
+                    colors = listOf(ringColor, CrystalColors.EmeraldBright, CrystalColors.GoldBright, ringColor)
+                ),
                 startAngle = -90f,
                 sweepAngle = 360f * clamped,
                 useCenter = false,
@@ -585,7 +715,7 @@ fun CrystalCircularGauge(
             )
             Text(
                 text = centerSubtitle,
-                color = textColor.copy(alpha = 0.78f),
+                color = textColor.copy(alpha = 0.86f),
                 style = MaterialTheme.typography.labelSmall
             )
         }

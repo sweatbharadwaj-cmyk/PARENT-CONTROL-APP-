@@ -23,10 +23,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.OpenInBrowser
-import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -59,13 +58,14 @@ import com.aistudio.safenest.data.firebase.attemptAutoSignIn
 import com.aistudio.safenest.data.firebase.onGoogleBrowserSignInClicked
 import com.aistudio.safenest.data.firebase.onGoogleSignInClicked
 import com.aistudio.safenest.ui.components.CrystalCard
+import com.aistudio.safenest.ui.components.CrystalCircleThumbnail
 import com.aistudio.safenest.ui.components.CrystalShineButton
+import com.aistudio.safenest.ui.components.RainbowCrystalButton
 import com.aistudio.safenest.ui.theme.CrystalColors
 
 @Composable
 fun AuthScreen(
-    onAuthSuccess: () -> Unit,
-    onEnterLocalMode: () -> Unit
+    onAuthSuccess: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -96,9 +96,9 @@ fun AuthScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFFE1EEFF),
-                        CrystalColors.PorcelainBg,
-                        Color(0xFFF6F9FF)
+                        CrystalColors.PearlBgTop,
+                        CrystalColors.PearlBgMid,
+                        CrystalColors.PearlBgBot
                     )
                 )
             )
@@ -115,19 +115,23 @@ fun AuthScreen(
         ) {
             Box(
                 modifier = Modifier
-                    .size(100.dp)
+                    .size(108.dp)
                     .shadow(
-                        elevation = 18.dp,
+                        elevation = 22.dp,
                         shape = CircleShape,
-                        ambientColor = CrystalColors.CobaltPrimary.copy(alpha = 0.45f),
-                        spotColor = CrystalColors.CobaltDeep.copy(alpha = 0.55f)
+                        ambientColor = CrystalColors.MagentaPrimary.copy(alpha = 0.50f),
+                        spotColor = CrystalColors.OrangePrimary.copy(alpha = 0.55f)
                     )
                     .clip(CircleShape)
-                    .border(3.dp, Color.White, CircleShape)
+                    .border(
+                        width = 3.2.dp,
+                        brush = Brush.sweepGradient(CrystalColors.RainbowSpectrum),
+                        shape = CircleShape
+                    )
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_control_plus_clean),
-                    contentDescription = "Control+ emblem",
+                    contentDescription = "Control+ rainbow crystal emblem",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -152,27 +156,27 @@ fun AuthScreen(
 
             Spacer(Modifier.height(18.dp))
 
-            CrystalCard(cornerRadius = 22.dp) {
+            CrystalCard(cornerRadius = 24.dp) {
                 AuthFeatureRow(
                     icon = Icons.Filled.CloudDone,
                     title = "Verified Google Cloud Sync",
-                    detail = "Works with any Gmail via native picker or browser OAuth for private encrypted cloud sync.",
-                    accentTop = CrystalColors.CobaltBright,
-                    accentBottom = CrystalColors.CobaltDeep
+                    detail = "Works with any Gmail via native picker or browser OAuth for encrypted 2-phone sync.",
+                    accentTop = CrystalColors.RubyBright,
+                    accentBottom = CrystalColors.RubyDeep
                 )
                 Spacer(Modifier.height(12.dp))
                 AuthFeatureRow(
-                    icon = Icons.Filled.LocationOn,
-                    title = "3-Layer Google-Style Live Map",
-                    detail = "Switch Default, Satellite, and Terrain layers with real-time movement path & geofences.",
-                    accentTop = CrystalColors.CyanBright,
-                    accentBottom = CrystalColors.CyanGlow
+                    icon = Icons.Filled.Explore,
+                    title = "3-Layer Real Hardware GPS Map",
+                    detail = "Default, Satellite, and Terrain map layers powered strictly by real Android GPS sensors.",
+                    accentTop = CrystalColors.OrangeBright,
+                    accentBottom = CrystalColors.OrangeDeep
                 )
                 Spacer(Modifier.height(12.dp))
                 AuthFeatureRow(
                     icon = Icons.Filled.Download,
                     title = "Multi-Profile & .CSV / .DB Vault",
-                    detail = "Add all profiles, inspect installed apps & contacts, and download .csv / SQLite .db.",
+                    detail = "Add profiles, pair with 6-digit PIN sync mode, and export real .csv and SQLite .db files.",
                     accentTop = CrystalColors.EmeraldBright,
                     accentBottom = CrystalColors.EmeraldDeep
                 )
@@ -189,8 +193,8 @@ fun AuthScreen(
                     ) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(24.dp),
-                            color = CrystalColors.CobaltPrimary,
-                            strokeWidth = 2.5.dp
+                            color = CrystalColors.MagentaPrimary,
+                            strokeWidth = 2.8.dp
                         )
                         Spacer(Modifier.width(12.dp))
                         Text(
@@ -200,12 +204,9 @@ fun AuthScreen(
                         )
                     }
                 } else {
-                    // Primary Google Sign-In (Auto-fallback: Credential Manager -> Account Picker -> Browser OAuth)
-                    CrystalShineButton(
+                    RainbowCrystalButton(
                         text = stringResource(R.string.sign_in_with_google),
                         icon = Icons.Filled.Login,
-                        topColor = CrystalColors.CobaltBright,
-                        bottomColor = CrystalColors.CobaltDeep,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp)
@@ -234,12 +235,11 @@ fun AuthScreen(
 
                     Spacer(Modifier.height(10.dp))
 
-                    // Direct Mobile Browser Google OAuth (Bypasses Credential Manager bugs on Xiaomi/Vivo/Realme/Samsung)
                     CrystalShineButton(
                         text = "Sign in via Google Browser",
                         icon = Icons.Filled.OpenInBrowser,
-                        topColor = CrystalColors.IndigoBright,
-                        bottomColor = CrystalColors.IndigoDeep,
+                        topColor = CrystalColors.VioletBright,
+                        bottomColor = CrystalColors.VioletDeep,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)
@@ -264,21 +264,6 @@ fun AuthScreen(
                             )
                         }
                     )
-
-                    Spacer(Modifier.height(10.dp))
-
-                    // Instant Local Mode (Zero friction on emulators or offline testing)
-                    CrystalShineButton(
-                        text = "Continue on This Device (Local Mode)",
-                        icon = Icons.Filled.PhoneAndroid,
-                        topColor = CrystalColors.EmeraldBright,
-                        bottomColor = CrystalColors.EmeraldDeep,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("local_device_mode_button"),
-                        onClick = onEnterLocalMode
-                    )
                 }
 
                 Spacer(Modifier.height(12.dp))
@@ -286,14 +271,14 @@ fun AuthScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFFEFF6FF))
-                        .border(1.dp, Color(0xFFBFDBFE), RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(CrystalColors.GoldSoftBg)
+                        .border(1.dp, CrystalColors.GoldBright.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
                         .padding(10.dp)
                 ) {
                     Text(
-                        text = "Mobile Tip: If native Google popup fails on your phone, tap \"Sign in via Google Browser\" for direct Gmail login—or tap \"Continue on This Device\" to open Control+ instantly.",
-                        color = CrystalColors.CobaltDeep,
+                        text = "Cloud Auth Tip: Use \"Continue with Google\" for native sign-in, or tap \"Sign in via Google Browser\" for direct Gmail login on any Android device.",
+                        color = CrystalColors.GoldDeep,
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -303,14 +288,14 @@ fun AuthScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFFFFF1F2))
-                            .border(1.dp, Color(0xFFFDA4AF), RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(CrystalColors.RubySoftBg)
+                            .border(1.dp, CrystalColors.RubyBright.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
                             .padding(12.dp)
                     ) {
                         Text(
                             text = errorMessage.orEmpty(),
-                            color = CrystalColors.CrimsonDeep,
+                            color = CrystalColors.RubyDeep,
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -352,22 +337,13 @@ private fun AuthFeatureRow(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(42.dp)
-                .shadow(6.dp, CircleShape, ambientColor = accentBottom.copy(alpha = 0.35f))
-                .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(accentTop, accentBottom)))
-                .border(1.5.dp, Color.White.copy(alpha = 0.8f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(20.dp)
-            )
-        }
+        CrystalCircleThumbnail(
+            initials = "",
+            topColor = accentTop,
+            bottomColor = accentBottom,
+            icon = icon,
+            size = 44.dp
+        )
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(

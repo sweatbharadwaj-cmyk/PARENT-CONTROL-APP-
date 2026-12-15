@@ -109,154 +109,23 @@ class ControlPlusRepository(
     }
 
     suspend fun seedInitialWorkspaceIfEmpty(uid: String): Result<Unit> {
-        val devicesPath = "users/$uid/devices"
+        val settingsPath = "users/$uid/settings/control"
         return try {
             val verifiedUid = requireUid(uid)
-            val existingDevices = db.collection("users").document(verifiedUid)
-                .collection("devices").limit(1).get().await()
-            if (!existingDevices.isEmpty) return Result.success(Unit)
-
-            val nowMs = System.currentTimeMillis()
-            val primaryId = "dev-alpha-01"
-            val secondaryId = "dev-beta-02"
-
-            val starterDevices = listOf(
-                ManagedDevice(
-                    id = primaryId,
-                    ownerId = verifiedUid,
-                    profileName = "Rohan Sharma",
-                    phone = "+91 98114 22019",
-                    deviceModel = "Pixel 8a 5G",
-                    groupId = "grp-primary",
-                    groupName = "Primary Group",
-                    online = true,
-                    battery = 82,
-                    charging = false,
-                    networkType = "5G",
-                    activeApp = "WhatsApp",
-                    screenLocked = false,
-                    alarmRinging = false,
-                    ambientAudioActive = false,
-                    activeMode = ControlMode.NORMAL,
-                    dailyScreenTimeLimitMin = 240,
-                    lat = 28.6139,
-                    lng = 77.2090,
-                    accuracy = 4,
-                    speedKmh = 18.4,
-                    locationLabel = "Connaught Place Outer Ring",
-                    insideSafeZone = true,
-                    apps = defaultAppsList(isPrimary = true),
-                    contacts = defaultContactsList(isPrimary = true),
-                    callLogs = defaultCallLogsList(isPrimary = true),
-                    routeHistory = listOf(
-                        LocationWaypoint(28.5985, 77.1945, 0.0, 5, nowMs - 7200_000L, "Home Base — Chanakyapuri"),
-                        LocationWaypoint(28.6042, 77.2008, 22.5, 4, nowMs - 4800_000L, "Teen Murti Marg Transit"),
-                        LocationWaypoint(28.6098, 77.2054, 14.0, 5, nowMs - 2400_000L, "Janpath Metro Stop"),
-                        LocationWaypoint(28.6139, 77.2090, 18.4, 4, nowMs - 300_000L, "Connaught Place Outer Ring")
-                    )
-                ),
-                ManagedDevice(
-                    id = secondaryId,
-                    ownerId = verifiedUid,
-                    profileName = "Ananya Verma",
-                    phone = "+91 98710 66421",
-                    deviceModel = "Galaxy A55 5G",
-                    groupId = "grp-primary",
-                    groupName = "Primary Group",
-                    online = true,
-                    battery = 64,
-                    charging = true,
-                    networkType = "Wi-Fi",
-                    activeApp = "Instagram",
-                    screenLocked = false,
-                    alarmRinging = false,
-                    ambientAudioActive = false,
-                    activeMode = ControlMode.RESTRICTED,
-                    dailyScreenTimeLimitMin = 180,
-                    lat = 28.5826,
-                    lng = 77.2344,
-                    accuracy = 6,
-                    speedKmh = 4.2,
-                    locationLabel = "Nehru Stadium Complex",
-                    insideSafeZone = true,
-                    apps = defaultAppsList(isPrimary = false),
-                    contacts = defaultContactsList(isPrimary = false),
-                    callLogs = defaultCallLogsList(isPrimary = false),
-                    routeHistory = listOf(
-                        LocationWaypoint(28.5670, 77.2180, 0.0, 6, nowMs - 6000_000L, "South Extension Hub"),
-                        LocationWaypoint(28.5745, 77.2265, 29.0, 5, nowMs - 3600_000L, "Ring Road Flyover"),
-                        LocationWaypoint(28.5826, 77.2344, 4.2, 6, nowMs - 600_000L, "Nehru Stadium Complex")
-                    )
+            val existingSettings = db.collection("users").document(verifiedUid)
+                .collection("settings").document("control").get().await()
+            if (!existingSettings.exists()) {
+                updateSettings(
+                    uid = verifiedUid,
+                    customKeywords = listOf("otp", "password", "urgent"),
+                    quadSlots = emptyList()
                 )
-            )
-
-            starterDevices.forEach { device ->
-                addDevice(verifiedUid, device).getOrThrow()
             }
-
-            val starterZones = listOf(
-                GeofenceZone(
-                    id = "zone-central-safe",
-                    ownerId = verifiedUid,
-                    name = "Central Safe Zone",
-                    lat = 28.6139,
-                    lng = 77.2090,
-                    radiusMeters = 1200,
-                    type = "SAFE",
-                    active = true
-                ),
-                GeofenceZone(
-                    id = "zone-stadium-safe",
-                    ownerId = verifiedUid,
-                    name = "Nehru Sports Complex",
-                    lat = 28.5826,
-                    lng = 77.2344,
-                    radiusMeters = 900,
-                    type = "SAFE",
-                    active = true
-                ),
-                GeofenceZone(
-                    id = "zone-industrial-restricted",
-                    ownerId = verifiedUid,
-                    name = "Old Freight Yard (Restricted)",
-                    lat = 28.6365,
-                    lng = 77.2412,
-                    radiusMeters = 600,
-                    type = "RESTRICTED",
-                    active = true
-                )
-            )
-            starterZones.forEach { zone ->
-                addGeofence(verifiedUid, zone).getOrThrow()
-            }
-
-            createAlert(
-                uid = verifiedUid,
-                alert = SafetyAlert(
-                    id = "alert-wa-audit-1",
-                    ownerId = verifiedUid,
-                    deviceId = primaryId,
-                    profileName = "Rohan Sharma",
-                    appName = "WhatsApp",
-                    sender = "+91 99104 88321 (Unsaved)",
-                    snippet = "Synced new contact activity & message metadata ready for .db export.",
-                    category = "KEYWORD",
-                    severity = "HIGH",
-                    acknowledged = false
-                )
-            )
-
-            updateSettings(
-                uid = verifiedUid,
-                customKeywords = listOf("otp", "secret", "meet alone", "password"),
-                quadSlots = listOf(primaryId, secondaryId)
-            )
-
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.WRITE, devicesPath)
+            handleFirestoreError(e, OperationType.WRITE, settingsPath)
             Result.failure(e)
         }
     }
@@ -401,91 +270,6 @@ class ControlPlusRepository(
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 ).await()
-            Result.success(Unit)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.UPDATE, path)
-            Result.failure(e)
-        }
-    }
-
-    suspend fun recordMovementWaypoint(
-        uid: String,
-        device: ManagedDevice,
-        lat: Double,
-        lng: Double,
-        speedKmh: Double,
-        label: String,
-        geofences: List<GeofenceZone>
-    ): Result<Unit> {
-        val path = "users/$uid/devices/${device.id}"
-        return try {
-            val verifiedUid = requireUid(uid)
-            val safeLat = lat.coerceIn(-90.0, 90.0)
-            val safeLng = lng.coerceIn(-180.0, 180.0)
-            val safeSpeed = speedKmh.coerceIn(0.0, 500.0)
-            val safeLabel = label.trim().ifBlank { "Live Waypoint" }.take(160)
-
-            val activeZones = geofences.filter { it.active }
-            val insideRestricted = activeZones.any { z ->
-                z.type == "RESTRICTED" && haversineMeters(safeLat, safeLng, z.lat, z.lng) <= z.radiusMeters
-            }
-            val safeZones = activeZones.filter { it.type == "SAFE" }
-            val insideSafe = if (insideRestricted) {
-                false
-            } else if (safeZones.isEmpty()) {
-                true
-            } else {
-                safeZones.any { z -> haversineMeters(safeLat, safeLng, z.lat, z.lng) <= z.radiusMeters }
-            }
-
-            val updatedTrail = (device.routeHistory + LocationWaypoint(
-                lat = safeLat,
-                lng = safeLng,
-                speedKmh = safeSpeed,
-                accuracy = 4,
-                timestampMs = System.currentTimeMillis(),
-                label = safeLabel
-            )).takeLast(50)
-
-            db.collection("users").document(verifiedUid)
-                .collection("devices").document(device.id)
-                .update(
-                    mapOf(
-                        "online" to true,
-                        "lat" to safeLat,
-                        "lng" to safeLng,
-                        "accuracy" to 4,
-                        "speedKmh" to safeSpeed,
-                        "locationLabel" to safeLabel,
-                        "insideSafeZone" to insideSafe,
-                        "routeHistory" to updatedTrail.map { it.toMap() },
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                ).await()
-
-            if (!insideSafe) {
-                createAlert(
-                    verifiedUid,
-                    SafetyAlert(
-                        id = "geo-${System.currentTimeMillis()}",
-                        ownerId = verifiedUid,
-                        deviceId = device.id,
-                        profileName = device.profileName,
-                        appName = "GPS Radar",
-                        sender = safeLabel,
-                        snippet = if (insideRestricted) {
-                            "Entered restricted zone at $safeLabel (${String.format("%.4f", safeLat)}, ${String.format("%.4f", safeLng)})."
-                        } else {
-                            "Moved outside configured safe zone perimeter near $safeLabel."
-                        },
-                        category = "GEOFENCE",
-                        severity = "CRITICAL",
-                        acknowledged = false
-                    )
-                )
-            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -865,42 +649,5 @@ class ControlPlusRepository(
                 sin(dLng / 2) * sin(dLng / 2)
             return r * 2 * atan2(sqrt(a), sqrt(1 - a))
         }
-
-        fun defaultAppsList(isPrimary: Boolean): List<AppUsageEntry> = listOf(
-            AppUsageEntry("app-wa", "com.whatsapp", "WhatsApp", "Messaging", if (isPrimary) 54 else 38, 120, false, isPrimary, "Active now"),
-            AppUsageEntry("app-ig", "com.instagram.android", "Instagram", "Social", if (isPrimary) 42 else 68, 60, false, !isPrimary, "2m ago"),
-            AppUsageEntry("app-yt", "com.google.android.youtube", "YouTube", "Video", if (isPrimary) 49 else 35, 120, false, false, "14m ago"),
-            AppUsageEntry("app-snap", "com.snapchat.android", "Snapchat", "Social", if (isPrimary) 27 else 19, 45, false, false, "28m ago"),
-            AppUsageEntry("app-tg", "org.telegram.messenger", "Telegram", "Messaging", if (isPrimary) 21 else 12, 45, !isPrimary, false, "1h ago"),
-            AppUsageEntry("app-chrome", "com.android.chrome", "Chrome", "Browser", if (isPrimary) 33 else 24, 90, false, false, "18m ago"),
-            AppUsageEntry("app-bgmi", "com.pubg.imobile", "BGMI", "Gaming", if (isPrimary) 38 else 0, 45, false, false, "2h ago"),
-            AppUsageEntry("app-maps", "com.google.android.apps.maps", "Google Maps", "Navigation", 16, 120, false, false, "9m ago"),
-            AppUsageEntry("app-spot", "com.spotify.music", "Spotify", "Audio", 29, 120, false, false, "35m ago")
-        )
-
-        fun defaultContactsList(isPrimary: Boolean): List<ContactEntry> = listOf(
-            ContactEntry("ct-1", "Home Office", "+91 98110 10021", ContactTrustStatus.TRUSTED, "Priority", 18, "10m ago", "Verified primary number"),
-            ContactEntry("ct-2", "Vikram Malhotra", "+91 98102 44918", ContactTrustStatus.TRUSTED, "Team", 11, "1h ago", "Frequent voice contact"),
-            ContactEntry("ct-3", "Unknown Caller 8832", "+91 99104 88321", ContactTrustStatus.WATCH, "Unsaved", 4, "16m ago", "Frequent WhatsApp & late calls"),
-            ContactEntry("ct-4", "Kabir Joshi", "+91 98711 55092", ContactTrustStatus.TRUSTED, "Frequent", 9, "Today", "WhatsApp active"),
-            ContactEntry("ct-5", "Spam Promo Line", "+91 93119 00412", ContactTrustStatus.BLOCKED, "Blocked", 2, "Yesterday", "Auto-blocked suspicious caller"),
-            ContactEntry(
-                "ct-6",
-                if (isPrimary) "Riya Mehta" else "Dev Nair",
-                if (isPrimary) "+91 98188 73210" else "+91 98991 44120",
-                ContactTrustStatus.WATCH,
-                "Social",
-                6,
-                "42m ago",
-                "High chat frequency"
-            )
-        )
-
-        fun defaultCallLogsList(isPrimary: Boolean): List<CallLogEntry> = listOf(
-            CallLogEntry("cl-1", "+91 99104 88321", "Unknown Caller 8832", "INCOMING", 312, "16m ago", true, "Connaught Place"),
-            CallLogEntry("cl-2", "+91 98110 10021", "Home Office", "OUTGOING", 145, "45m ago", false, "Janpath"),
-            CallLogEntry("cl-3", "+91 98188 73210", if (isPrimary) "Riya Mehta" else "Dev Nair", "OUTGOING", 420, "2h ago", false, "Chanakyapuri"),
-            CallLogEntry("cl-4", "+91 93119 00412", "Spam Promo Line", "MISSED", 0, "Yesterday", true, "Ring Road")
-        )
     }
 }

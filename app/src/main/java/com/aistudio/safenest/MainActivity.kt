@@ -34,14 +34,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Contacts
+import androidx.compose.material.icons.filled.ContactPhone
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.DevicesOther
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Monitor
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.AlertDialog
@@ -88,7 +88,6 @@ import com.aistudio.safenest.data.model.ManagedDevice
 import com.aistudio.safenest.data.model.SafetyAlert
 import com.aistudio.safenest.data.model.UiState
 import com.aistudio.safenest.data.repository.ControlPlusRepository
-import com.aistudio.safenest.data.repository.LocalControlStore
 import com.aistudio.safenest.data.telemetry.SyncModePrefs
 import com.aistudio.safenest.ui.ControlPlusViewModel
 import com.aistudio.safenest.ui.ControlTab
@@ -127,7 +126,6 @@ class MainActivity : ComponentActivity() {
 fun ControlPlusAppNavigation() {
     val auth = remember { Firebase.auth }
     val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
-    var localDeviceMode by remember { mutableStateOf(false) }
 
     val user = currentUser
     if (user != null) {
@@ -143,56 +141,24 @@ fun ControlPlusAppNavigation() {
                         val db = FirebaseFirestore.getInstance(databaseId)
                         ControlPlusViewModel(
                             repository = ControlPlusRepository(db),
-                            localStore = null,
                             currentUserId = user.uid,
                             userName = user.displayName ?: "Control+ Admin",
                             userEmail = user.email ?: "signed-in@gmail.com",
-                            userAvatarUrl = user.photoUrl?.toString(),
-                            isLocalMode = false
+                            userAvatarUrl = user.photoUrl?.toString()
                         )
                     }
                 }
             )
-            ControlPlusRootShell(
-                viewModel = viewModel,
-                onExitLocalMode = { localDeviceMode = false }
-            )
-        }
-    } else if (localDeviceMode) {
-        key("local_device_mode") {
-            val viewModel: ControlPlusViewModel = viewModel(
-                key = "local_device_mode",
-                factory = viewModelFactory {
-                    initializer {
-                        ControlPlusViewModel(
-                            repository = null,
-                            localStore = LocalControlStore(),
-                            currentUserId = "local",
-                            userName = "Local Device",
-                            userEmail = "Local Mode • Tap exit to link Google",
-                            userAvatarUrl = null,
-                            isLocalMode = true
-                        )
-                    }
-                }
-            )
-            ControlPlusRootShell(
-                viewModel = viewModel,
-                onExitLocalMode = { localDeviceMode = false }
-            )
+            ControlPlusRootShell(viewModel = viewModel)
         }
     } else {
-        AuthScreen(
-            onAuthSuccess = { localDeviceMode = false },
-            onEnterLocalMode = { localDeviceMode = true }
-        )
+        AuthScreen(onAuthSuccess = {})
     }
 }
 
 @Composable
 private fun ControlPlusRootShell(
-    viewModel: ControlPlusViewModel,
-    onExitLocalMode: () -> Unit
+    viewModel: ControlPlusViewModel
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -225,7 +191,7 @@ private fun ControlPlusRootShell(
     }
     val unreadAlertsCount = remember(alerts) { alerts.count { !it.acknowledged } }
 
-    // Full-screen PIN-Locked Real-Time Device Sync Mode (when activated on this phone)
+    // Full-screen PIN-Locked Real-Time Device Sync Mode
     if (syncModeState.enabled) {
         val pairedDevice = remember(devices, syncModeState.pairedDeviceId, selectedDevice) {
             devices.firstOrNull { it.id == syncModeState.pairedDeviceId } ?: selectedDevice
@@ -234,7 +200,7 @@ private fun ControlPlusRootShell(
             syncState = syncModeState,
             pairedDevice = pairedDevice,
             geofences = geofences,
-            isCloudConnected = !viewModel.isLocalMode,
+            isCloudConnected = true,
             onSyncRealFix = { dev, fix ->
                 viewModel.syncRealHardwareFix(
                     context = context,
@@ -256,7 +222,6 @@ private fun ControlPlusRootShell(
         return
     }
 
-    // Real zero-permission SAF Download Launchers for .CSV and SQLite .DB files
     val contactsCsvLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv")
     ) { uri ->
@@ -301,7 +266,7 @@ private fun ControlPlusRootShell(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFFE4EEFD), CrystalColors.PorcelainBg, Color(0xFFF7FAFF))
+                    listOf(CrystalColors.PearlBgTop, CrystalColors.PearlBgMid, CrystalColors.PearlBgBot)
                 )
             )
     ) {
@@ -312,7 +277,7 @@ private fun ControlPlusRootShell(
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
         ) {
-            // Top Crystal Header with SOLID COLORED 360-Degree Circular Corner Selectors
+            // Top Rainbow Crystal Header with SOLID 360-Degree Circular Jewel Corner Buttons
             ControlPlusTopBar(
                 userEmail = viewModel.userEmail,
                 activeDevice = selectedDevice,
@@ -321,15 +286,10 @@ private fun ControlPlusRootShell(
                 onOpenDevicePicker = { showDevicePicker = true },
                 onOpenAlerts = { showAlertsDialog = true },
                 onSignOut = {
-                    if (viewModel.isLocalMode) {
-                        onExitLocalMode()
-                    } else {
-                        signOutGoogle(credentialManager, scope)
-                    }
+                    signOutGoogle(credentialManager, scope)
                 }
             )
 
-            // Main Content Area
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 when (val state = devicesState) {
                     is UiState.Loading -> {
@@ -338,7 +298,7 @@ private fun ControlPlusRootShell(
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            CircularProgressIndicator(color = CrystalColors.CobaltPrimary)
+                            CircularProgressIndicator(color = CrystalColors.MagentaPrimary)
                             Spacer(Modifier.height(12.dp))
                             Text(
                                 text = "Syncing Control+ Cloud Workspace...",
@@ -354,7 +314,7 @@ private fun ControlPlusRootShell(
                                 Text(
                                     text = "Cloud Sync Error",
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = CrystalColors.CrimsonDeep
+                                    color = CrystalColors.RubyDeep
                                 )
                                 Spacer(Modifier.height(6.dp))
                                 Text(
@@ -375,7 +335,9 @@ private fun ControlPlusRootShell(
                                 onSelectDevice = viewModel::selectDevice,
                                 onToggleLock = viewModel::toggleScreenLock,
                                 onToggleAlarm = viewModel::toggleAlarm,
-                                onToggleAudio = viewModel::toggleAmbientAudio,
+                                onSyncRealGpsNow = { dev ->
+                                    viewModel.syncSingleRealGpsNow(context, dev, geofences)
+                                },
                                 onApplyMode = viewModel::applyControlMode,
                                 onPriorityAlert = { dev ->
                                     viewModel.triggerPriorityAlert(dev, "Priority ping triggered from Control+ console")
@@ -399,7 +361,7 @@ private fun ControlPlusRootShell(
                                 onRequestDownloadWhatsAppDb = { dev ->
                                     pendingExportDevice = dev
                                     val slug = dev.profileName.lowercase().replace(Regex("[^a-z0-9]+"), "_")
-                                    whatsappDbLauncher.launch("controlplus_whatsapp_audit_${slug}.db")
+                                    whatsappDbLauncher.launch("controlplus_audit_${slug}.db")
                                 },
                                 onRequestDownloadFullAuditCsv = { dev ->
                                     pendingExportDevice = dev
@@ -449,16 +411,15 @@ private fun ControlPlusRootShell(
             }
         }
 
-        // Snackbar positioned above floating dock
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 94.dp, start = 16.dp, end = 16.dp)
+                .padding(bottom = 96.dp, start = 16.dp, end = 16.dp)
         )
 
-        // Floating Modern Crystal Bottom Navigation Dock (360-degree round active selectors!)
+        // Floating Prismatic Rainbow Crystal Bottom Dock (Every tab = its own 360-degree rainbow crystal orb!)
         ControlPlusBottomDock(
             activeTab = activeTab,
             onSelectTab = viewModel::selectTab,
@@ -473,22 +434,29 @@ private fun ControlPlusRootShell(
     if (showDevicePicker) {
         AlertDialog(
             onDismissRequest = { showDevicePicker = false },
-            title = { Text("All Profiles (${devices.size})", fontWeight = FontWeight.Bold) },
+            title = { Text("All Profiles (${devices.size})", fontWeight = FontWeight.Bold, color = CrystalColors.InkPrimary) },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    devices.forEach { dev ->
+                    devices.forEachIndexed { idx, dev ->
                         val isSelected = dev.id == selectedDevice?.id
+                        val orbPairs = listOf(
+                            CrystalColors.RubyBright to CrystalColors.RubyDeep,
+                            CrystalColors.OrangeBright to CrystalColors.OrangeDeep,
+                            CrystalColors.EmeraldBright to CrystalColors.EmeraldDeep,
+                            CrystalColors.MagentaBright to CrystalColors.VioletDeep
+                        )
+                        val (oTop, oBot) = orbPairs[idx % orbPairs.size]
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(if (isSelected) Color(0xFFDBEAFE) else Color(0xFFF5F8FE))
+                                .background(if (isSelected) CrystalColors.MagentaSoftBg else CrystalColors.PorcelainSoft)
                                 .border(
-                                    1.2.dp,
-                                    if (isSelected) CrystalColors.CobaltPrimary else CrystalColors.BorderLight,
+                                    1.4.dp,
+                                    if (isSelected) CrystalColors.MagentaPrimary else CrystalColors.BorderLight,
                                     RoundedCornerShape(14.dp)
                                 )
                                 .clickable {
@@ -500,8 +468,8 @@ private fun ControlPlusRootShell(
                         ) {
                             CrystalCircleThumbnail(
                                 initials = dev.profileName.take(2),
-                                topColor = if (isSelected) CrystalColors.CobaltBright else CrystalColors.CyanBright,
-                                bottomColor = if (isSelected) CrystalColors.CobaltDeep else Color(0xFF0284C7),
+                                topColor = oTop,
+                                bottomColor = oBot,
                                 size = 40.dp
                             )
                             Spacer(Modifier.width(10.dp))
@@ -510,12 +478,12 @@ private fun ControlPlusRootShell(
                                 Text(
                                     text = dev.groupName.ifBlank { dev.deviceModel },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = CrystalColors.CobaltDeep,
+                                    color = CrystalColors.MagentaDeep,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    "${dev.deviceModel} • ${dev.battery}% • ${dev.activeApp}",
+                                    "${dev.deviceModel} • ${if (dev.battery > 0) "${dev.battery}%" else "--"} • ${dev.activeApp}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = CrystalColors.InkSecondary,
                                     maxLines = 1,
@@ -523,10 +491,10 @@ private fun ControlPlusRootShell(
                                 )
                             }
                             if (isSelected) {
-                                Icon(Icons.Filled.CheckCircle, null, tint = CrystalColors.CobaltPrimary)
+                                Icon(Icons.Filled.CheckCircle, null, tint = CrystalColors.EmeraldPrimary)
                             } else if (devices.size > 1) {
                                 IconButton(onClick = { viewModel.deleteProfile(dev.id) }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "Remove profile", tint = CrystalColors.CrimsonDeep)
+                                    Icon(Icons.Filled.Delete, contentDescription = "Remove profile", tint = CrystalColors.RubyDeep)
                                 }
                             }
                         }
@@ -547,13 +515,15 @@ private fun ControlPlusRootShell(
             confirmButton = {
                 CrystalShineButton(
                     text = "Done",
+                    topColor = CrystalColors.MagentaBright,
+                    bottomColor = CrystalColors.VioletDeep,
                     onClick = { showDevicePicker = false }
                 )
             }
         )
     }
 
-    // Multi-Account Add Profile Dialog (Add all profiles & accounts seamlessly!)
+    // Multi-Account Add Profile Dialog
     if (showLinkDeviceDialog) {
         var name by remember { mutableStateOf("") }
         var accountEmail by remember { mutableStateOf("") }
@@ -567,10 +537,10 @@ private fun ControlPlusRootShell(
             onDismissRequest = { showLinkDeviceDialog = false },
             title = {
                 Column {
-                    Text("Add Profile & Account", fontWeight = FontWeight.ExtraBold)
+                    Text("Add Profile & Account", fontWeight = FontWeight.ExtraBold, color = CrystalColors.InkPrimary)
                     if (addedCount > 0) {
                         Text(
-                            text = "$addedCount profile(s) added in this session — add another below",
+                            text = "$addedCount profile(s) added — add another below",
                             style = MaterialTheme.typography.labelSmall,
                             color = CrystalColors.EmeraldDeep
                         )
@@ -593,7 +563,7 @@ private fun ControlPlusRootShell(
                     OutlinedTextField(
                         value = accountEmail,
                         onValueChange = { accountEmail = it },
-                        label = { Text("Account Gmail (e.g. aarav@gmail.com)") },
+                        label = { Text("Account Gmail") },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth().testTag("add_profile_email_input")
@@ -615,7 +585,6 @@ private fun ControlPlusRootShell(
                         modifier = Modifier.fillMaxWidth().testTag("add_profile_model_input")
                     )
 
-                    // Quick device model presets
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -624,8 +593,8 @@ private fun ControlPlusRootShell(
                             val picked = model.startsWith(brand, ignoreCase = true)
                             CrystalShineButton(
                                 text = brand,
-                                topColor = if (picked) CrystalColors.CobaltBright else Color(0xFF64748B),
-                                bottomColor = if (picked) CrystalColors.CobaltDeep else Color(0xFF334155),
+                                topColor = if (picked) CrystalColors.OrangeBright else CrystalColors.QuartzBright,
+                                bottomColor = if (picked) CrystalColors.OrangeDeep else CrystalColors.QuartzDeep,
                                 cornerRadius = 11.dp,
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
                                 onClick = { model = "$brand 5G" },
@@ -647,8 +616,8 @@ private fun ControlPlusRootShell(
                             val picked = selectedLimit == mins
                             CrystalShineButton(
                                 text = "${mins}m",
-                                topColor = if (picked) CrystalColors.EmeraldBright else Color(0xFF64748B),
-                                bottomColor = if (picked) CrystalColors.EmeraldDeep else Color(0xFF334155),
+                                topColor = if (picked) CrystalColors.EmeraldBright else CrystalColors.QuartzBright,
+                                bottomColor = if (picked) CrystalColors.EmeraldDeep else CrystalColors.QuartzDeep,
                                 cornerRadius = 11.dp,
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
                                 onClick = { selectedLimit = mins },
@@ -670,8 +639,8 @@ private fun ControlPlusRootShell(
                             val picked = selectedMode == m
                             CrystalShineButton(
                                 text = m.label,
-                                topColor = if (picked) CrystalColors.IndigoBright else Color(0xFF64748B),
-                                bottomColor = if (picked) CrystalColors.IndigoDeep else Color(0xFF334155),
+                                topColor = if (picked) CrystalColors.MagentaBright else CrystalColors.QuartzBright,
+                                bottomColor = if (picked) CrystalColors.VioletDeep else CrystalColors.QuartzDeep,
                                 cornerRadius = 11.dp,
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
                                 onClick = { selectedMode = m },
@@ -680,7 +649,6 @@ private fun ControlPlusRootShell(
                         }
                     }
 
-                    // Rapid multi-account button: Save & Add Another Profile
                     CrystalShineButton(
                         text = "Save & Add Another Account",
                         icon = Icons.Filled.Add,
@@ -702,6 +670,9 @@ private fun ControlPlusRootShell(
             confirmButton = {
                 CrystalShineButton(
                     text = "Add Profile",
+                    icon = Icons.Filled.CheckCircle,
+                    topColor = CrystalColors.MagentaBright,
+                    bottomColor = CrystalColors.VioletDeep,
                     onClick = {
                         if (name.isNotBlank()) {
                             viewModel.linkNewDevice(name, phone, model, accountEmail, selectedLimit, selectedMode)
@@ -714,19 +685,18 @@ private fun ControlPlusRootShell(
             dismissButton = {
                 CrystalShineButton(
                     text = "Cancel",
-                    topColor = Color(0xFF64748B),
-                    bottomColor = Color(0xFF334155),
+                    topColor = CrystalColors.QuartzBright,
+                    bottomColor = CrystalColors.QuartzDeep,
                     onClick = { showLinkDeviceDialog = false }
                 )
             }
         )
     }
 
-    // Alerts Modal
     if (showAlertsDialog) {
         AlertDialog(
             onDismissRequest = { showAlertsDialog = false },
-            title = { Text("Live Alerts (${alerts.size})", fontWeight = FontWeight.Bold) },
+            title = { Text("Live Alerts (${alerts.size})", fontWeight = FontWeight.Bold, color = CrystalColors.InkPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (alerts.isEmpty()) {
@@ -739,17 +709,20 @@ private fun ControlPlusRootShell(
                 }
             },
             confirmButton = {
-                CrystalShineButton(text = "Close", onClick = { showAlertsDialog = false })
+                CrystalShineButton(
+                    text = "Close",
+                    topColor = CrystalColors.MagentaBright,
+                    bottomColor = CrystalColors.VioletDeep,
+                    onClick = { showAlertsDialog = false }
+                )
             }
         )
     }
 
-    // 6-Digit Pairing Code & PIN-Locked Device Sync Setup Modal
     if (showPairSyncDialog) {
         PairDeviceSyncDialog(
             activeDevice = selectedDevice,
             allDevices = devices,
-            isLocalMode = viewModel.isLocalMode,
             onActivateDeviceSyncMode = { target, code, pin ->
                 syncModePrefs.activateSyncMode(
                     deviceId = target.id,
@@ -770,8 +743,9 @@ private fun AlertDialogRow(alert: SafetyAlert, onAck: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFFF4F7FE))
+            .clip(RoundedCornerShape(14.dp))
+            .background(CrystalColors.PorcelainSoft)
+            .border(1.dp, CrystalColors.BorderLight, RoundedCornerShape(14.dp))
             .padding(10.dp)
     ) {
         Text(
@@ -819,17 +793,21 @@ private fun ControlPlusTopBar(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(1f)
         ) {
-            // 360-degree glossy circular Control+ emblem
+            // 360-degree rainbow-rimmed diamond crystal Control+ emblem
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .shadow(10.dp, CircleShape, ambientColor = CrystalColors.CobaltPrimary.copy(alpha = 0.45f))
+                    .size(46.dp)
+                    .shadow(12.dp, CircleShape, ambientColor = CrystalColors.MagentaPrimary.copy(alpha = 0.50f))
                     .clip(CircleShape)
-                    .border(2.dp, Color.White, CircleShape)
+                    .border(
+                        width = 2.4.dp,
+                        brush = Brush.sweepGradient(CrystalColors.RainbowSpectrum),
+                        shape = CircleShape
+                    )
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_control_plus_clean),
-                    contentDescription = "Control+ icon",
+                    contentDescription = "Control+ rainbow icon",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -845,14 +823,14 @@ private fun ControlPlusTopBar(
                     text = activeDevice?.profileName ?: userEmail,
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = JetBrainsMono,
-                    color = CrystalColors.CobaltDeep,
+                    color = CrystalColors.MagentaDeep,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
 
-        // Corner Controls: FULLY SOLID COLORED 360-DEGREE ROUND CRYSTAL BUTTONS (NEVER TRANSPARENT!)
+        // Solid Rainbow 360-Degree Circular Jewel Corner Buttons (Emerald, Orange, Gold, Ruby)
         Row(
             horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -865,65 +843,52 @@ private fun ControlPlusTopBar(
                 bottomColor = CrystalColors.EmeraldDeep,
                 modifier = Modifier.testTag("corner_add_profile_btn")
             ) {
-                Icon(
-                    imageVector = Icons.Filled.PersonAdd,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp)
-                )
+                Icon(Icons.Filled.PersonAdd, null, tint = Color.White, modifier = Modifier.size(20.dp))
             }
 
             CrystalCircleButton(
                 onClick = onOpenDevicePicker,
                 contentDescriptionText = "Switch managed profile",
                 size = 44.dp,
-                topColor = CrystalColors.CobaltBright,
-                bottomColor = CrystalColors.CobaltDeep,
+                topColor = CrystalColors.OrangeBright,
+                bottomColor = CrystalColors.OrangeDeep,
                 modifier = Modifier.testTag("corner_device_selector_btn")
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Devices,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp)
-                )
+                Icon(Icons.Filled.Devices, null, tint = Color.White, modifier = Modifier.size(20.dp))
             }
 
             CrystalCircleButton(
                 onClick = onOpenAlerts,
                 contentDescriptionText = "Open live alerts",
                 size = 44.dp,
-                topColor = CrystalColors.AmberBright,
-                bottomColor = CrystalColors.AmberDeep,
+                topColor = CrystalColors.GoldBright,
+                bottomColor = CrystalColors.GoldDeep,
                 badgeCount = unreadAlerts,
                 modifier = Modifier.testTag("corner_alerts_btn")
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Notifications,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp)
-                )
+                Icon(Icons.Filled.Notifications, null, tint = Color.White, modifier = Modifier.size(20.dp))
             }
 
             CrystalCircleButton(
                 onClick = onSignOut,
                 contentDescriptionText = "Sign out or exit mode",
                 size = 44.dp,
-                topColor = CrystalColors.CrimsonBright,
-                bottomColor = CrystalColors.CrimsonDeep,
+                topColor = CrystalColors.RubyBright,
+                bottomColor = CrystalColors.RubyDeep,
                 modifier = Modifier.testTag("corner_signout_btn")
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.Logout,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(19.dp)
-                )
+                Icon(Icons.AutoMirrored.Filled.Logout, null, tint = Color.White, modifier = Modifier.size(19.dp))
             }
         }
     }
 }
+
+private data class RainbowDockItem(
+    val tab: ControlTab,
+    val icon: ImageVector,
+    val topColor: Color,
+    val bottomColor: Color
+)
 
 @Composable
 private fun ControlPlusBottomDock(
@@ -931,51 +896,54 @@ private fun ControlPlusBottomDock(
     onSelectTab: (ControlTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val items: List<Pair<ControlTab, ImageVector>> = listOf(
-        ControlTab.HOME to Icons.Filled.Home,
-        ControlTab.CONTACTS to Icons.Filled.Contacts,
-        ControlTab.MOVEMENT to Icons.Filled.LocationOn,
-        ControlTab.MIRROR to Icons.Filled.Monitor,
-        ControlTab.APPS to Icons.Filled.Apps
+    val items = listOf(
+        RainbowDockItem(ControlTab.HOME, Icons.Filled.Home, CrystalColors.RubyBright, CrystalColors.RubyDeep),
+        RainbowDockItem(ControlTab.CONTACTS, Icons.Filled.ContactPhone, CrystalColors.EmeraldBright, CrystalColors.EmeraldDeep),
+        RainbowDockItem(ControlTab.MOVEMENT, Icons.Filled.Explore, CrystalColors.OrangeBright, CrystalColors.OrangeDeep),
+        RainbowDockItem(ControlTab.MIRROR, Icons.Filled.DevicesOther, CrystalColors.VioletBright, CrystalColors.VioletDeep),
+        RainbowDockItem(ControlTab.APPS, Icons.Filled.GridView, CrystalColors.MagentaBright, CrystalColors.MagentaDeep)
     )
 
-    val dockShape = RoundedCornerShape(24.dp)
+    val dockShape = RoundedCornerShape(26.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 620.dp)
             .shadow(
-                elevation = 18.dp,
+                elevation = 20.dp,
                 shape = dockShape,
-                ambientColor = CrystalColors.CobaltDeep.copy(alpha = 0.24f),
-                spotColor = CrystalColors.CobaltDeep.copy(alpha = 0.28f)
+                ambientColor = CrystalColors.MagentaPrimary.copy(alpha = 0.28f),
+                spotColor = CrystalColors.OrangePrimary.copy(alpha = 0.30f)
             )
             .clip(dockShape)
-            .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFF3F8FF))))
-            .border(1.2.dp, Color.White, dockShape)
+            .background(Brush.linearGradient(listOf(Color.White, Color(0xFFFFF8FC), Color(0xFFFFFBF0))))
+            .border(
+                width = 1.6.dp,
+                brush = Brush.horizontalGradient(CrystalColors.RainbowSpectrum),
+                shape = dockShape
+            )
             .padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        items.forEach { (tab, icon) ->
-            val selected = tab == activeTab
+        items.forEach { item ->
+            val selected = item.tab == activeTab
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(14.dp))
-                    .clickable { onSelectTab(tab) }
+                    .clickable { onSelectTab(item.tab) }
                     .padding(vertical = 2.dp)
-                    .testTag("dock_tab_${tab.name.lowercase()}"),
+                    .testTag("dock_tab_${item.tab.name.lowercase()}"),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // True 360-degree glossy 3D crystal orb selector for active tab
                 if (selected) {
                     CrystalCircleThumbnail(
                         initials = "",
-                        topColor = CrystalColors.CobaltBright,
-                        bottomColor = CrystalColors.CobaltDeep,
-                        icon = icon,
-                        size = 42.dp
+                        topColor = item.topColor,
+                        bottomColor = item.bottomColor,
+                        icon = item.icon,
+                        size = 44.dp
                     )
                 } else {
                     Box(
@@ -984,26 +952,26 @@ private fun ControlPlusBottomDock(
                             .clip(CircleShape)
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(Color(0xFFF3F8FF), Color(0xFFE1ECFC))
+                                    listOf(Color.White, item.topColor.copy(alpha = 0.14f))
                                 )
                             )
-                            .border(1.dp, Color.White, CircleShape),
+                            .border(1.1.dp, item.topColor.copy(alpha = 0.35f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = icon,
-                            contentDescription = tab.label,
-                            tint = CrystalColors.InkSecondary,
+                            imageVector = item.icon,
+                            contentDescription = item.tab.label,
+                            tint = item.bottomColor,
                             modifier = Modifier.size(20.dp)
                         )
                     }
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = tab.label,
+                    text = item.tab.label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (selected) CrystalColors.CobaltDeep else CrystalColors.InkSecondary,
-                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                    color = if (selected) item.bottomColor else CrystalColors.InkSecondary,
+                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

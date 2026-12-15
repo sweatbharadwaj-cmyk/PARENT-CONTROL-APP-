@@ -1,8 +1,8 @@
 package com.aistudio.safenest.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,17 +11,33 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.OndemandVideo
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,6 +47,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,6 +75,27 @@ import com.aistudio.safenest.ui.components.CrystalShineButton
 import com.aistudio.safenest.ui.components.CrystalSquareTag
 import com.aistudio.safenest.ui.theme.CrystalColors
 import com.aistudio.safenest.ui.theme.JetBrainsMono
+
+private fun realAppIconFor(appName: String, category: String): ImageVector {
+    val lower = appName.lowercase()
+    return when {
+        lower.contains("whatsapp") -> Icons.Filled.Forum
+        lower.contains("instagram") -> Icons.Filled.PhotoCamera
+        lower.contains("youtube") -> Icons.Filled.PlayCircle
+        lower.contains("snapchat") -> Icons.Filled.Bolt
+        lower.contains("telegram") -> Icons.Filled.Send
+        lower.contains("chrome") || lower.contains("browser") -> Icons.Filled.Public
+        lower.contains("map") -> Icons.Filled.Map
+        lower.contains("spotify") || lower.contains("music") -> Icons.Filled.MusicNote
+        category.equals("Gaming", ignoreCase = true) || lower.contains("bgmi") || lower.contains("game") -> Icons.Filled.SportsEsports
+        category.equals("Messaging", ignoreCase = true) -> Icons.Filled.Chat
+        category.equals("Social", ignoreCase = true) -> Icons.Filled.Groups
+        category.equals("Video", ignoreCase = true) -> Icons.Filled.OndemandVideo
+        category.equals("Browser", ignoreCase = true) -> Icons.Filled.Public
+        category.equals("Audio", ignoreCase = true) -> Icons.Filled.MusicNote
+        else -> Icons.Filled.Apps
+    }
+}
 
 @Composable
 fun AppsScreen(
@@ -76,7 +115,15 @@ fun AppsScreen(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("Link a device to inspect installed apps and usage.", color = CrystalColors.InkSecondary)
+            CrystalCircleThumbnail(
+                initials = "",
+                topColor = CrystalColors.MagentaBright,
+                bottomColor = CrystalColors.VioletDeep,
+                icon = Icons.Filled.GridView,
+                size = 56.dp
+            )
+            Spacer(Modifier.height(10.dp))
+            Text("Add a profile to manage app rules and daily time limits.", color = CrystalColors.InkSecondary)
         }
         return
     }
@@ -101,10 +148,10 @@ fun AppsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 116.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Screen Usage Summary Header
+        // Rainbow App Policy Hero Card
         item {
             CrystalHeroCard {
                 Row(
@@ -112,22 +159,32 @@ fun AppsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Complete App Usage Monitor",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = Color.White
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        CrystalCircleThumbnail(
+                            initials = "",
+                            topColor = CrystalColors.GoldBright,
+                            bottomColor = CrystalColors.OrangeDeep,
+                            icon = Icons.Filled.GridView,
+                            size = 44.dp
                         )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "Active now: ${device.activeApp} • ${device.totalMinutesUsedToday}m used / ${device.dailyScreenTimeLimitMin}m limit",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.88f)
-                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Synced App Policies",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "Active: ${device.activeApp} • ${device.apps.size} rules synced",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color.White.copy(alpha = 0.90f)
+                            )
+                        }
                     }
+                    Spacer(Modifier.width(6.dp))
                     CrystalSquareTag(
                         text = "${device.apps.count { it.blocked }} BLOCKED",
-                        bgColor = CrystalColors.CrimsonBright.copy(alpha = 0.35f),
+                        bgColor = CrystalColors.RubyBright.copy(alpha = 0.38f),
                         textColor = Color.White
                     )
                 }
@@ -135,7 +192,7 @@ fun AppsScreen(
                 Spacer(Modifier.height(12.dp))
 
                 Text(
-                    text = "Daily Screen Time Limit: ${sliderMinutes.toInt()} minutes",
+                    text = "Daily Screen Time Cap: ${sliderMinutes.toInt()} minutes",
                     style = MaterialTheme.typography.labelLarge,
                     fontFamily = JetBrainsMono,
                     color = Color.White
@@ -147,8 +204,8 @@ fun AppsScreen(
                     valueRange = 30f..480f,
                     colors = SliderDefaults.colors(
                         thumbColor = Color.White,
-                        activeTrackColor = CrystalColors.CyanBright,
-                        inactiveTrackColor = Color.White.copy(alpha = 0.25f)
+                        activeTrackColor = CrystalColors.GoldBright,
+                        inactiveTrackColor = Color.White.copy(alpha = 0.28f)
                     )
                 )
             }
@@ -164,8 +221,8 @@ fun AppsScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search used apps...") },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    placeholder = { Text("Search monitored apps...") },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = CrystalColors.MagentaPrimary) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f).testTag("apps_search_input")
@@ -173,138 +230,173 @@ fun AppsScreen(
                 CrystalShineButton(
                     text = "Add App",
                     icon = Icons.Filled.Add,
-                    topColor = CrystalColors.CobaltBright,
-                    bottomColor = CrystalColors.CobaltDeep,
+                    topColor = CrystalColors.MagentaBright,
+                    bottomColor = CrystalColors.VioletDeep,
                     onClick = { showAddAppDialog = true },
                     modifier = Modifier.testTag("add_app_btn")
                 )
             }
         }
 
-        // Complete App List
-        items(filteredApps, key = { it.id }) { app ->
-            val ratio = if (app.dailyLimitMinutes > 0) {
-                (app.minutesUsedToday.toFloat() / app.dailyLimitMinutes.toFloat()).coerceIn(0f, 1f)
-            } else 0f
-
-            val (topCol, botCol) = when (app.category) {
-                "Messaging" -> CrystalColors.EmeraldBright to CrystalColors.EmeraldDeep
-                "Social" -> CrystalColors.IndigoBright to CrystalColors.IndigoDeep
-                "Video" -> CrystalColors.CrimsonBright to CrystalColors.CrimsonDeep
-                "Gaming" -> CrystalColors.AmberBright to CrystalColors.AmberDeep
-                else -> CrystalColors.CobaltBright to CrystalColors.CobaltDeep
-            }
-
-            CrystalCard(cornerRadius = 18.dp, contentPadding = PaddingValues(14.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CrystalCircleThumbnail(
-                        initials = app.appName.take(2),
-                        topColor = if (app.blocked) Color(0xFF64748B) else topCol,
-                        bottomColor = if (app.blocked) Color(0xFF334155) else botCol,
-                        size = 46.dp
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = app.appName,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = CrystalColors.InkPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            if (app.runningNow && !app.blocked) {
-                                CrystalSquareTag(
-                                    text = "ACTIVE",
-                                    bgColor = Color(0xFFD1FAE5),
-                                    textColor = CrystalColors.EmeraldDeep
-                                )
-                            }
-                            if (app.blocked) {
-                                CrystalSquareTag(
-                                    text = "BLOCKED",
-                                    bgColor = Color(0xFFFFE4E6),
-                                    textColor = CrystalColors.CrimsonDeep
-                                )
-                            }
-                        }
-                        Text(
-                            text = "${app.category} • ${app.lastActiveLabel} • ${app.minutesUsedToday}m / ${app.dailyLimitMinutes}m",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = JetBrainsMono,
-                            color = CrystalColors.InkSecondary
+        if (filteredApps.isEmpty()) {
+            item {
+                CrystalCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CrystalCircleThumbnail(
+                            initials = "",
+                            topColor = CrystalColors.OrangeBright,
+                            bottomColor = CrystalColors.OrangeDeep,
+                            icon = Icons.Filled.Apps,
+                            size = 44.dp
                         )
-                        Spacer(Modifier.height(6.dp))
-                        LinearProgressIndicator(
-                            progress = { ratio },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(4.dp)),
-                            color = if (app.blocked) CrystalColors.CrimsonBright else if (ratio > 0.85f) CrystalColors.AmberBright else CrystalColors.CobaltPrimary,
-                            trackColor = Color(0xFFE2ECFA)
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("No App Rules Configured Yet", style = MaterialTheme.typography.titleMedium, color = CrystalColors.InkPrimary)
+                            Text(
+                                "Add apps (WhatsApp, Instagram, YouTube, Games) to set daily caps and sync Allow/Block policies live to the paired phone.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = CrystalColors.InkSecondary
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    CrystalShineButton(
+                        text = "Add App Policy Rule",
+                        icon = Icons.Filled.Add,
+                        topColor = CrystalColors.EmeraldBright,
+                        bottomColor = CrystalColors.EmeraldDeep,
+                        onClick = { showAddAppDialog = true },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        } else {
+            items(filteredApps, key = { it.id }) { app ->
+                val ratio = if (app.dailyLimitMinutes > 0) {
+                    (app.minutesUsedToday.toFloat() / app.dailyLimitMinutes.toFloat()).coerceIn(0f, 1f)
+                } else 0f
+
+                val (topCol, botCol) = when (app.category) {
+                    "Messaging" -> CrystalColors.EmeraldBright to CrystalColors.EmeraldDeep
+                    "Social" -> CrystalColors.MagentaBright to CrystalColors.MagentaDeep
+                    "Video" -> CrystalColors.RubyBright to CrystalColors.RubyDeep
+                    "Gaming" -> CrystalColors.OrangeBright to CrystalColors.OrangeDeep
+                    "Audio" -> CrystalColors.VioletBright to CrystalColors.VioletDeep
+                    else -> CrystalColors.GoldBright to CrystalColors.GoldDeep
+                }
+
+                CrystalCard(cornerRadius = 20.dp, contentPadding = PaddingValues(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CrystalCircleThumbnail(
+                            initials = "",
+                            topColor = if (app.blocked) CrystalColors.QuartzBright else topCol,
+                            bottomColor = if (app.blocked) CrystalColors.QuartzDeep else botCol,
+                            icon = realAppIconFor(app.appName, app.category),
+                            size = 46.dp
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = app.appName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = CrystalColors.InkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (app.runningNow && !app.blocked) {
+                                    CrystalSquareTag(
+                                        text = "ACTIVE",
+                                        bgColor = CrystalColors.EmeraldSoftBg,
+                                        textColor = CrystalColors.EmeraldDeep
+                                    )
+                                }
+                                if (app.blocked) {
+                                    CrystalSquareTag(
+                                        text = "BLOCKED",
+                                        bgColor = CrystalColors.RubySoftBg,
+                                        textColor = CrystalColors.RubyDeep
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "${app.category} • ${app.lastActiveLabel} • ${app.minutesUsedToday}m / ${app.dailyLimitMinutes}m",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = JetBrainsMono,
+                                color = CrystalColors.InkSecondary
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            LinearProgressIndicator(
+                                progress = { ratio },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(7.dp)
+                                    .clip(RoundedCornerShape(4.dp)),
+                                color = if (app.blocked) CrystalColors.RubyBright else if (ratio > 0.85f) CrystalColors.OrangeBright else topCol,
+                                trackColor = CrystalColors.MagentaSoftBg
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        CrystalShineButton(
+                            text = if (app.blocked) "Allow" else "Block",
+                            icon = if (app.blocked) Icons.Filled.CheckCircle else Icons.Filled.Block,
+                            topColor = if (app.blocked) CrystalColors.EmeraldBright else CrystalColors.RubyBright,
+                            bottomColor = if (app.blocked) CrystalColors.EmeraldDeep else CrystalColors.RubyDeep,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                            onClick = { onToggleAppBlocked(device, app.id) },
+                            modifier = Modifier.testTag("toggle_app_${app.id}")
                         )
                     }
-                    Spacer(Modifier.width(10.dp))
-                    CrystalShineButton(
-                        text = if (app.blocked) "Allow" else "Block",
-                        icon = if (app.blocked) Icons.Filled.CheckCircle else Icons.Filled.Block,
-                        topColor = if (app.blocked) CrystalColors.EmeraldBright else CrystalColors.CrimsonBright,
-                        bottomColor = if (app.blocked) CrystalColors.EmeraldDeep else CrystalColors.CrimsonDeep,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                        onClick = { onToggleAppBlocked(device, app.id) },
-                        modifier = Modifier.testTag("toggle_app_${app.id}")
-                    )
                 }
             }
         }
 
-        // System Restrictions & DNS Shield
+        // Synced Device Policy Switches (Displayed live on Paired Phone in Device Sync Mode!)
         item {
             CrystalCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Shield, null, tint = CrystalColors.CobaltPrimary)
+                    Icon(Icons.Filled.Shield, null, tint = CrystalColors.VioletPrimary, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Device Security & DNS Filter",
+                        text = "Synced Policy Rules",
                         style = MaterialTheme.typography.titleMedium,
                         color = CrystalColors.InkPrimary
                     )
                 }
                 Spacer(Modifier.height(8.dp))
                 RestrictionSwitchRow(
-                    title = "Uninstall Protection",
-                    subtitle = "Prevent unauthorized app removal",
+                    title = "PIN Protection Policy",
+                    subtitle = "Syncs PIN-protection alert rule to paired phone",
                     checked = device.restrictions.uninstallBlocked,
                     onCheckedChange = {
                         onUpdateRestrictions(device, device.restrictions.copy(uninstallBlocked = it))
                     }
                 )
                 RestrictionSwitchRow(
-                    title = "Disable Camera Access",
-                    subtitle = "Block camera hardware remotely",
+                    title = "Camera Policy Flag",
+                    subtitle = "Marks camera restricted in synced device policy",
                     checked = device.restrictions.cameraDisabled,
                     onCheckedChange = {
                         onUpdateRestrictions(device, device.restrictions.copy(cameraDisabled = it))
                     }
                 )
                 RestrictionSwitchRow(
-                    title = "Block USB File Transfer",
-                    subtitle = "Lock external data cable transfers",
+                    title = "USB Data Guard Flag",
+                    subtitle = "Marks USB transfer restricted in synced policy",
                     checked = device.restrictions.usbTransferDisabled,
                     onCheckedChange = {
                         onUpdateRestrictions(device, device.restrictions.copy(usbTransferDisabled = it))
                     }
                 )
                 RestrictionSwitchRow(
-                    title = "Local DNS SafeSearch Filter",
-                    subtitle = "Sinkhole harmful domains & trackers",
+                    title = "SafeSearch Policy Flag",
+                    subtitle = "Marks SafeSearch enabled in synced web policy",
                     checked = device.webFilter.safeSearchEnabled,
                     onCheckedChange = {
                         onUpdateWebFilter(device, device.webFilter.copy(safeSearchEnabled = it))
@@ -316,11 +408,15 @@ fun AppsScreen(
         // Keyword Watchlist
         item {
             CrystalCard {
-                Text(
-                    text = "Alert Watchlist Keywords",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = CrystalColors.InkPrimary
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Key, null, tint = CrystalColors.OrangePrimary, modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Alert Watchlist Keywords",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = CrystalColors.InkPrimary
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -337,6 +433,9 @@ fun AppsScreen(
                     )
                     CrystalShineButton(
                         text = "Add",
+                        icon = Icons.Filled.Add,
+                        topColor = CrystalColors.OrangeBright,
+                        bottomColor = CrystalColors.OrangeDeep,
                         onClick = {
                             onAddKeyword(keywordDraft)
                             keywordDraft = ""
@@ -350,7 +449,8 @@ fun AppsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFFF1F5FD))
+                                .background(CrystalColors.MagentaSoftBg)
+                                .border(1.dp, CrystalColors.BorderLight, RoundedCornerShape(12.dp))
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
@@ -359,10 +459,10 @@ fun AppsScreen(
                                 text = word,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontFamily = JetBrainsMono,
-                                color = CrystalColors.CobaltDeep
+                                color = CrystalColors.MagentaDeep
                             )
                             IconButton(onClick = { onRemoveKeyword(word) }) {
-                                Icon(Icons.Filled.Close, contentDescription = "Remove keyword", tint = CrystalColors.CrimsonDeep)
+                                Icon(Icons.Filled.Close, contentDescription = "Remove keyword", tint = CrystalColors.RubyDeep)
                             }
                         }
                     }
@@ -378,35 +478,47 @@ fun AppsScreen(
 
         AlertDialog(
             onDismissRequest = { showAddAppDialog = false },
-            title = { Text("Track Installed App", fontWeight = FontWeight.Bold) },
+            title = { Text("Add App Policy Rule", fontWeight = FontWeight.Bold, color = CrystalColors.InkPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("App Name (e.g. Discord, TikTok)") },
+                        label = { Text("App Name (e.g. WhatsApp, Instagram)") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
-                        value = category,
-                        onValueChange = { category = it },
-                        label = { Text("Category") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Messaging", "Social", "Video", "Gaming").forEach { cat ->
+                            val picked = category == cat
+                            CrystalShineButton(
+                                text = cat.take(6),
+                                topColor = if (picked) CrystalColors.MagentaBright else CrystalColors.QuartzBright,
+                                bottomColor = if (picked) CrystalColors.VioletDeep else CrystalColors.QuartzDeep,
+                                cornerRadius = 11.dp,
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                                onClick = { category = cat },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                     OutlinedTextField(
                         value = limitText,
                         onValueChange = { limitText = it.filter { c -> c.isDigit() } },
                         label = { Text("Daily Limit (min)") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
             confirmButton = {
                 CrystalShineButton(
-                    text = "Add App",
+                    text = "Add Rule",
+                    icon = Icons.Filled.CheckCircle,
+                    topColor = CrystalColors.EmeraldBright,
+                    bottomColor = CrystalColors.EmeraldDeep,
                     onClick = {
                         val lim = limitText.toIntOrNull()?.coerceIn(15, 360) ?: 60
                         onAddMonitoredApp(device, name, category, lim)
@@ -417,8 +529,8 @@ fun AppsScreen(
             dismissButton = {
                 CrystalShineButton(
                     text = "Cancel",
-                    topColor = Color(0xFF64748B),
-                    bottomColor = Color(0xFF334155),
+                    topColor = CrystalColors.QuartzBright,
+                    bottomColor = CrystalColors.QuartzDeep,
                     onClick = { showAddAppDialog = false }
                 )
             }
@@ -445,6 +557,15 @@ private fun RestrictionSwitchRow(
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = CrystalColors.InkSecondary)
         }
         Spacer(Modifier.width(10.dp))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = CrystalColors.EmeraldPrimary,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = CrystalColors.QuartzBright.copy(alpha = 0.45f)
+            )
+        )
     }
 }
