@@ -1,6 +1,6 @@
 {
-  "name": "SafeNest Family Guard",
-  "description": "Dual-app Android and PWA parental safety system for school geofencing, contact watch, social media monitoring, and live screen mirroring.",
-  "requestFramePermissions": ["geolocation", "display-capture"],
+  "name": "Control+",
+  "description": "Native Android device monitoring and fleet control suite with real-time movement tracking, complete app usage list, contacts and SQLite .db/.csv export, quad screen mirror, and Google Cloud sync.",
+  "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Control+</string>
+    <string name="sign_in_with_google">Continue with Google</string>
+    <string name="auth_title">Control+</string>
+    <string name="auth_subtitle">Real-time device telemetry, live movement tracking, app audit, and secure exports synced with your Google account</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_contacts">Contacts</string>
+    <string name="tab_gps">Movement</string>
+    <string name="tab_mirror">Mirror</string>
+    <string name="tab_apps">Apps</string>
+    <string name="add_device_label">Link Device</string>
+    <string name="add_geofence_label">Add Geo Zone</string>
+    <string name="export_csv_label">Download .CSV</string>
+    <string name="export_db_label">Download .DB</string>
+</resources>
