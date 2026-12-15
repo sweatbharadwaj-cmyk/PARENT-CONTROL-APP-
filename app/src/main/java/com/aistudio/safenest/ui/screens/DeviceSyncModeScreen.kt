@@ -82,14 +82,17 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aistudio.safenest.data.model.DeviceRestrictions
 import com.aistudio.safenest.data.model.GeofenceZone
 import com.aistudio.safenest.data.model.ManagedDevice
 import com.aistudio.safenest.data.model.SafetyAlert
 import com.aistudio.safenest.data.telemetry.DeviceAlarmPlayer
+import com.aistudio.safenest.data.telemetry.MotionSample
 import com.aistudio.safenest.data.telemetry.RealAppUsageScanner
 import com.aistudio.safenest.data.telemetry.RealDeviceTelemetry
 import com.aistudio.safenest.data.telemetry.RealGpsFix
+import com.aistudio.safenest.data.telemetry.SafetyNotificationHelper
 import com.aistudio.safenest.data.telemetry.SyncModeState
 import com.aistudio.safenest.ui.components.CrystalCard
 import com.aistudio.safenest.ui.components.CrystalCircleThumbnail
@@ -440,8 +443,32 @@ fun DeviceSyncModeScreen(
         }
     }
 
+    // Real Hardware Accelerometer High-G Impact / Crash Guard (Life360-style)
+    val motionSample by remember(context) { RealDeviceTelemetry.observeAccelerometerGForce(context) }
+        .collectAsStateWithLifecycle(initialValue = MotionSample(1.0f, false, "Still"))
+    var impactCountdownSec by remember { mutableIntStateOf(0) }
+    val crashGuardOn = pairedDevice?.restrictions?.crashDetectionEnabled != false
+
+    LaunchedEffect(motionSample.isImpact, crashGuardOn) {
+        if (motionSample.isImpact && crashGuardOn && impactCountdownSec <= 0 && pairedDevice != null) {
+            impactCountdownSec = 10
+            alarmPlayer.pulseShort()
+        }
+    }
+    LaunchedEffect(impactCountdownSec, pairedDevice?.id) {
+        if (impactCountdownSec > 0 && pairedDevice != null) {
+            delay(1_000L)
+            if (impactCountdownSec == 1) {
+                impactCountdownSec = 0
+                onSendDeviceSos(pairedDevice, "Automatic High-G Impact / Fall SOS (${String.format(Locale.US, "%.1f", motionSample.gForce)}g)")
+            } else {
+                impactCountdownSec--
+            }
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
-        WaterdropAmbientBackdrop(alertTint = pairedDevice?.screenLocked == true || isAlarmRinging)
+        WaterdropAmbientBackdrop(alertTint = pairedDevice?.screenLocked == true || isAlarmRinging || impactCountdownSec > 0)
 
         Column(
             modifier = Modifier
@@ -453,6 +480,41 @@ fun DeviceSyncModeScreen(
                 .padding(horizontal = 18.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // High-G Impact / Fall Detection 10-Second Auto-SOS Banner
+            if (impactCountdownSec > 0 && pairedDevice != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xE8BE123C), Color(0xE0F97316))))
+                        .border(2.dp, Color.White, RoundedCornerShape(22.dp))
+                        .padding(16.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "HIGH-G IMPACT DETECTED — AUTO-SOS IN ${impactCountdownSec}s",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = "Sudden impact/drop detected by accelerometer. Tap below if you are safe, otherwise Emergency SOS + live GPS will be sent automatically.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.94f)
+                        )
+                        CrystalShineButton(
+                            text = "I'm Safe — Cancel Auto-SOS",
+                            icon = Icons.Filled.CheckCircle,
+                            topColor = Color.White,
+                            bottomColor = CrystalColors.WaterDropIce,
+                            contentColor = CrystalColors.InkPrimary,
+                            onClick = { impactCountdownSec = 0 },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+
             // Live Incoming Admin Check-In Banner (Bi-Directional Cloud Push)
             val incomingAdminNote = remember(alerts, pairedDevice?.id) {
                 alerts.firstOrNull {
@@ -460,7 +522,16 @@ fun DeviceSyncModeScreen(
                 }
             }
             LaunchedEffect(incomingAdminNote?.id) {
-                if (incomingAdminNote != null) alarmPlayer.pulseShort()
+                if (incomingAdminNote != null) {
+                    alarmPlayer.pulseShort()
+                    SafetyNotificationHelper.showAlertNotification(
+                        context = context,
+                        title = "Message from ${incomingAdminNote.sender}",
+                        body = incomingAdminNote.snippet,
+                        isAdminBanner = true,
+                        notificationId = incomingAdminNote.id.hashCode()
+                    )
+                }
             }
             if (incomingAdminNote != null && pairedDevice != null) {
                 Box(
@@ -637,8 +708,13 @@ fun DeviceSyncModeScreen(
                                 textColor = Color.White
                             )
                             CrystalSquareTag(
-                                text = if (pairedDevice?.webFilter?.internetPaused == true) "WEB PAUSED" else "PIN LOCKED",
-                                bgColor = Color.White.copy(alpha = 0.25f),
+                                text = RealDeviceTelemetry.movementModeLabel(lastFix?.speedKmh ?: pairedDevice?.speedKmh ?: 0.0).uppercase(),
+                                bgColor = Color.White.copy(alpha = 0.24f),
+                                textColor = Color.White
+                            )
+                            CrystalSquareTag(
+                                text = "${String.format(Locale.US, "%.2f", motionSample.gForce)}G",
+                                bgColor = if (motionSample.isImpact) CrystalColors.RubyPrimary else Color.White.copy(alpha = 0.25f),
                                 textColor = Color.White
                             )
                         }

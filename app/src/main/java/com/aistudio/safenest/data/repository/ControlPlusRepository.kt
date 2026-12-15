@@ -356,27 +356,83 @@ class ControlPlusRepository(
                     )
                 ).await()
 
+            val matchedSafeZone = safeZones.firstOrNull { z ->
+                haversineMeters(safeLat, safeLng, z.lat, z.lng) <= z.radiusMeters
+            }
+            val matchedRestrictedZone = activeZones.firstOrNull { z ->
+                z.type == "RESTRICTED" && haversineMeters(safeLat, safeLng, z.lat, z.lng) <= z.radiusMeters
+            }
+
             if (!insideSafe && device.insideSafeZone) {
                 createAlert(
                     verifiedUid,
                     SafetyAlert(
-                        id = "geo-${System.currentTimeMillis()}",
+                        id = "geo-dep-${System.currentTimeMillis()}",
                         ownerId = verifiedUid,
                         deviceId = device.id,
                         profileName = device.profileName,
-                        appName = "GPS Sync",
-                        sender = safeLabel,
+                        appName = "Place Guard",
+                        sender = matchedRestrictedZone?.name ?: safeLabel,
                         snippet = if (insideRestricted) {
-                            "Entered restricted zone at $safeLabel."
+                            "Entered restricted zone '${matchedRestrictedZone?.name ?: "Alert Zone"}' at $safeLabel."
                         } else {
-                            "Moved outside safe zone perimeter near $safeLabel."
+                            "Departed safe zone perimeter near $safeLabel."
                         },
                         category = "GEOFENCE",
                         severity = "CRITICAL",
                         acknowledged = false
                     )
                 )
+            } else if (insideSafe && !device.insideSafeZone && device.restrictions.arrivalAlertsEnabled && matchedSafeZone != null) {
+                createAlert(
+                    verifiedUid,
+                    SafetyAlert(
+                        id = "geo-arr-${System.currentTimeMillis()}",
+                        ownerId = verifiedUid,
+                        deviceId = device.id,
+                        profileName = device.profileName,
+                        appName = "Place Guard",
+                        sender = matchedSafeZone.name,
+                        snippet = "Arrived safely at '${matchedSafeZone.name}' ($safeLabel).",
+                        category = "GEOFENCE",
+                        severity = "INFO",
+                        acknowledged = false
+                    )
+                )
             }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun applySafetyPreset(
+        uid: String,
+        device: ManagedDevice,
+        activeMode: ControlMode,
+        screenLocked: Boolean,
+        restrictions: DeviceRestrictions,
+        webFilter: WebFilterPolicy,
+        apps: List<AppUsageEntry>
+    ): Result<Unit> {
+        val path = "users/$uid/devices/${device.id}"
+        return try {
+            val verifiedUid = requireUid(uid)
+            db.collection("users").document(verifiedUid)
+                .collection("devices").document(device.id)
+                .update(
+                    mapOf(
+                        "activeMode" to activeMode.name,
+                        "screenLocked" to screenLocked,
+                        "restrictions" to restrictions.toMap(),
+                        "webFilter" to webFilter.toMap(),
+                        "apps" to apps.take(50).map { it.toMap() },
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

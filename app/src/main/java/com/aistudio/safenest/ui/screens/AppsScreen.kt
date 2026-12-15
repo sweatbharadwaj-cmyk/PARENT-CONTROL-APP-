@@ -83,6 +83,7 @@ import com.aistudio.safenest.ui.components.CrystalShineButton
 import com.aistudio.safenest.ui.components.CrystalSquareTag
 import com.aistudio.safenest.ui.components.RainbowCrystalButton
 import com.aistudio.safenest.ui.components.WaterdropPill
+import com.aistudio.safenest.ui.components.WeeklyScreenTimeAnalyticsCard
 import com.aistudio.safenest.ui.theme.CrystalColors
 import com.aistudio.safenest.ui.theme.JetBrainsMono
 import java.util.Calendar
@@ -280,6 +281,11 @@ fun AppsScreen(
                     }
                 }
             }
+        }
+
+        // Real 7-Day Screen-Time Bar Chart, Pickups, Launches & Newly Installed Apps (Qustodio / Family Link)
+        item {
+            WeeklyScreenTimeAnalyticsCard()
         }
 
         // Real Category Usage Breakdown & One-Tap Category Locks (Qustodio / Family Link)
@@ -814,6 +820,37 @@ fun AppsScreen(
                         onUpdateRestrictions(device, device.restrictions.copy(usbTransferDisabled = it))
                     }
                 )
+                RestrictionSwitchRow(
+                    title = "Alert on Newly Installed Apps",
+                    subtitle = "Auto-log alert whenever a new app is installed",
+                    checked = device.restrictions.autoAlertNewApps,
+                    onCheckedChange = {
+                        onUpdateRestrictions(device, device.restrictions.copy(autoAlertNewApps = it))
+                    }
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Low Battery Warning Threshold: ${device.restrictions.lowBatteryAlertThreshold}%",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = CrystalColors.InkPrimary
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(10, 15, 20, 30).forEach { pct ->
+                        WaterdropPill(
+                            text = "$pct%",
+                            selected = device.restrictions.lowBatteryAlertThreshold == pct,
+                            accentColor = if (pct <= 15) CrystalColors.RubyPrimary else CrystalColors.GoldPrimary,
+                            onClick = {
+                                onUpdateRestrictions(device, device.restrictions.copy(lowBatteryAlertThreshold = pct))
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
         }
 

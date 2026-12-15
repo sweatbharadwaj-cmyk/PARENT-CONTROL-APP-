@@ -91,6 +91,7 @@ import com.aistudio.safenest.data.model.ManagedDevice
 import com.aistudio.safenest.data.model.SafetyAlert
 import com.aistudio.safenest.data.model.UiState
 import com.aistudio.safenest.data.repository.ControlPlusRepository
+import com.aistudio.safenest.data.telemetry.SafetyNotificationHelper
 import com.aistudio.safenest.data.telemetry.SyncModePrefs
 import com.aistudio.safenest.ui.ControlPlusViewModel
 import com.aistudio.safenest.ui.ControlTab
@@ -199,6 +200,29 @@ private fun ControlPlusRootShell(
         devices.firstOrNull { it.id == selectedDeviceId } ?: devices.firstOrNull()
     }
     val unreadAlertsCount = remember(alerts) { alerts.count { !it.acknowledged } }
+
+    // Real Android System Notifications whenever a new CRITICAL / HIGH alert arrives in Firestore
+    val notifiedAlertIds = remember { mutableSetOf<String>() }
+    var alertsInitialized by remember { mutableStateOf(false) }
+    LaunchedEffect(alerts) {
+        if (!alertsInitialized) {
+            alerts.forEach { notifiedAlertIds.add(it.id) }
+            if (alertsState is UiState.Success) alertsInitialized = true
+        } else {
+            alerts.filter { !it.acknowledged && (it.severity == "CRITICAL" || it.severity == "HIGH") }
+                .forEach { alert ->
+                    if (notifiedAlertIds.add(alert.id)) {
+                        SafetyNotificationHelper.showAlertNotification(
+                            context = context,
+                            title = "${alert.profileName} • ${alert.appName}",
+                            body = alert.snippet,
+                            isAdminBanner = alert.appName == "Admin Note",
+                            notificationId = alert.id.hashCode()
+                        )
+                    }
+                }
+        }
+    }
 
     // Full-screen PIN-Locked Native Companion Sync & Live Telemetry Mode
     if (syncModeState.enabled) {
@@ -363,12 +387,14 @@ private fun ControlPlusRootShell(
                                     viewModel.dialAndRecordCall(context, dev, dev.profileName, dev.phone)
                                 },
                                 onApplyMode = viewModel::applyControlMode,
+                                onApplySafetyPreset = viewModel::applySafetyPreset,
                                 onGrantBonusTime = viewModel::grantBonusScreenTime,
                                 onSendAdminMessage = viewModel::sendAdminDirectMessage,
                                 onPriorityAlert = { dev ->
                                     viewModel.triggerPriorityAlert(dev, "Priority ping triggered from Admin Console")
                                 },
                                 onAckAlert = viewModel::acknowledgeAlert,
+                                onAckAllAlerts = { viewModel.acknowledgeAllAlerts(alerts) },
                                 onNavigateTab = viewModel::selectTab,
                                 onOpenLinkDevice = { showLinkDeviceDialog = true },
                                 onOpenDevicePicker = { showDevicePicker = true },
@@ -415,6 +441,7 @@ private fun ControlPlusRootShell(
                                 onUpdateSpeedLimit = { dev, kmh ->
                                     viewModel.updateRestrictions(dev, dev.restrictions.copy(speedLimitAlertKmh = kmh))
                                 },
+                                onUpdateRestrictions = viewModel::updateRestrictions,
                                 onOpenPairSyncDialog = { showPairSyncDialog = true },
                                 onAddGeofence = viewModel::addGeofence,
                                 onToggleGeofence = viewModel::toggleGeofence,
@@ -427,6 +454,7 @@ private fun ControlPlusRootShell(
                                 onToggleLock = viewModel::toggleScreenLock,
                                 onToggleAlarm = viewModel::toggleAlarm,
                                 onRequestRemoteLocatePing = viewModel::requestRemoteLocatePing,
+                                onPingAllDevices = { viewModel.pingAllFleetDevices(devices) },
                                 onSelectDevice = { id ->
                                     viewModel.selectDevice(id)
                                     viewModel.selectTab(ControlTab.HOME)

@@ -68,6 +68,7 @@ class ControlPlusViewModel(
     private var lastLowBatteryAlertMs: Long = 0L
     private var lastOverspeedAlertMs: Long = 0L
     private var lastViolationAlertKey: String = ""
+    private var lastNewAppAlertKey: String = ""
 
     val devicesState: StateFlow<UiState<List<ManagedDevice>>> =
         repository.observeDevices(currentUserId)
@@ -342,6 +343,28 @@ class ControlPlusViewModel(
                                 },
                                 category = "APP_BLOCK",
                                 severity = "HIGH",
+                                acknowledged = false
+                            )
+                        )
+                    }
+                }
+                if (device.restrictions.autoAlertNewApps && scan.newlyInstalledApps.isNotEmpty()) {
+                    val newest = scan.newlyInstalledApps.first()
+                    val newKey = "${device.id}:${newest.packageName}"
+                    if (newKey != lastNewAppAlertKey) {
+                        lastNewAppAlertKey = newKey
+                        repository.createAlert(
+                            currentUserId,
+                            SafetyAlert(
+                                id = "newapp-${System.currentTimeMillis()}",
+                                ownerId = currentUserId,
+                                deviceId = device.id,
+                                profileName = device.profileName,
+                                appName = newest.appName,
+                                sender = "New App Installed",
+                                snippet = "Newly installed ${newest.category} app detected: '${newest.appName}' (${newest.installedAgoLabel}).",
+                                category = "APP_BLOCK",
+                                severity = "MEDIUM",
                                 acknowledged = false
                             )
                         )
@@ -690,9 +713,10 @@ class ControlPlusViewModel(
                 if (showToast) {
                     _statusBanner.value = "Live GPS synced: $address (±${fix.accuracyMeters}m)"
                 }
-                // Automatic Real Low-Battery Warning Alert (max once every 15 mins)
+                // Automatic Real Low-Battery Warning Alert using configurable threshold (max once every 15 mins)
                 val now = System.currentTimeMillis()
-                if (hw.batteryPercent in 1..15 && !hw.isCharging && (now - lastLowBatteryAlertMs) > 900_000L) {
+                val batThreshold = device.restrictions.lowBatteryAlertThreshold.coerceIn(10, 40)
+                if (hw.batteryPercent in 1..batThreshold && !hw.isCharging && (now - lastLowBatteryAlertMs) > 900_000L) {
                     lastLowBatteryAlertMs = now
                     repository.createAlert(
                         currentUserId,
@@ -703,9 +727,9 @@ class ControlPlusViewModel(
                             profileName = device.profileName,
                             appName = "Battery Guard",
                             sender = address,
-                            snippet = "Low battery critical: ${hw.batteryPercent}% remaining at $address.",
+                            snippet = "Low battery warning (${hw.batteryPercent}% <= $batThreshold% threshold) at $address.",
                             category = "BATTERY",
-                            severity = "HIGH",
+                            severity = if (hw.batteryPercent <= 15) "CRITICAL" else "HIGH",
                             acknowledged = false
                         )
                     )
@@ -946,6 +970,113 @@ class ControlPlusViewModel(
     fun acknowledgeAlert(alertId: String) {
         viewModelScope.launch {
             repository.acknowledgeAlert(currentUserId, alertId)
+        }
+    }
+
+    fun acknowledgeAllAlerts(alerts: List<SafetyAlert>) {
+        val unread = alerts.filter { !it.acknowledged }
+        if (unread.isEmpty()) {
+            _statusBanner.value = "All alerts are already acknowledged"
+            return
+        }
+        viewModelScope.launch {
+            unread.forEach { alert ->
+                repository.acknowledgeAlert(currentUserId, alert.id)
+            }
+            _statusBanner.value = "Marked ${unread.size} alerts as acknowledged"
+        }
+    }
+
+    /**
+     * One-Tap Smart Supervision Presets (Qustodio / Bark / Family Link style).
+     * Atomically updates mode, screen lock, schedules, web filters, and app category locks in Firestore.
+     */
+    fun applySafetyPreset(device: ManagedDevice, presetKey: String) {
+        val nextMode: ControlMode
+        val nextLocked: Boolean
+        val nextRestrictions: DeviceRestrictions
+        val nextWeb: WebFilterPolicy
+        val nextApps: List<AppUsageEntry>
+        val label: String
+
+        when (presetKey.uppercase(Locale.ROOT)) {
+            "STUDY" -> {
+                label = "Study Focus"
+                nextMode = ControlMode.RESTRICTED
+                nextLocked = false
+                nextRestrictions = device.restrictions.copy(focusScheduleEnabled = true)
+                nextWeb = device.webFilter.copy(
+                    internetPaused = false,
+                    safeSearchEnabled = true,
+                    youtubeRestricted = true,
+                    blockSocialMedia = true,
+                    blockGamingSites = true
+                )
+                nextApps = device.apps.map { app ->
+                    if (app.category.equals("Gaming", ignoreCase = true) || app.category.equals("Social", ignoreCase = true)) {
+                        app.copy(blocked = true)
+                    } else app
+                }
+            }
+            "BEDTIME" -> {
+                label = "Bedtime Shield"
+                nextMode = ControlMode.LOCKDOWN
+                nextLocked = true
+                nextRestrictions = device.restrictions.copy(bedtimeEnabled = true)
+                nextWeb = device.webFilter.copy(internetPaused = true, safeSearchEnabled = true)
+                nextApps = device.apps
+            }
+            "TRAVEL" -> {
+                label = "Safe Travel"
+                nextMode = ControlMode.NORMAL
+                nextLocked = false
+                nextRestrictions = device.restrictions.copy(
+                    speedLimitAlertKmh = 60,
+                    arrivalAlertsEnabled = true,
+                    crashDetectionEnabled = true
+                )
+                nextWeb = device.webFilter.copy(internetPaused = false, safeSearchEnabled = true)
+                nextApps = device.apps
+            }
+            else -> {
+                label = "Open Balanced"
+                nextMode = ControlMode.NORMAL
+                nextLocked = false
+                nextRestrictions = device.restrictions.copy(bedtimeEnabled = false, focusScheduleEnabled = false)
+                nextWeb = device.webFilter.copy(
+                    internetPaused = false,
+                    blockSocialMedia = false,
+                    blockGamingSites = false,
+                    blockVideoStreams = false
+                )
+                nextApps = device.apps.map { it.copy(blocked = false) }
+            }
+        }
+
+        viewModelScope.launch {
+            repository.applySafetyPreset(
+                uid = currentUserId,
+                device = device,
+                activeMode = nextMode,
+                screenLocked = nextLocked,
+                restrictions = nextRestrictions,
+                webFilter = nextWeb,
+                apps = nextApps
+            ).onSuccess {
+                _statusBanner.value = "Preset '$label' applied to ${device.profileName}"
+            }.onFailure {
+                _statusBanner.value = "Failed to apply $label preset"
+            }
+        }
+    }
+
+    fun pingAllFleetDevices(devices: List<ManagedDevice>) {
+        if (devices.isEmpty()) return
+        viewModelScope.launch {
+            devices.forEach { dev ->
+                repository.sendRemoteCommand(currentUserId, dev, ambientAudioActive = true)
+            }
+            _statusBanner.value = "Locate ping sent to all ${devices.size} linked devices"
         }
     }
 

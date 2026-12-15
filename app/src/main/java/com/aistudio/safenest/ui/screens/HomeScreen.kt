@@ -86,6 +86,7 @@ import com.aistudio.safenest.ui.components.CrystalHeroCard
 import com.aistudio.safenest.ui.components.CrystalShineButton
 import com.aistudio.safenest.ui.components.CrystalSquareTag
 import com.aistudio.safenest.ui.components.RainbowCrystalButton
+import com.aistudio.safenest.ui.components.SmartPresetsAndShareCard
 import com.aistudio.safenest.ui.components.WaterdropPill
 import com.aistudio.safenest.ui.theme.CrystalColors
 import com.aistudio.safenest.ui.theme.JetBrainsMono
@@ -104,10 +105,12 @@ fun HomeScreen(
     onRequestRemoteLocatePing: (ManagedDevice) -> Unit,
     onDialDevice: (ManagedDevice) -> Unit,
     onApplyMode: (ManagedDevice, ControlMode) -> Unit,
+    onApplySafetyPreset: (ManagedDevice, String) -> Unit,
     onGrantBonusTime: (ManagedDevice, Int) -> Unit,
     onSendAdminMessage: (ManagedDevice, String) -> Unit,
     onPriorityAlert: (ManagedDevice) -> Unit,
     onAckAlert: (String) -> Unit,
+    onAckAllAlerts: () -> Unit,
     onNavigateTab: (ControlTab) -> Unit,
     onOpenLinkDevice: () -> Unit,
     onOpenDevicePicker: () -> Unit,
@@ -115,6 +118,7 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
     var directMessageDraft by remember { mutableStateOf("") }
+    var alertFilter by remember { mutableStateOf("All") }
     val gpsPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
@@ -638,6 +642,15 @@ fun HomeScreen(
             }
         }
 
+        // One-Tap Smart Safety Presets + Heartbeat Freshness + Native Daily Safety Report Share
+        item {
+            SmartPresetsAndShareCard(
+                device = device,
+                alerts = alerts,
+                onApplyPreset = onApplySafetyPreset
+            )
+        }
+
         // Instant On-Screen Check-In Banner Sender (Live Cloud Push to Paired Phone)
         item {
             CrystalCard(cornerRadius = 24.dp) {
@@ -804,46 +817,69 @@ fun HomeScreen(
             }
         }
 
-        // Live Alerts Header + Actions
+        // Live Alerts Header + Filter Pills + Actions
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.NotificationsActive, null, tint = CrystalColors.WaterDropSapphire, modifier = Modifier.size(19.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Live Safety Alerts",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = CrystalColors.InkPrimary
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.NotificationsActive, null, tint = CrystalColors.WaterDropSapphire, modifier = Modifier.size(19.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "Live Safety Timeline (${alerts.size})",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = CrystalColors.InkPrimary
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (unreadCount > 0) {
+                            CrystalShineButton(
+                                text = "Ack All",
+                                icon = Icons.Filled.CheckCircle,
+                                topColor = CrystalColors.EmeraldBright,
+                                bottomColor = CrystalColors.EmeraldDeep,
+                                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 7.dp),
+                                onClick = onAckAllAlerts,
+                                modifier = Modifier.testTag("home_ack_all_btn")
+                            )
+                        }
+                        CrystalShineButton(
+                            text = "Ping",
+                            icon = Icons.Filled.Warning,
+                            topColor = CrystalColors.GoldBright,
+                            bottomColor = CrystalColors.GoldDeep,
+                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 7.dp),
+                            onClick = { onPriorityAlert(device) },
+                            modifier = Modifier.testTag("home_ping_button")
+                        )
+                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CrystalShineButton(
-                        text = "Ping",
-                        icon = Icons.Filled.Warning,
-                        topColor = CrystalColors.GoldBright,
-                        bottomColor = CrystalColors.GoldDeep,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                        onClick = { onPriorityAlert(device) },
-                        modifier = Modifier.testTag("home_ping_button")
-                    )
-                    CrystalShineButton(
-                        text = "Profiles",
-                        icon = Icons.Filled.Smartphone,
-                        topColor = CrystalColors.WaterDropAqua,
-                        bottomColor = CrystalColors.WaterDropSapphire,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                        onClick = onOpenDevicePicker,
-                        modifier = Modifier.testTag("home_link_device_button")
-                    )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(listOf("All", "SOS", "Location", "Apps", "Battery", "Notes")) { cat ->
+                        WaterdropPill(
+                            text = cat,
+                            selected = alertFilter == cat,
+                            accentColor = if (cat == "SOS") CrystalColors.RubyPrimary else CrystalColors.WaterDropAqua,
+                            onClick = { alertFilter = cat }
+                        )
+                    }
                 }
             }
         }
 
-        val visibleAlerts = alerts.take(6)
+        val visibleAlerts = alerts.filter { alert ->
+            when (alertFilter) {
+                "SOS" -> alert.category == "SOS"
+                "Location" -> alert.category == "GEOFENCE"
+                "Apps" -> alert.category == "APP_BLOCK" || alert.category == "KEYWORD"
+                "Battery" -> alert.category == "BATTERY"
+                "Notes" -> alert.category == "COMMAND"
+                else -> true
+            }
+        }.take(10)
         if (visibleAlerts.isEmpty()) {
             item {
                 CrystalCard {

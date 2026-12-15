@@ -57,6 +57,7 @@ import com.aistudio.safenest.ui.components.CrystalCircleThumbnail
 import com.aistudio.safenest.ui.components.CrystalHeroCard
 import com.aistudio.safenest.ui.components.CrystalShineButton
 import com.aistudio.safenest.ui.components.CrystalSquareTag
+import com.aistudio.safenest.ui.components.LiveMotionAndSensorDeckCard
 import com.aistudio.safenest.ui.components.WaterdropPill
 import com.aistudio.safenest.ui.theme.CrystalColors
 import com.aistudio.safenest.ui.theme.JetBrainsMono
@@ -69,6 +70,7 @@ fun MirrorScreen(
     onToggleLock: (ManagedDevice) -> Unit,
     onToggleAlarm: (ManagedDevice) -> Unit,
     onRequestRemoteLocatePing: (ManagedDevice) -> Unit,
+    onPingAllDevices: () -> Unit,
     onSelectDevice: (String) -> Unit,
     onUpdateQuadSlots: (List<String>) -> Unit
 ) {
@@ -218,75 +220,13 @@ fun MirrorScreen(
                 }
             }
         }
-        // Real Android Hardware & Sensor Telemetry Card (Battery Temp, RAM, Storage, Ringer)
+        // Extended Real Android Hardware, Battery Health, Audio & Live Accelerometer Motion Deck
         item {
-            val context = LocalContext.current
-            var refreshTick by remember { mutableIntStateOf(0) }
-            val hw = remember(refreshTick) { RealDeviceTelemetry.readHardwareStatus(context) }
-
-            CrystalCard(cornerRadius = 22.dp) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Memory, null, tint = CrystalColors.WaterDropAqua, modifier = Modifier.size(19.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Column {
-                            Text("This Phone Hardware Sensors", style = MaterialTheme.typography.titleMedium, color = CrystalColors.InkPrimary)
-                            Text(hw.deviceModel, style = MaterialTheme.typography.labelSmall, color = CrystalColors.InkSecondary)
-                        }
-                    }
-                    CrystalShineButton(
-                        text = "Scan",
-                        icon = Icons.Filled.Refresh,
-                        topColor = CrystalColors.WaterDropAqua,
-                        bottomColor = CrystalColors.WaterDropSapphire,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        onClick = { refreshTick++ }
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    SensorStatChip("Battery", "${hw.batteryPercent}% (${String.format(Locale.US, "%.1f", hw.batteryTempCelsius)}°C)", Modifier.weight(1f))
-                    SensorStatChip("Ringer", "${hw.ringerModeLabel} • ${hw.networkType}", Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    SensorStatChip("Free RAM", "${String.format(Locale.US, "%.1f", hw.ramFreeGb)} / ${String.format(Locale.US, "%.1f", hw.ramTotalGb)} GB", Modifier.weight(1f))
-                    SensorStatChip("Storage", "${String.format(Locale.US, "%.1f", hw.storageFreeGb)} / ${String.format(Locale.US, "%.0f", hw.storageTotalGb)} GB", Modifier.weight(1f))
-                }
-            }
+            LiveMotionAndSensorDeckCard(
+                deviceCount = devices.size,
+                onPingAllDevices = onPingAllDevices
+            )
         }
-    }
-}
-
-@Composable
-private fun SensorStatChip(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.56f))
-            .border(1.dp, CrystalColors.WaterDropIce.copy(alpha = 0.72f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 10.dp, vertical = 8.dp)
-    ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = CrystalColors.InkSecondary)
-        Text(
-            text = value,
-            style = MaterialTheme.typography.labelLarge,
-            fontFamily = JetBrainsMono,
-            fontWeight = FontWeight.Bold,
-            color = CrystalColors.InkPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 

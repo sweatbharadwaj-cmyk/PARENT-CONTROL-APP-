@@ -25,7 +25,32 @@ data class RealAppScanResult(
     val foregroundPackageName: String,
     val apps: List<AppUsageEntry>,
     val totalMinutesToday: Int,
-    val blockedViolationApp: AppUsageEntry?
+    val blockedViolationApp: AppUsageEntry?,
+    val newlyInstalledApps: List<NewlyInstalledAppInfo> = emptyList()
+)
+
+data class DailyScreenTimePoint(
+    val dayLabel: String,
+    val minutes: Int,
+    val isToday: Boolean
+)
+
+data class NewlyInstalledAppInfo(
+    val appName: String,
+    val packageName: String,
+    val category: String,
+    val installedAgoLabel: String
+)
+
+data class ScreenTimeWeeklyReport(
+    val usageAccessGranted: Boolean,
+    val dailyPoints: List<DailyScreenTimePoint>,
+    val weeklyTotalMinutes: Int,
+    val dailyAverageMinutes: Int,
+    val screenPickupsToday: Int,
+    val appLaunchesToday: Int,
+    val peakHourLabel: String,
+    val newlyInstalledApps: List<NewlyInstalledAppInfo>
 )
 
 data class DomainSafetyResult(
@@ -208,13 +233,184 @@ object RealAppUsageScanner {
             it.runningNow && (it.blocked || (it.dailyLimitMinutes > 0 && it.minutesUsedToday >= it.dailyLimitMinutes))
         }
 
+        val newlyInstalled = detectNewlyInstalledApps(context, withinDays = 7)
+
         RealAppScanResult(
             usageAccessGranted = hasUsage,
             foregroundAppName = foregroundAppName,
             foregroundPackageName = foregroundPkg,
             apps = finalList,
             totalMinutesToday = finalList.sumOf { it.minutesUsedToday },
-            blockedViolationApp = violation
+            blockedViolationApp = violation,
+            newlyInstalledApps = newlyInstalled
+        )
+    }
+
+    /**
+     * Reads REAL apps installed within the last [withinDays] days using PackageManager.firstInstallTime.
+     */
+    fun detectNewlyInstalledApps(context: Context, withinDays: Int = 7): List<NewlyInstalledAppInfo> {
+        val pm = context.packageManager
+        val cutoffMs = System.currentTimeMillis() - withinDays * 24L * 3600_000L
+        val launcherIntent = Intent(Intent.ACTION_MAIN, null).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+        }
+        val resolved = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.queryIntentActivities(launcherIntent, PackageManager.ResolveInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.queryIntentActivities(launcherIntent, 0)
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val found = mutableListOf<Pair<Long, NewlyInstalledAppInfo>>()
+        val seen = HashSet<String>()
+        for (ri in resolved) {
+            val appInfo = ri.activityInfo?.applicationInfo ?: continue
+            val pkg = appInfo.packageName ?: continue
+            if (pkg == context.packageName || !seen.add(pkg)) continue
+            if ((appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0) continue
+            val installMs = try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0L)).firstInstallTime
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.getPackageInfo(pkg, 0).firstInstallTime
+                }
+            } catch (_: Exception) {
+                0L
+            }
+            if (installMs >= cutoffMs) {
+                val label = try {
+                    ri.loadLabel(pm)?.toString()?.trim().orEmpty()
+                } catch (_: Exception) {
+                    ""
+                }.ifBlank { pkg.substringAfterLast('.') }.take(40)
+                val hoursAgo = ((System.currentTimeMillis() - installMs) / 3600_000L).coerceAtLeast(0L)
+                val agoLabel = when {
+                    hoursAgo < 1L -> "Just installed"
+                    hoursAgo < 24L -> "${hoursAgo}h ago"
+                    else -> "${hoursAgo / 24L}d ago"
+                }
+                found.add(
+                    installMs to NewlyInstalledAppInfo(
+                        appName = label,
+                        packageName = pkg,
+                        category = classifyAppCategory(pkg, label, appInfo),
+                        installedAgoLabel = agoLabel
+                    )
+                )
+            }
+        }
+        return found.sortedByDescending { it.first }.map { it.second }.take(8)
+    }
+
+    /**
+     * Builds a 100% REAL 7-day screen-time trend, today's screen pickups, app launch count,
+     * peak usage hour, and newly installed apps directly from UsageStatsManager & PackageManager.
+     */
+    suspend fun readWeeklyAnalytics(context: Context): ScreenTimeWeeklyReport = withContext(Dispatchers.IO) {
+        val hasUsage = hasUsageAccessPermission(context)
+        val dayFmt = SimpleDateFormat("EEE", Locale.getDefault())
+        val dailyPoints = mutableListOf<DailyScreenTimePoint>()
+        var pickupsToday = 0
+        var launchesToday = 0
+        var peakHourLabel = "--"
+
+        val usm = if (hasUsage) context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager else null
+        val now = System.currentTimeMillis()
+
+        for (daysAgo in 6 downTo 0) {
+            val startCal = Calendar.getInstance().apply {
+                add(Calendar.DAY_OF_YEAR, -daysAgo)
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            val startMs = startCal.timeInMillis
+            val endMs = if (daysAgo == 0) now else startMs + 24L * 3600_000L - 1L
+            var totalDayMins = 0
+            if (usm != null) {
+                try {
+                    val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, startMs, endMs).orEmpty()
+                    val byPkg = HashMap<String, Long>()
+                    for (s in stats) {
+                        val pkg = s.packageName ?: continue
+                        if (pkg == context.packageName) continue
+                        val t = s.totalTimeInForeground.coerceAtLeast(0L)
+                        byPkg[pkg] = maxOf(byPkg[pkg] ?: 0L, t)
+                    }
+                    totalDayMins = (byPkg.values.sum() / 60_000L).toInt().coerceIn(0, 1440)
+                } catch (_: Exception) {
+                }
+            }
+            dailyPoints.add(
+                DailyScreenTimePoint(
+                    dayLabel = dayFmt.format(Date(startMs)),
+                    minutes = totalDayMins,
+                    isToday = daysAgo == 0
+                )
+            )
+        }
+
+        if (usm != null) {
+            try {
+                val startOfDay = Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                val events = usm.queryEvents(startOfDay, now)
+                val ev = UsageEvents.Event()
+                val hourBuckets = IntArray(24)
+                val cal = Calendar.getInstance()
+                while (events.hasNextEvent()) {
+                    events.getNextEvent(ev)
+                    when (ev.eventType) {
+                        UsageEvents.Event.SCREEN_INTERACTIVE,
+                        UsageEvents.Event.KEYGUARD_HIDDEN -> {
+                            pickupsToday++
+                        }
+                        UsageEvents.Event.ACTIVITY_RESUMED -> {
+                            if (ev.packageName != context.packageName) {
+                                launchesToday++
+                                cal.timeInMillis = ev.timeStamp
+                                hourBuckets[cal.get(Calendar.HOUR_OF_DAY)]++
+                            }
+                        }
+                    }
+                }
+                val bestHour = hourBuckets.indices.maxByOrNull { hourBuckets[it] }
+                if (bestHour != null && hourBuckets[bestHour] > 0) {
+                    val suffix = if (bestHour >= 12) "PM" else "AM"
+                    val h12 = when {
+                        bestHour == 0 -> 12
+                        bestHour > 12 -> bestHour - 12
+                        else -> bestHour
+                    }
+                    peakHourLabel = "$h12 $suffix"
+                }
+            } catch (_: Exception) {
+            }
+        }
+
+        val weeklyTotal = dailyPoints.sumOf { it.minutes }
+        val nonZeroDays = dailyPoints.count { it.minutes > 0 }.coerceAtLeast(1)
+        val newlyInstalled = detectNewlyInstalledApps(context, withinDays = 7)
+
+        ScreenTimeWeeklyReport(
+            usageAccessGranted = hasUsage,
+            dailyPoints = dailyPoints,
+            weeklyTotalMinutes = weeklyTotal,
+            dailyAverageMinutes = weeklyTotal / nonZeroDays,
+            screenPickupsToday = pickupsToday,
+            appLaunchesToday = launchesToday,
+            peakHourLabel = peakHourLabel,
+            newlyInstalledApps = newlyInstalled
         )
     }
 

@@ -63,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.aistudio.safenest.data.model.DeviceRestrictions
 import com.aistudio.safenest.data.model.GeofenceZone
 import com.aistudio.safenest.data.model.ManagedDevice
 import com.aistudio.safenest.data.repository.ControlPlusRepository
@@ -75,6 +76,7 @@ import com.aistudio.safenest.ui.components.InteractiveLayeredMap
 import com.aistudio.safenest.ui.components.MapDetailsConfig
 import com.aistudio.safenest.ui.components.MapLayerType
 import com.aistudio.safenest.ui.components.RainbowCrystalButton
+import com.aistudio.safenest.ui.components.TripsAndPlaceStopsCard
 import com.aistudio.safenest.ui.components.WaterdropPill
 import com.aistudio.safenest.ui.theme.CrystalColors
 import com.aistudio.safenest.ui.theme.JetBrainsMono
@@ -90,6 +92,7 @@ fun MovementMapScreen(
     onSyncRealGpsNow: (ManagedDevice) -> Unit,
     onRequestRemoteLocatePing: (ManagedDevice) -> Unit,
     onUpdateSpeedLimit: (ManagedDevice, Int) -> Unit,
+    onUpdateRestrictions: (ManagedDevice, DeviceRestrictions) -> Unit,
     onOpenPairSyncDialog: () -> Unit,
     onAddGeofence: (String, Double, Double, Int, String) -> Unit,
     onToggleGeofence: (GeofenceZone) -> Unit,
@@ -374,6 +377,14 @@ fun MovementMapScreen(
                     }
                 }
             }
+        }
+
+        // Life360-Style Trips, Place Stops, Arrival/Departure Alerts & High-G Impact Guard
+        item {
+            TripsAndPlaceStopsCard(
+                device = device,
+                onUpdateRestrictions = onUpdateRestrictions
+            )
         }
 
         // Chronological Real GPS Timeline

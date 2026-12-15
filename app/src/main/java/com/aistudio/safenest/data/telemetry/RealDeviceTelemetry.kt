@@ -7,6 +7,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationListener
@@ -23,6 +27,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.Looper
+import android.os.PowerManager
 import android.os.StatFs
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -32,6 +37,7 @@ import android.provider.Settings
 import androidx.core.content.ContextCompat
 import com.aistudio.safenest.data.model.ManagedDevice
 import com.aistudio.safenest.data.repository.ControlPlusRepository
+import com.google.firebase.Timestamp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -39,6 +45,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 data class RealGpsFix(
     val lat: Double,
@@ -46,7 +53,9 @@ data class RealGpsFix(
     val accuracyMeters: Int,
     val speedKmh: Double,
     val provider: String,
-    val timestampMs: Long
+    val timestampMs: Long,
+    val altitudeMeters: Double = 0.0,
+    val bearingDegrees: Float = 0f
 )
 
 data class RealDeviceHardwareStatus(
@@ -55,6 +64,10 @@ data class RealDeviceHardwareStatus(
     val networkType: String,
     val deviceModel: String,
     val batteryTempCelsius: Float = 0f,
+    val batteryHealthLabel: String = "Good",
+    val batteryVoltageMv: Int = 0,
+    val powerSaveMode: Boolean = false,
+    val mediaVolumePercent: Int = 0,
     val storageFreeGb: Float = 0f,
     val storageTotalGb: Float = 0f,
     val ramFreeGb: Float = 0f,
@@ -69,6 +82,23 @@ data class MovementSafetyStats(
     val overspeedEvents: Int,
     val drivingScore: Int,
     val speedLimitKmh: Int
+)
+
+data class TripOrStopSegment(
+    val isTrip: Boolean,
+    val kindLabel: String,
+    val locationSummary: String,
+    val startMs: Long,
+    val endMs: Long,
+    val durationMinutes: Int,
+    val distanceKm: Double,
+    val maxSpeedKmh: Double
+)
+
+data class MotionSample(
+    val gForce: Float,
+    val isImpact: Boolean,
+    val motionLabel: String
 )
 
 data class WellnessSummary(
@@ -356,9 +386,25 @@ object RealDeviceTelemetry {
         val model = Build.MODEL.orEmpty()
         val fullModel = if (model.startsWith(manufacturer, ignoreCase = true)) model else "$manufacturer $model".trim()
 
-        // Real battery temperature (tenths of degree Celsius)
+        // Real battery temperature, health, voltage
         val rawTemp = batteryIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0
         val tempC = if (rawTemp > 0) rawTemp / 10f else 0f
+        val voltageMv = batteryIntent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0
+        val healthLabel = when (batteryIntent?.getIntExtra(BatteryManager.EXTRA_HEALTH, BatteryManager.BATTERY_HEALTH_GOOD)) {
+            BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheat"
+            BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
+            BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "High Volt"
+            BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
+            else -> "Good"
+        }
+
+        // Real Power Save Mode
+        val powerSave = try {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            pm?.isPowerSaveMode ?: false
+        } catch (_: Exception) {
+            false
+        }
 
         // Real internal storage capacity via StatFs
         var freeStorageGb = 0f
@@ -384,16 +430,22 @@ object RealDeviceTelemetry {
         } catch (_: Exception) {
         }
 
-        // Real Android Audio Ringer Mode (Normal / Vibrate / Silent)
-        val ringerLabel = try {
+        // Real Android Audio Ringer Mode & Media Volume %
+        var ringerLabel = "Normal"
+        var mediaVolPct = 0
+        try {
             val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-            when (audio?.ringerMode) {
-                AudioManager.RINGER_MODE_SILENT -> "Silent"
-                AudioManager.RINGER_MODE_VIBRATE -> "Vibrate"
-                else -> "Normal"
+            if (audio != null) {
+                ringerLabel = when (audio.ringerMode) {
+                    AudioManager.RINGER_MODE_SILENT -> "Silent"
+                    AudioManager.RINGER_MODE_VIBRATE -> "Vibrate"
+                    else -> "Normal"
+                }
+                val curVol = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+                val maxVol = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                mediaVolPct = ((curVol * 100) / maxVol).coerceIn(0, 100)
             }
         } catch (_: Exception) {
-            "Normal"
         }
 
         return RealDeviceHardwareStatus(
@@ -402,12 +454,153 @@ object RealDeviceTelemetry {
             networkType = networkType,
             deviceModel = fullModel.ifBlank { "Android Device" }.take(80),
             batteryTempCelsius = tempC,
+            batteryHealthLabel = healthLabel,
+            batteryVoltageMv = voltageMv,
+            powerSaveMode = powerSave,
+            mediaVolumePercent = mediaVolPct,
             storageFreeGb = freeStorageGb,
             storageTotalGb = totalStorageGb,
             ramFreeGb = freeRamGb,
             ramTotalGb = totalRamGb,
             ringerModeLabel = ringerLabel
         )
+    }
+
+    fun movementModeLabel(speedKmh: Double): String = when {
+        speedKmh < 2.0 -> "Stationary"
+        speedKmh < 8.0 -> "Walking"
+        speedKmh < 24.0 -> "Cycling"
+        else -> "Vehicle"
+    }
+
+    fun compassHeadingLabel(bearingDegrees: Float): String {
+        val dirs = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+        val idx = (((bearingDegrees + 22.5f) % 360f) / 45f).toInt().coerceIn(0, 7)
+        return dirs[idx]
+    }
+
+    fun formatLastSeenAgo(updatedAt: Timestamp?): String {
+        val ts = updatedAt?.toDate()?.time ?: return "Awaiting sync"
+        val diffSec = ((System.currentTimeMillis() - ts) / 1000L).coerceAtLeast(0L)
+        return when {
+            diffSec < 45 -> "Just now"
+            diffSec < 3600 -> "${diffSec / 60}m ago"
+            diffSec < 86400 -> "${diffSec / 3600}h ago"
+            else -> "${diffSec / 86400}d ago"
+        }
+    }
+
+    fun isHeartbeatStale(updatedAt: Timestamp?, staleMinutes: Int = 15): Boolean {
+        val ts = updatedAt?.toDate()?.time ?: return true
+        return (System.currentTimeMillis() - ts) > staleMinutes * 60_000L
+    }
+
+    /**
+     * Life360-style Trip & Place-Stop Segmentation directly from recorded real GPS waypoints.
+     * Groups consecutive waypoints into Stops (stationary / < 60m radius) and Trips (moving).
+     */
+    fun computeTripsAndStops(device: ManagedDevice): List<TripOrStopSegment> {
+        val pts = device.routeHistory.sortedBy { it.timestampMs }
+        if (pts.isEmpty()) return emptyList()
+        val segments = mutableListOf<TripOrStopSegment>()
+        var segStartIdx = 0
+
+        fun flushSegment(startIdx: Int, endIdx: Int, moving: Boolean) {
+            val slice = pts.subList(startIdx, endIdx + 1)
+            if (slice.isEmpty()) return
+            var distMeters = 0.0
+            for (i in 1 until slice.size) {
+                distMeters += ControlPlusRepository.haversineMeters(
+                    slice[i - 1].lat, slice[i - 1].lng,
+                    slice[i].lat, slice[i].lng
+                )
+            }
+            val startMs = slice.first().timestampMs.takeIf { it > 0L } ?: System.currentTimeMillis()
+            val endMs = slice.last().timestampMs.takeIf { it > 0L } ?: startMs
+            val durationMin = (((endMs - startMs) / 60_000L).toInt()).coerceAtLeast(1)
+            val maxSpd = slice.maxOfOrNull { it.speedKmh } ?: 0.0
+            val summary = if (moving) {
+                val from = slice.first().label.substringBefore(",")
+                val to = slice.last().label.substringBefore(",")
+                if (from.equals(to, ignoreCase = true)) to else "$from -> $to"
+            } else {
+                slice.last().label
+            }
+            segments.add(
+                TripOrStopSegment(
+                    isTrip = moving,
+                    kindLabel = if (moving) "${movementModeLabel(maxSpd)} Trip" else "Place Stop",
+                    locationSummary = summary.take(80),
+                    startMs = startMs,
+                    endMs = endMs,
+                    durationMinutes = durationMin,
+                    distanceKm = distMeters / 1000.0,
+                    maxSpeedKmh = maxSpd
+                )
+            )
+        }
+
+        if (pts.size == 1) {
+            flushSegment(0, 0, pts[0].speedKmh >= 3.0)
+            return segments
+        }
+
+        var currentMoving = pts[0].speedKmh >= 3.0
+        for (i in 1 until pts.size) {
+            val stepDist = ControlPlusRepository.haversineMeters(pts[i - 1].lat, pts[i - 1].lng, pts[i].lat, pts[i].lng)
+            val stepMoving = pts[i].speedKmh >= 3.0 || stepDist >= 75.0
+            if (stepMoving != currentMoving) {
+                flushSegment(segStartIdx, i - 1, currentMoving)
+                segStartIdx = i
+                currentMoving = stepMoving
+            }
+        }
+        flushSegment(segStartIdx, pts.lastIndex, currentMoving)
+        return segments.reversed().take(12)
+    }
+
+    /**
+     * Streams REAL hardware Accelerometer G-Force readings (Life360 Crash/Impact & Motion Monitor).
+     * Stationary phone reads ~1.00g; sudden impact/drop spikes > 3.8g.
+     */
+    fun observeAccelerometerGForce(context: Context): Flow<MotionSample> = callbackFlow {
+        val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val accel = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        if (sm == null || accel == null) {
+            trySend(MotionSample(1.0f, false, "Sensor Unavailable"))
+            awaitClose { }
+            return@callbackFlow
+        }
+        var lastEmitMs = 0L
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent?) {
+                val vals = event?.values ?: return
+                if (vals.size < 3) return
+                val gX = vals[0] / SensorManager.GRAVITY_EARTH
+                val gY = vals[1] / SensorManager.GRAVITY_EARTH
+                val gZ = vals[2] / SensorManager.GRAVITY_EARTH
+                val gForce = sqrt(gX * gX + gY * gY + gZ * gZ)
+                val isImpact = gForce >= 3.8f
+                val now = System.currentTimeMillis()
+                if (isImpact || now - lastEmitMs >= 650L) {
+                    lastEmitMs = now
+                    val label = when {
+                        isImpact -> "High-G Impact!"
+                        abs(gForce - 1.0f) > 0.28f -> "Moving"
+                        else -> "Still"
+                    }
+                    trySend(MotionSample(gForce = gForce, isImpact = isImpact, motionLabel = label))
+                }
+            }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+        }
+        sm.registerListener(listener, accel, SensorManager.SENSOR_DELAY_UI)
+        awaitClose {
+            try {
+                sm.unregisterListener(listener)
+            } catch (_: Exception) {
+            }
+        }
     }
 
     /**
@@ -684,7 +877,9 @@ object RealDeviceTelemetry {
         accuracyMeters = accuracy.toInt().coerceIn(1, 5000),
         speedKmh = if (hasSpeed()) (speed * 3.6).coerceIn(0.0, 350.0) else 0.0,
         provider = provider ?: "gps",
-        timestampMs = time.takeIf { it > 0L } ?: System.currentTimeMillis()
+        timestampMs = time.takeIf { it > 0L } ?: System.currentTimeMillis(),
+        altitudeMeters = if (hasAltitude()) altitude else 0.0,
+        bearingDegrees = if (hasBearing()) bearing else 0f
     )
 }
 

@@ -187,7 +187,12 @@ data class DeviceRestrictions(
     val focusScheduleEnabled: Boolean = false,
     val focusStartHour: Int = 9,
     val focusEndHour: Int = 15,
-    val speedLimitAlertKmh: Int = 80
+    val speedLimitAlertKmh: Int = 80,
+    val lowBatteryAlertThreshold: Int = 20,
+    val arrivalAlertsEnabled: Boolean = true,
+    val autoAlertNewApps: Boolean = true,
+    val crashDetectionEnabled: Boolean = true,
+    val weekendBonusMinutes: Int = 30
 ) {
     fun isBedtimeActiveAt(hour24: Int): Boolean {
         if (!bedtimeEnabled) return false
@@ -219,7 +224,12 @@ data class DeviceRestrictions(
         "focusScheduleEnabled" to focusScheduleEnabled,
         "focusStartHour" to focusStartHour,
         "focusEndHour" to focusEndHour,
-        "speedLimitAlertKmh" to speedLimitAlertKmh
+        "speedLimitAlertKmh" to speedLimitAlertKmh,
+        "lowBatteryAlertThreshold" to lowBatteryAlertThreshold,
+        "arrivalAlertsEnabled" to arrivalAlertsEnabled,
+        "autoAlertNewApps" to autoAlertNewApps,
+        "crashDetectionEnabled" to crashDetectionEnabled,
+        "weekendBonusMinutes" to weekendBonusMinutes
     )
 
     companion object {
@@ -248,7 +258,12 @@ data class DeviceRestrictions(
                 focusScheduleEnabled = map["focusScheduleEnabled"] as? Boolean ?: false,
                 focusStartHour = (map["focusStartHour"] as? Number)?.toInt()?.coerceIn(0, 23) ?: 9,
                 focusEndHour = (map["focusEndHour"] as? Number)?.toInt()?.coerceIn(0, 23) ?: 15,
-                speedLimitAlertKmh = (map["speedLimitAlertKmh"] as? Number)?.toInt()?.coerceIn(20, 180) ?: 80
+                speedLimitAlertKmh = (map["speedLimitAlertKmh"] as? Number)?.toInt()?.coerceIn(20, 180) ?: 80,
+                lowBatteryAlertThreshold = (map["lowBatteryAlertThreshold"] as? Number)?.toInt()?.coerceIn(10, 40) ?: 20,
+                arrivalAlertsEnabled = map["arrivalAlertsEnabled"] as? Boolean ?: true,
+                autoAlertNewApps = map["autoAlertNewApps"] as? Boolean ?: true,
+                crashDetectionEnabled = map["crashDetectionEnabled"] as? Boolean ?: true,
+                weekendBonusMinutes = (map["weekendBonusMinutes"] as? Number)?.toInt()?.coerceIn(0, 180) ?: 30
             )
         }
     }
