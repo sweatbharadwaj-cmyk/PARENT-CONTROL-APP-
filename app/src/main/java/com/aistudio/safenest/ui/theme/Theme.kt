@@ -1,9 +1,13 @@
 package com.aistudio.safenest.ui.theme
 
+import android.content.Context
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -17,112 +21,219 @@ val DmSans = FontFamily(Font(R.font.dm_sans, FontWeight.Normal))
 val JetBrainsMono = FontFamily(Font(R.font.jetbrains_mono, FontWeight.Normal))
 
 /**
- * Flagship Prismatic Rainbow Crystal Palette.
- * Strictly ZERO black and ZERO blue anywhere — built from warm opal-pearl surfaces,
- * deep royal plum-amethyst readable inks, and vibrant rainbow crystal jewel tones
- * (Ruby Rose, Sunset Orange, Solar Gold, Emerald Mint, Hot Magenta, Royal Violet).
+ * 5 Distinct Translucent Liquid Waterdrop Crystal Glass Theme Presets.
+ * Users can switch themes live from Settings with instant full-app refraction updates.
  */
-object CrystalColors {
-    // Warm Opal-Pearl Canvas & Surfaces (Zero blue tint, Zero black)
-    val PearlBgTop = Color(0xFFFFF2F8)
-    val PearlBgMid = Color(0xFFFFFAF0)
-    val PearlBgBot = Color(0xFFF1FFF7)
-    val PorcelainBg = Color(0xFFFFF7FB)
-    val PorcelainSurface = Color(0xFFFFFFFF)
-    val PorcelainSoft = Color(0xFFFFF3FA)
-    val BorderLight = Color(0xFFF4D6EC)
-    val BorderGold = Color(0xFFFCE3B4)
-
-    // Rainbow Spectrum Jewel 1: Ruby Rose (Red)
-    val RubyBright = Color(0xFFFF3B6B)
-    val RubyPrimary = Color(0xFFE61952)
-    val RubyDeep = Color(0xFFB80A42)
-    val RubySoftBg = Color(0xFFFFE4EC)
-
-    // Rainbow Spectrum Jewel 2: Sunset Tangerine (Orange)
-    val OrangeBright = Color(0xFFFF7A1A)
-    val OrangePrimary = Color(0xFFF25C05)
-    val OrangeDeep = Color(0xFFC84300)
-    val OrangeSoftBg = Color(0xFFFFEDD5)
-
-    // Rainbow Spectrum Jewel 3: Solar Amber (Yellow/Gold)
-    val GoldBright = Color(0xFFFFBE0B)
-    val GoldPrimary = Color(0xFFECA000)
-    val GoldDeep = Color(0xFFC27200)
-    val GoldSoftBg = Color(0xFFFEF3C7)
-
-    // Rainbow Spectrum Jewel 4: Emerald Mint (Green)
-    val EmeraldBright = Color(0xFF14D688)
-    val EmeraldPrimary = Color(0xFF0BB570)
-    val EmeraldDeep = Color(0xFF048752)
-    val EmeraldSoftBg = Color(0xFFD1FAE5)
-
-    // Rainbow Spectrum Jewel 5: Electric Magenta (Pink-Magenta)
-    val MagentaBright = Color(0xFFFF2E97)
-    val MagentaPrimary = Color(0xFFE1157E)
-    val MagentaDeep = Color(0xFFB00B61)
-    val MagentaSoftBg = Color(0xFFFCE7F3)
-
-    // Rainbow Spectrum Jewel 6: Royal Orchid (Pure Orchid-Plum, R >= B, Zero Blue)
-    val VioletBright = Color(0xFFD926C8)
-    val VioletPrimary = Color(0xFFB81CA8)
-    val VioletDeep = Color(0xFF8C1480)
-    val VioletSoftBg = Color(0xFFFCE4FA)
-
-    // Warm Rose-Quartz Neutral (replaces dull slate/gray — zero black, zero blue)
-    val QuartzBright = Color(0xFFC486AE)
-    val QuartzDeep = Color(0xFF8C4975)
-
-    // High-Contrast Deep Plum Typography Inks (Zero black, Zero blue)
-    val InkPrimary = Color(0xFF471054)
-    val InkSecondary = Color(0xFF82387B)
-    val InkMuted = Color(0xFFA25595)
-
-    // Rich Translucent Plum Scrim & Glass Overlay (Zero black, Zero blue)
-    val ScrimPlum = Color(0x666E1762)
-    val GlassPlumDark = Color(0xEC751567)
-
-    // Full Rainbow Spectrum List for Prismatic Gradients & Borders
-    val RainbowSpectrum = listOf(
-        RubyBright,
-        OrangeBright,
-        GoldBright,
-        EmeraldBright,
-        MagentaBright,
-        VioletBright
-    )
-
-    val RainbowHeroGradient = listOf(
-        RubyBright,
-        OrangePrimary,
-        MagentaPrimary,
-        VioletDeep
+enum class WaterdropThemePreset(
+    val title: String,
+    val subtitle: String,
+    val bgTop: Color,
+    val bgMid: Color,
+    val bgBot: Color,
+    val primary: Color,
+    val secondary: Color,
+    val primaryDeep: Color,
+    val ice: Color,
+    val orb1: Color,
+    val orb2: Color,
+    val orb3: Color,
+    val orb4: Color,
+    val heroGradient: List<Color>,
+    val ctaGradient: List<Color>,
+    val spectrum: List<Color>
+) {
+    GLACIER_AQUA(
+        title = "Glacier Aqua",
+        subtitle = "Crystal sky, lavender & mint dew",
+        bgTop = Color(0xFFDDF3FF),
+        bgMid = Color(0xFFF2FAFF),
+        bgBot = Color(0xFFE3F8F5),
+        primary = Color(0xFF0EA5E9),
+        secondary = Color(0xFF06B6D4),
+        primaryDeep = Color(0xFF0284C7),
+        ice = Color(0xFF7DD3FC),
+        orb1 = Color(0x5C38BDF8),
+        orb2 = Color(0x4AC084FC),
+        orb3 = Color(0x4234D399),
+        orb4 = Color(0x45FB923C),
+        heroGradient = listOf(Color(0xC00284C7), Color(0xB80EA5E9), Color(0xB26366F1), Color(0xBC0D9488)),
+        ctaGradient = listOf(Color(0xBD38BDF8), Color(0xC80EA5E9), Color(0xC406B6D4), Color(0xCC0284C7)),
+        spectrum = listOf(Color(0xE6FFFFFF), Color(0xCC38BDF8), Color(0xCCC084FC), Color(0xCC34D399), Color(0xCCFB923C), Color(0xE6FFFFFF))
+    ),
+    EMERALD_DEW(
+        title = "Emerald Dew",
+        subtitle = "Fresh jade, mint & turquoise drop",
+        bgTop = Color(0xFFD8FCEB),
+        bgMid = Color(0xFFF0FDF9),
+        bgBot = Color(0xFFDDF6FF),
+        primary = Color(0xFF10B981),
+        secondary = Color(0xFF14B8A6),
+        primaryDeep = Color(0xFF047857),
+        ice = Color(0xFF6EE7B7),
+        orb1 = Color(0x5C34D399),
+        orb2 = Color(0x482DD4BF),
+        orb3 = Color(0x4238BDF8),
+        orb4 = Color(0x40FBBF24),
+        heroGradient = listOf(Color(0xC2059669), Color(0xBA10B981), Color(0xB50D9488), Color(0xBE0284C7)),
+        ctaGradient = listOf(Color(0xC234D399), Color(0xC810B981), Color(0xC414B8A6), Color(0xCC047857)),
+        spectrum = listOf(Color(0xE6FFFFFF), Color(0xCC34D399), Color(0xCC2DD4BF), Color(0xCC38BDF8), Color(0xCCFBBF24), Color(0xE6FFFFFF))
+    ),
+    ROYAL_ORCHID(
+        title = "Royal Orchid",
+        subtitle = "Amethyst violet, rose & crystal ice",
+        bgTop = Color(0xFFF0E4FF),
+        bgMid = Color(0xFFFAF5FF),
+        bgBot = Color(0xFFFFE9F6),
+        primary = Color(0xFF9333EA),
+        secondary = Color(0xFF6366F1),
+        primaryDeep = Color(0xFF6B21A8),
+        ice = Color(0xFFD8B4FE),
+        orb1 = Color(0x58C084FC),
+        orb2 = Color(0x4C818CF8),
+        orb3 = Color(0x45FB7185),
+        orb4 = Color(0x3C38BDF8),
+        heroGradient = listOf(Color(0xC27E22CE), Color(0xB89333EA), Color(0xB56366F1), Color(0xBCDB2777)),
+        ctaGradient = listOf(Color(0xC2C084FC), Color(0xC89333EA), Color(0xC46366F1), Color(0xCC6B21A8)),
+        spectrum = listOf(Color(0xE6FFFFFF), Color(0xCCC084FC), Color(0xCC818CF8), Color(0xCCFB7185), Color(0xCC38BDF8), Color(0xE6FFFFFF))
+    ),
+    SUNSET_AMBER(
+        title = "Sunset Amber",
+        subtitle = "Warm peach, sunlit gold & coral",
+        bgTop = Color(0xFFFFECD6),
+        bgMid = Color(0xFFFFFAF2),
+        bgBot = Color(0xFFFFE4EC),
+        primary = Color(0xFFF97316),
+        secondary = Color(0xFFF59E0B),
+        primaryDeep = Color(0xFFC2410C),
+        ice = Color(0xFFFDBA74),
+        orb1 = Color(0x58FB923C),
+        orb2 = Color(0x4CFBBF24),
+        orb3 = Color(0x48FB7185),
+        orb4 = Color(0x3C34D399),
+        heroGradient = listOf(Color(0xC2EA580C), Color(0xBAF97316), Color(0xB5F59E0B), Color(0xBCE11D48)),
+        ctaGradient = listOf(Color(0xC2FB923C), Color(0xC8F97316), Color(0xC4F59E0B), Color(0xCCC2410C)),
+        spectrum = listOf(Color(0xE6FFFFFF), Color(0xCCFB923C), Color(0xCCFBBF24), Color(0xCCFB7185), Color(0xCC34D399), Color(0xE6FFFFFF))
+    ),
+    ROSE_QUARTZ(
+        title = "Rose Quartz",
+        subtitle = "Sakura crystal, berry & lilac mist",
+        bgTop = Color(0xFFFFE2EE),
+        bgMid = Color(0xFFFFF5F9),
+        bgBot = Color(0xFFEEE8FF),
+        primary = Color(0xFFEC4899),
+        secondary = Color(0xFFF43F5E),
+        primaryDeep = Color(0xFFBE185D),
+        ice = Color(0xFFF9A8D4),
+        orb1 = Color(0x58F472B6),
+        orb2 = Color(0x4CFB7185),
+        orb3 = Color(0x44C084FC),
+        orb4 = Color(0x3838BDF8),
+        heroGradient = listOf(Color(0xC2DB2777), Color(0xBAEC4899), Color(0xB5F43F5E), Color(0xBC7E22CE)),
+        ctaGradient = listOf(Color(0xC2F472B6), Color(0xC8EC4899), Color(0xC4F43F5E), Color(0xCCBE185D)),
+        spectrum = listOf(Color(0xE6FFFFFF), Color(0xCCF472B6), Color(0xCCFB7185), Color(0xCCC084FC), Color(0xCC38BDF8), Color(0xE6FFFFFF))
     )
 }
 
-private val ControlRainbowScheme = lightColorScheme(
-    primary = CrystalColors.MagentaPrimary,
-    onPrimary = Color.White,
-    primaryContainer = CrystalColors.MagentaSoftBg,
-    onPrimaryContainer = CrystalColors.MagentaDeep,
-    secondary = CrystalColors.OrangePrimary,
-    onSecondary = Color.White,
-    secondaryContainer = CrystalColors.OrangeSoftBg,
-    onSecondaryContainer = CrystalColors.OrangeDeep,
-    tertiary = CrystalColors.EmeraldPrimary,
-    onTertiary = Color.White,
-    tertiaryContainer = CrystalColors.EmeraldSoftBg,
-    onTertiaryContainer = CrystalColors.EmeraldDeep,
-    background = CrystalColors.PorcelainBg,
-    onBackground = CrystalColors.InkPrimary,
-    surface = CrystalColors.PorcelainSurface,
-    onSurface = CrystalColors.InkPrimary,
-    surfaceVariant = CrystalColors.PorcelainSoft,
-    onSurfaceVariant = CrystalColors.InkSecondary,
-    outline = CrystalColors.BorderLight,
-    error = CrystalColors.RubyDeep,
-    onError = Color.White
-)
+object AppThemePrefs {
+    private const val PREF_NAME = "control_plus_theme_prefs"
+    private const val KEY_THEME = "selected_waterdrop_theme"
+
+    fun load(context: Context): WaterdropThemePreset {
+        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val saved = prefs.getString(KEY_THEME, WaterdropThemePreset.GLACIER_AQUA.name)
+        return WaterdropThemePreset.entries.firstOrNull { it.name == saved }
+            ?: WaterdropThemePreset.GLACIER_AQUA
+    }
+
+    fun save(context: Context, preset: WaterdropThemePreset) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_THEME, preset.name)
+            .apply()
+    }
+}
+
+/**
+ * Reactive Multi-Theme Liquid Waterdrop Crystal Glass Palette.
+ * Switching `activeTheme` instantly updates every screen, backdrop, hero card, pill, and button.
+ */
+object CrystalColors {
+    var activeTheme by mutableStateOf(WaterdropThemePreset.GLACIER_AQUA)
+
+    // Luminous Waterdrop Atmospheric Canvas (dynamic per selected theme)
+    val PearlBgTop: Color get() = activeTheme.bgTop
+    val PearlBgMid: Color get() = activeTheme.bgMid
+    val PearlBgBot: Color get() = activeTheme.bgBot
+    val PorcelainBg: Color get() = activeTheme.bgMid
+    val PorcelainSurface = Color(0x99FFFFFF)
+    val PorcelainSoft: Color get() = activeTheme.ice.copy(alpha = 0.24f)
+    val BorderLight = Color(0xCCFFFFFF)
+    val BorderGold: Color get() = activeTheme.ice.copy(alpha = 0.65f)
+
+    // Pure Waterdrop Glass Surface Tints (dynamic per selected theme)
+    val WaterGlassLight = Color(0xB8FFFFFF)
+    val WaterGlassTint: Color get() = activeTheme.ice.copy(alpha = 0.34f)
+    val WaterGlassEdge = Color(0xE8FFFFFF)
+    val WaterGlassCyanRim: Color get() = activeTheme.primary.copy(alpha = 0.48f)
+    val WaterDropAqua: Color get() = activeTheme.primary
+    val WaterDropCyan: Color get() = activeTheme.secondary
+    val WaterDropSapphire: Color get() = activeTheme.primaryDeep
+    val WaterDropIce: Color get() = activeTheme.ice
+
+    // Multi-Color Translucent Waterdrop Accents (prismatic crystal dewdrop tints)
+    // Lavender-Orchid Waterdrop
+    val MagentaBright = Color(0xFFC084FC)
+    val MagentaPrimary = Color(0xFF9333EA)
+    val MagentaDeep = Color(0xFF6B21A8)
+    val MagentaSoftBg = Color(0x30C084FC)
+
+    // Indigo-Periwinkle Waterdrop
+    val VioletBright = Color(0xFF818CF8)
+    val VioletPrimary = Color(0xFF6366F1)
+    val VioletDeep = Color(0xFF4338CA)
+    val VioletSoftBg = Color(0x30818CF8)
+
+    // Safe / Online / Mint-Emerald Waterdrop
+    val EmeraldBright = Color(0xFF34D399)
+    val EmeraldPrimary = Color(0xFF10B981)
+    val EmeraldDeep = Color(0xFF047857)
+    val EmeraldSoftBg = Color(0x3334D399)
+
+    // Alert / Lock / Coral-Rose Waterdrop
+    val RubyBright = Color(0xFFFB7185)
+    val RubyPrimary = Color(0xFFF43F5E)
+    val RubyDeep = Color(0xFFBE123C)
+    val RubySoftBg = Color(0x30FB7185)
+
+    // Action / Movement / Peach-Amber Waterdrop
+    val OrangeBright = Color(0xFFFB923C)
+    val OrangePrimary = Color(0xFFF97316)
+    val OrangeDeep = Color(0xFFC2410C)
+    val OrangeSoftBg = Color(0x30FB923C)
+
+    // Warning / Battery / Sunlight-Gold Waterdrop
+    val GoldBright = Color(0xFFFBBF24)
+    val GoldPrimary = Color(0xFFF59E0B)
+    val GoldDeep = Color(0xFFB45309)
+    val GoldSoftBg = Color(0x36FBBF24)
+
+    // Clear Frosted Neutral Waterdrop (for inactive pills & secondary controls)
+    val QuartzBright = Color(0x88CBD5E1)
+    val QuartzDeep = Color(0xFF475569)
+
+    // High-Contrast Deep Ocean-Slate Typography Inks
+    val InkPrimary = Color(0xFF0C2340)
+    val InkSecondary = Color(0xFF365678)
+    val InkMuted = Color(0xFF5D7B9A)
+
+    // Translucent Mist Scrim & Frosted Glass Overlays
+    val ScrimPlum = Color(0x520C2340)
+    val GlassPlumDark = Color(0xB80B2948)
+
+    // Prismatic Sun-Through-Waterdrop Iridescent Rim & Hero Glass Gradients
+    val RainbowSpectrum: List<Color> get() = activeTheme.spectrum
+    val RainbowHeroGradient: List<Color> get() = activeTheme.heroGradient
+}
 
 val ControlTypography = Typography(
     displaySmall = TextStyle(
@@ -191,9 +302,35 @@ val ControlTypography = Typography(
 )
 
 @Composable
-fun ControlPlusTheme(content: @Composable () -> Unit) {
+fun ControlPlusTheme(
+    preset: WaterdropThemePreset = CrystalColors.activeTheme,
+    content: @Composable () -> Unit
+) {
+    val scheme = lightColorScheme(
+        primary = preset.primary,
+        onPrimary = Color.White,
+        primaryContainer = preset.ice.copy(alpha = 0.42f),
+        onPrimaryContainer = CrystalColors.InkPrimary,
+        secondary = preset.secondary,
+        onSecondary = Color.White,
+        secondaryContainer = preset.ice.copy(alpha = 0.30f),
+        onSecondaryContainer = CrystalColors.InkPrimary,
+        tertiary = CrystalColors.EmeraldPrimary,
+        onTertiary = Color.White,
+        tertiaryContainer = Color(0x55A7F3D0),
+        onTertiaryContainer = CrystalColors.EmeraldDeep,
+        background = preset.bgMid,
+        onBackground = CrystalColors.InkPrimary,
+        surface = Color(0xCCFFFFFF),
+        onSurface = CrystalColors.InkPrimary,
+        surfaceVariant = preset.bgTop.copy(alpha = 0.65f),
+        onSurfaceVariant = CrystalColors.InkSecondary,
+        outline = preset.ice.copy(alpha = 0.72f),
+        error = CrystalColors.RubyPrimary,
+        onError = Color.White
+    )
     MaterialTheme(
-        colorScheme = ControlRainbowScheme,
+        colorScheme = scheme,
         typography = ControlTypography,
         content = content
     )

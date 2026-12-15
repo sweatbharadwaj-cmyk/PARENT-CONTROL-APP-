@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.OpenInBrowser
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -61,6 +62,7 @@ import com.aistudio.safenest.ui.components.CrystalCard
 import com.aistudio.safenest.ui.components.CrystalCircleThumbnail
 import com.aistudio.safenest.ui.components.CrystalShineButton
 import com.aistudio.safenest.ui.components.RainbowCrystalButton
+import com.aistudio.safenest.ui.components.WaterdropAmbientBackdrop
 import com.aistudio.safenest.ui.theme.CrystalColors
 
 @Composable
@@ -91,24 +93,16 @@ fun AuthScreen(
     }
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        CrystalColors.PearlBgTop,
-                        CrystalColors.PearlBgMid,
-                        CrystalColors.PearlBgBot
-                    )
-                )
-            )
-            .safeDrawingPadding(),
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
+        WaterdropAmbientBackdrop()
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 520.dp)
+                .safeDrawingPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -117,21 +111,21 @@ fun AuthScreen(
                 modifier = Modifier
                     .size(108.dp)
                     .shadow(
-                        elevation = 22.dp,
+                        elevation = 20.dp,
                         shape = CircleShape,
-                        ambientColor = CrystalColors.MagentaPrimary.copy(alpha = 0.50f),
-                        spotColor = CrystalColors.OrangePrimary.copy(alpha = 0.55f)
+                        ambientColor = CrystalColors.WaterDropAqua.copy(alpha = 0.42f),
+                        spotColor = CrystalColors.WaterDropCyan.copy(alpha = 0.46f)
                     )
                     .clip(CircleShape)
                     .border(
-                        width = 3.2.dp,
+                        width = 3.dp,
                         brush = Brush.sweepGradient(CrystalColors.RainbowSpectrum),
                         shape = CircleShape
                     )
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_control_plus_clean),
-                    contentDescription = "Control+ rainbow crystal emblem",
+                    contentDescription = "Control+ waterdrop crystal emblem",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -156,29 +150,29 @@ fun AuthScreen(
 
             Spacer(Modifier.height(18.dp))
 
-            CrystalCard(cornerRadius = 24.dp) {
+            CrystalCard(cornerRadius = 26.dp) {
                 AuthFeatureRow(
                     icon = Icons.Filled.CloudDone,
-                    title = "Verified Google Cloud Sync",
-                    detail = "Works with any Gmail via native picker or browser OAuth for encrypted 2-phone sync.",
-                    accentTop = CrystalColors.RubyBright,
-                    accentBottom = CrystalColors.RubyDeep
+                    title = "Dual-Device Live Sync",
+                    detail = "Sign in with Google on both phones for real-time Firestore lock, alarm, SOS, and locate pings.",
+                    accentTop = CrystalColors.WaterDropAqua,
+                    accentBottom = CrystalColors.WaterDropSapphire
                 )
                 Spacer(Modifier.height(12.dp))
                 AuthFeatureRow(
                     icon = Icons.Filled.Explore,
                     title = "3-Layer Real Hardware GPS Map",
-                    detail = "Default, Satellite, and Terrain map layers powered strictly by real Android GPS sensors.",
-                    accentTop = CrystalColors.OrangeBright,
-                    accentBottom = CrystalColors.OrangeDeep
+                    detail = "Default, Satellite, and Terrain layers powered strictly by real Android GPS + Haversine geofences.",
+                    accentTop = CrystalColors.EmeraldBright,
+                    accentBottom = CrystalColors.EmeraldDeep
                 )
                 Spacer(Modifier.height(12.dp))
                 AuthFeatureRow(
-                    icon = Icons.Filled.Download,
-                    title = "Multi-Profile & .CSV / .DB Vault",
-                    detail = "Add profiles, pair with 6-digit PIN sync mode, and export real .csv and SQLite .db files.",
-                    accentTop = CrystalColors.EmeraldBright,
-                    accentBottom = CrystalColors.EmeraldDeep
+                    icon = Icons.Filled.Shield,
+                    title = "Real UsageStats, DNS Filter & .DB Vault",
+                    detail = "Scan real installed apps, block domains, import phonebook contacts, and export .CSV & SQLite .DB.",
+                    accentTop = CrystalColors.VioletBright,
+                    accentBottom = CrystalColors.VioletDeep
                 )
 
                 Spacer(Modifier.height(18.dp))
@@ -193,7 +187,7 @@ fun AuthScreen(
                     ) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(24.dp),
-                            color = CrystalColors.MagentaPrimary,
+                            color = CrystalColors.WaterDropAqua,
                             strokeWidth = 2.8.dp
                         )
                         Spacer(Modifier.width(12.dp))
@@ -271,14 +265,14 @@ fun AuthScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(CrystalColors.GoldSoftBg)
-                        .border(1.dp, CrystalColors.GoldBright.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
-                        .padding(10.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White.copy(alpha = 0.52f))
+                        .border(1.1.dp, CrystalColors.WaterDropIce.copy(alpha = 0.65f), RoundedCornerShape(16.dp))
+                        .padding(11.dp)
                 ) {
                     Text(
                         text = "Cloud Auth Tip: Use \"Continue with Google\" for native sign-in, or tap \"Sign in via Google Browser\" for direct Gmail login on any Android device.",
-                        color = CrystalColors.GoldDeep,
+                        color = CrystalColors.InkSecondary,
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -288,9 +282,9 @@ fun AuthScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .background(CrystalColors.RubySoftBg)
-                            .border(1.dp, CrystalColors.RubyBright.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                            .border(1.dp, CrystalColors.RubyBright.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
                             .padding(12.dp)
                     ) {
                         Text(

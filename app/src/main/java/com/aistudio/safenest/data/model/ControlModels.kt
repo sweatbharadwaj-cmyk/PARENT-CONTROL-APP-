@@ -180,17 +180,60 @@ data class DeviceRestrictions(
     val cameraDisabled: Boolean = false,
     val usbTransferDisabled: Boolean = true,
     val factoryResetDisabled: Boolean = true,
-    val localDnsVpnActive: Boolean = true
+    val localDnsVpnActive: Boolean = true,
+    val bedtimeEnabled: Boolean = false,
+    val bedtimeStartHour: Int = 22,
+    val bedtimeEndHour: Int = 7,
+    val focusScheduleEnabled: Boolean = false,
+    val focusStartHour: Int = 9,
+    val focusEndHour: Int = 15,
+    val speedLimitAlertKmh: Int = 80
 ) {
+    fun isBedtimeActiveAt(hour24: Int): Boolean {
+        if (!bedtimeEnabled) return false
+        return if (bedtimeStartHour > bedtimeEndHour) {
+            hour24 >= bedtimeStartHour || hour24 < bedtimeEndHour
+        } else {
+            hour24 in bedtimeStartHour until bedtimeEndHour
+        }
+    }
+
+    fun isFocusActiveAt(hour24: Int): Boolean {
+        if (!focusScheduleEnabled) return false
+        return if (focusStartHour > focusEndHour) {
+            hour24 >= focusStartHour || hour24 < focusEndHour
+        } else {
+            hour24 in focusStartHour until focusEndHour
+        }
+    }
+
     fun toMap(): Map<String, Any> = mapOf(
         "uninstallBlocked" to uninstallBlocked,
         "cameraDisabled" to cameraDisabled,
         "usbTransferDisabled" to usbTransferDisabled,
         "factoryResetDisabled" to factoryResetDisabled,
-        "localDnsVpnActive" to localDnsVpnActive
+        "localDnsVpnActive" to localDnsVpnActive,
+        "bedtimeEnabled" to bedtimeEnabled,
+        "bedtimeStartHour" to bedtimeStartHour,
+        "bedtimeEndHour" to bedtimeEndHour,
+        "focusScheduleEnabled" to focusScheduleEnabled,
+        "focusStartHour" to focusStartHour,
+        "focusEndHour" to focusEndHour,
+        "speedLimitAlertKmh" to speedLimitAlertKmh
     )
 
     companion object {
+        fun formatHour(hour24: Int): String {
+            val h = ((hour24 % 24) + 24) % 24
+            val suffix = if (h >= 12) "PM" else "AM"
+            val h12 = when {
+                h == 0 -> 12
+                h > 12 -> h - 12
+                else -> h
+            }
+            return "$h12:00 $suffix"
+        }
+
         fun fromMap(map: Map<*, *>?): DeviceRestrictions {
             if (map == null) return DeviceRestrictions()
             return DeviceRestrictions(
@@ -198,7 +241,14 @@ data class DeviceRestrictions(
                 cameraDisabled = map["cameraDisabled"] as? Boolean ?: false,
                 usbTransferDisabled = map["usbTransferDisabled"] as? Boolean ?: true,
                 factoryResetDisabled = map["factoryResetDisabled"] as? Boolean ?: true,
-                localDnsVpnActive = map["localDnsVpnActive"] as? Boolean ?: true
+                localDnsVpnActive = map["localDnsVpnActive"] as? Boolean ?: true,
+                bedtimeEnabled = map["bedtimeEnabled"] as? Boolean ?: false,
+                bedtimeStartHour = (map["bedtimeStartHour"] as? Number)?.toInt()?.coerceIn(0, 23) ?: 22,
+                bedtimeEndHour = (map["bedtimeEndHour"] as? Number)?.toInt()?.coerceIn(0, 23) ?: 7,
+                focusScheduleEnabled = map["focusScheduleEnabled"] as? Boolean ?: false,
+                focusStartHour = (map["focusStartHour"] as? Number)?.toInt()?.coerceIn(0, 23) ?: 9,
+                focusEndHour = (map["focusEndHour"] as? Number)?.toInt()?.coerceIn(0, 23) ?: 15,
+                speedLimitAlertKmh = (map["speedLimitAlertKmh"] as? Number)?.toInt()?.coerceIn(20, 180) ?: 80
             )
         }
     }
@@ -208,11 +258,21 @@ data class DeviceRestrictions(
 @IgnoreExtraProperties
 data class WebFilterPolicy(
     val safeSearchEnabled: Boolean = true,
-    val blockedDomains: List<String> = emptyList()
+    val blockedDomains: List<String> = emptyList(),
+    val internetPaused: Boolean = false,
+    val blockSocialMedia: Boolean = false,
+    val blockGamingSites: Boolean = false,
+    val blockVideoStreams: Boolean = false,
+    val youtubeRestricted: Boolean = true
 ) {
     fun toMap(): Map<String, Any> = mapOf(
         "safeSearchEnabled" to safeSearchEnabled,
-        "blockedDomains" to blockedDomains.take(30)
+        "blockedDomains" to blockedDomains.take(30),
+        "internetPaused" to internetPaused,
+        "blockSocialMedia" to blockSocialMedia,
+        "blockGamingSites" to blockGamingSites,
+        "blockVideoStreams" to blockVideoStreams,
+        "youtubeRestricted" to youtubeRestricted
     )
 
     companion object {
@@ -221,7 +281,12 @@ data class WebFilterPolicy(
             val domains = (map["blockedDomains"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
             return WebFilterPolicy(
                 safeSearchEnabled = map["safeSearchEnabled"] as? Boolean ?: true,
-                blockedDomains = domains
+                blockedDomains = domains,
+                internetPaused = map["internetPaused"] as? Boolean ?: false,
+                blockSocialMedia = map["blockSocialMedia"] as? Boolean ?: false,
+                blockGamingSites = map["blockGamingSites"] as? Boolean ?: false,
+                blockVideoStreams = map["blockVideoStreams"] as? Boolean ?: false,
+                youtubeRestricted = map["youtubeRestricted"] as? Boolean ?: true
             )
         }
     }

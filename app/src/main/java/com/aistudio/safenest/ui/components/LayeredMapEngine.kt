@@ -497,7 +497,7 @@ fun InteractiveLayeredMap(
             }
         }
 
-        // Top-Left Active Layer Readout + Awaiting GPS notice + Traffic Legend
+        // Top-Left Active Layer Readout + Awaiting GPS notice + Traffic Legend (Translucent Waterdrop Glass)
         Column(
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -506,24 +506,28 @@ fun InteractiveLayeredMap(
         ) {
             Row(
                 modifier = Modifier
-                    .shadow(8.dp, RoundedCornerShape(10.dp), ambientColor = CrystalColors.MagentaPrimary.copy(alpha = 0.35f))
-                    .clip(RoundedCornerShape(10.dp))
+                    .shadow(8.dp, CircleShape, ambientColor = CrystalColors.WaterDropAqua.copy(alpha = 0.24f))
+                    .clip(CircleShape)
                     .background(
-                        if (activeLayer == MapLayerType.SATELLITE) CrystalColors.GlassPlumDark else Color(0xF8FFFBFD)
+                        if (activeLayer == MapLayerType.SATELLITE) {
+                            Color(0xA60C2340)
+                        } else {
+                            Color.White.copy(alpha = 0.78f)
+                        }
                     )
                     .border(
                         1.2.dp,
-                        if (activeLayer == MapLayerType.SATELLITE) CrystalColors.GoldBright.copy(alpha = 0.65f) else CrystalColors.BorderLight,
-                        RoundedCornerShape(10.dp)
+                        if (activeLayer == MapLayerType.SATELLITE) CrystalColors.WaterDropIce.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.94f),
+                        CircleShape
                     )
                     .clickable { showLayersPanel = true }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     imageVector = activeLayer.icon,
                     contentDescription = null,
-                    tint = if (activeLayer == MapLayerType.SATELLITE) CrystalColors.GoldBright else CrystalColors.MagentaPrimary,
+                    tint = if (activeLayer == MapLayerType.SATELLITE) CrystalColors.WaterDropIce else CrystalColors.WaterDropAqua,
                     modifier = Modifier.size(15.dp)
                 )
                 Spacer(Modifier.width(6.dp))
@@ -538,9 +542,10 @@ fun InteractiveLayeredMap(
             if (!hasValidGps) {
                 Row(
                     modifier = Modifier
-                        .shadow(8.dp, RoundedCornerShape(10.dp))
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Brush.horizontalGradient(listOf(CrystalColors.OrangePrimary, CrystalColors.MagentaPrimary)))
+                        .shadow(8.dp, CircleShape)
+                        .clip(CircleShape)
+                        .background(Brush.horizontalGradient(listOf(Color(0xC80EA5E9), Color(0xC806B6D4))))
+                        .border(1.1.dp, Color.White.copy(alpha = 0.85f), CircleShape)
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -558,14 +563,15 @@ fun InteractiveLayeredMap(
             if (detailsConfig.showTraffic) {
                 Row(
                     modifier = Modifier
-                        .shadow(6.dp, RoundedCornerShape(8.dp))
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(CrystalColors.GlassPlumDark)
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .shadow(6.dp, CircleShape)
+                        .clip(CircleShape)
+                        .background(Color(0xA60C2340))
+                        .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text("Traffic:", fontSize = 9.sp, color = Color.White.copy(alpha = 0.90f), fontWeight = FontWeight.Bold)
+                    Text("Traffic:", fontSize = 9.sp, color = Color.White.copy(alpha = 0.92f), fontWeight = FontWeight.Bold)
                     Box(Modifier.size(8.dp).clip(CircleShape).background(CrystalColors.EmeraldBright))
                     Box(Modifier.size(8.dp).clip(CircleShape).background(CrystalColors.GoldBright))
                     Box(Modifier.size(8.dp).clip(CircleShape).background(CrystalColors.RubyBright))
@@ -573,7 +579,7 @@ fun InteractiveLayeredMap(
             }
         }
 
-        // Top-Right Rainbow Crystal Layers & Fullscreen Circle Buttons
+        // Top-Right Waterdrop Glass Layers & Fullscreen Circle Buttons
         Column(
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -585,11 +591,11 @@ fun InteractiveLayeredMap(
                 onClick = { showLayersPanel = !showLayersPanel },
                 contentDescriptionText = "Open map layers",
                 size = 44.dp,
-                topColor = CrystalColors.MagentaBright,
-                bottomColor = CrystalColors.MagentaDeep,
+                topColor = CrystalColors.WaterDropAqua,
+                bottomColor = CrystalColors.WaterDropSapphire,
                 modifier = Modifier.testTag("map_layers_fab")
             ) {
-                Icon(Icons.Filled.Layers, null, tint = Color.White, modifier = Modifier.size(21.dp))
+                Icon(Icons.Filled.Layers, null, tint = CrystalColors.InkPrimary, modifier = Modifier.size(21.dp))
             }
 
             CrystalCircleButton(
@@ -603,13 +609,13 @@ fun InteractiveLayeredMap(
                 Icon(
                     imageVector = if (isFullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = CrystalColors.InkPrimary,
                     modifier = Modifier.size(19.dp)
                 )
             }
         }
 
-        // Bottom-Right Rainbow Zoom (+ / -) & Recenter Controls
+        // Bottom-Right Waterdrop Zoom (+ / -) & Recenter Controls
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -621,21 +627,21 @@ fun InteractiveLayeredMap(
                 onClick = { zoom = (zoom + 1f).coerceAtMost(18f) },
                 contentDescriptionText = "Zoom in",
                 size = 38.dp,
-                topColor = CrystalColors.OrangeBright,
-                bottomColor = CrystalColors.OrangeDeep,
+                topColor = CrystalColors.WaterDropIce,
+                bottomColor = CrystalColors.WaterDropAqua,
                 modifier = Modifier.testTag("map_zoom_in_btn")
             ) {
-                Icon(Icons.Filled.Add, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Icon(Icons.Filled.Add, null, tint = CrystalColors.InkPrimary, modifier = Modifier.size(18.dp))
             }
             CrystalCircleButton(
                 onClick = { zoom = (zoom - 1f).coerceAtLeast(3.5f) },
                 contentDescriptionText = "Zoom out",
                 size = 38.dp,
-                topColor = CrystalColors.GoldBright,
-                bottomColor = CrystalColors.GoldDeep,
+                topColor = CrystalColors.WaterDropIce,
+                bottomColor = CrystalColors.WaterDropCyan,
                 modifier = Modifier.testTag("map_zoom_out_btn")
             ) {
-                Icon(Icons.Filled.Remove, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Icon(Icons.Filled.Remove, null, tint = CrystalColors.InkPrimary, modifier = Modifier.size(18.dp))
             }
             CrystalCircleButton(
                 onClick = {
@@ -655,41 +661,45 @@ fun InteractiveLayeredMap(
                 bottomColor = CrystalColors.EmeraldDeep,
                 modifier = Modifier.testTag("map_recenter_btn")
             ) {
-                Icon(Icons.Filled.MyLocation, null, tint = Color.White, modifier = Modifier.size(19.dp))
+                Icon(Icons.Filled.MyLocation, null, tint = CrystalColors.EmeraldDeep, modifier = Modifier.size(19.dp))
             }
         }
 
-        // Bottom Quick 3-Layer Rainbow Switcher Bar (Default=Orange | Satellite=Magenta | Terrain=Emerald)
+        // Bottom Quick 3-Layer Translucent Waterdrop Switcher Pill Bar
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .padding(horizontal = 10.dp, vertical = 8.dp)
-                .shadow(10.dp, RoundedCornerShape(14.dp), ambientColor = CrystalColors.MagentaPrimary.copy(alpha = 0.25f))
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xF8FFFBFD))
-                .border(1.2.dp, Color.White, RoundedCornerShape(14.dp))
+                .shadow(10.dp, CircleShape, ambientColor = CrystalColors.WaterDropAqua.copy(alpha = 0.22f))
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.72f))
+                .border(1.3.dp, Color.White.copy(alpha = 0.94f), CircleShape)
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             MapLayerType.entries.forEach { layer ->
                 val selected = layer == activeLayer
-                val btnShape = RoundedCornerShape(10.dp)
                 val (selTop, selBot) = when (layer) {
-                    MapLayerType.DEFAULT -> CrystalColors.OrangeBright to CrystalColors.OrangeDeep
-                    MapLayerType.SATELLITE -> CrystalColors.MagentaBright to CrystalColors.VioletDeep
-                    MapLayerType.TERRAIN -> CrystalColors.EmeraldBright to CrystalColors.EmeraldDeep
+                    MapLayerType.DEFAULT -> Color(0xCC38BDF8) to Color(0xCC0284C7)
+                    MapLayerType.SATELLITE -> Color(0xCC22D3EE) to Color(0xCC0E7490)
+                    MapLayerType.TERRAIN -> Color(0xCC34D399) to Color(0xCC047857)
                 }
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(btnShape)
+                        .clip(CircleShape)
                         .background(
                             if (selected) {
                                 Brush.verticalGradient(listOf(selTop, selBot))
                             } else {
-                                Brush.verticalGradient(listOf(CrystalColors.PorcelainSoft, CrystalColors.MagentaSoftBg))
+                                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), Color(0x44BAE6FD)))
                             }
+                        )
+                        .border(
+                            width = if (selected) 1.2.dp else 0.8.dp,
+                            color = if (selected) Color.White.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.50f),
+                            shape = CircleShape
                         )
                         .clickable { onSelectLayer(layer) }
                         .padding(vertical = 7.dp, horizontal = 6.dp)
@@ -716,7 +726,7 @@ fun InteractiveLayeredMap(
             }
         }
 
-        // Google Maps-style Floating Layers & Map Details Drawer Overlay (Warm Plum Scrim — Zero Black)
+        // Translucent Mist Scrim & Waterdrop Map Layers Drawer Overlay
         if (showLayersPanel) {
             Box(
                 modifier = Modifier
@@ -750,7 +760,7 @@ fun MapLayersSheetCard(
 ) {
     CrystalCard(
         modifier = modifier,
-        cornerRadius = 22.dp,
+        cornerRadius = 24.dp,
         contentPadding = PaddingValues(14.dp)
     ) {
         Row(
@@ -759,7 +769,7 @@ fun MapLayersSheetCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Layers, null, tint = CrystalColors.MagentaPrimary, modifier = Modifier.size(20.dp))
+                Icon(Icons.Filled.Layers, null, tint = CrystalColors.WaterDropAqua, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = "Map Type (3 Layers)",
@@ -775,7 +785,7 @@ fun MapLayersSheetCard(
                 topColor = CrystalColors.RubyBright,
                 bottomColor = CrystalColors.RubyDeep
             ) {
-                Icon(Icons.Filled.Close, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                Icon(Icons.Filled.Close, null, tint = CrystalColors.RubyDeep, modifier = Modifier.size(16.dp))
             }
         }
 
@@ -788,19 +798,19 @@ fun MapLayersSheetCard(
             MapLayerType.entries.forEach { layer ->
                 val selected = layer == activeLayer
                 val accentColor = when (layer) {
-                    MapLayerType.DEFAULT -> CrystalColors.OrangePrimary
-                    MapLayerType.SATELLITE -> CrystalColors.MagentaPrimary
+                    MapLayerType.DEFAULT -> CrystalColors.WaterDropAqua
+                    MapLayerType.SATELLITE -> CrystalColors.VioletPrimary
                     MapLayerType.TERRAIN -> CrystalColors.EmeraldPrimary
                 }
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (selected) accentColor.copy(alpha = 0.14f) else CrystalColors.PorcelainSoft)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (selected) accentColor.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.56f))
                         .border(
-                            width = if (selected) 2.dp else 1.dp,
-                            color = if (selected) accentColor else CrystalColors.BorderLight,
-                            shape = RoundedCornerShape(14.dp)
+                            width = if (selected) 1.8.dp else 1.dp,
+                            color = if (selected) accentColor else Color.White.copy(alpha = 0.85f),
+                            shape = RoundedCornerShape(16.dp)
                         )
                         .clickable { onSelectLayer(layer) }
                         .padding(7.dp)
@@ -882,7 +892,7 @@ fun MapLayersSheetCard(
                 label = "Trail",
                 icon = Icons.Filled.Route,
                 active = detailsConfig.showRouteTrail,
-                accentColor = CrystalColors.OrangeDeep,
+                accentColor = CrystalColors.WaterDropSapphire,
                 onClick = { onUpdateDetails(detailsConfig.copy(showRouteTrail = !detailsConfig.showRouteTrail)) },
                 modifier = Modifier.weight(1f).testTag("detail_toggle_trail")
             )
@@ -890,7 +900,7 @@ fun MapLayersSheetCard(
                 label = "Labels",
                 icon = Icons.Filled.Label,
                 active = detailsConfig.showSatelliteLabels,
-                accentColor = CrystalColors.MagentaDeep,
+                accentColor = CrystalColors.VioletDeep,
                 onClick = { onUpdateDetails(detailsConfig.copy(showSatelliteLabels = !detailsConfig.showSatelliteLabels)) },
                 modifier = Modifier.weight(1f).testTag("detail_toggle_labels")
             )
@@ -907,14 +917,14 @@ private fun MapDetailToggleTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(14.dp)
     Column(
         modifier = modifier
             .clip(shape)
-            .background(if (active) accentColor.copy(alpha = 0.14f) else CrystalColors.PorcelainSoft)
+            .background(if (active) accentColor.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.56f))
             .border(
                 width = if (active) 1.5.dp else 1.dp,
-                color = if (active) accentColor else CrystalColors.BorderLight,
+                color = if (active) accentColor else Color.White.copy(alpha = 0.85f),
                 shape = shape
             )
             .clickable(onClick = onClick)
