@@ -5,11 +5,16 @@ import {
   Bell,
   Crosshair,
   ExternalLink,
+  Layers,
   Lock,
   MapPin,
   MonitorPlay,
   Navigation,
+  Pause,
+  Play,
   Plus,
+  Power,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -33,8 +38,37 @@ interface FleetMapViewProps {
     type: 'SAFE' | 'RESTRICTED';
     groupId: string;
   }) => Promise<unknown>;
+  onToggleGeofence: (zoneId: string) => Promise<unknown>;
   onDeleteGeofence: (zoneId: string) => Promise<unknown>;
 }
+
+type MapLayerKey = 'street' | 'satellite' | 'terrain';
+
+const MAP_LAYERS: Record<
+  MapLayerKey,
+  { label: string; url: string; attribution: string; maxZoom: number }
+> = {
+  street: {
+    label: 'Street',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; OpenStreetMap contributors',
+    maxZoom: 19,
+  },
+  satellite: {
+    label: 'Satellite',
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    attribution: '&copy; Esri World Imagery',
+    maxZoom: 18,
+  },
+  terrain: {
+    label: 'Terrain',
+    url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; OpenTopoMap contributors',
+    maxZoom: 17,
+  },
+};
+
+const QUICK_ZONE_PRESETS = ['School Gate', 'Home Safe Zone', 'Coaching Center', 'Restricted Area'];
 
 export const FleetMapView: React.FC<FleetMapViewProps> = ({
   devices,
@@ -44,10 +78,12 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
   onJumpToMirror,
   onSendCommand,
   onAddGeofence,
+  onToggleGeofence,
   onDeleteGeofence,
 }) => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
   const clusterGroupRef = useRef<MarkerClusterGroup | null>(null);
   const geofenceLayerRef = useRef<L.LayerGroup | null>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
@@ -57,15 +93,57 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
     [devices, selectedDeviceId]
   );
 
+  const [mapLayer, setMapLayer] = useState<MapLayerKey>('street');
   const [playbackIdx, setPlaybackIdx] = useState<number>(3);
+  const [isPlayingRoute, setIsPlayingRoute] = useState(false);
+  const [childQuery, setChildQuery] = useState('');
   const [zoneName, setZoneName] = useState('');
   const [zoneRadius, setZoneRadius] = useState(450);
   const [zoneType, setZoneType] = useState<'SAFE' | 'RESTRICTED'>('SAFE');
 
+  const quickMatches = useMemo(() => {
+    const q = childQuery.trim().toLowerCase();
+    if (!q) return [];
+    return devices
+      .filter(
+        (d) =>
+          d.childName.toLowerCase().includes(q) ||
+          d.id.toLowerCase().includes(q) ||
+          d.locationLabel.toLowerCase().includes(q)
+      )
+      .slice(0, 5);
+  }, [devices, childQuery]);
+
   useEffect(() => {
     if (!selectedDevice) return;
+    setIsPlayingRoute(false);
     setPlaybackIdx(Math.max(0, selectedDevice.routeHistory.length - 1));
+    if (mapRef.current) {
+      mapRef.current.flyTo([selectedDevice.lat, selectedDevice.lng], 14, {
+        duration: 0.7,
+      });
+    }
   }, [selectedDevice?.id]);
+
+  useEffect(() => {
+    if (!isPlayingRoute || !selectedDevice) return;
+    const total = selectedDevice.routeHistory.length;
+    if (total <= 1) {
+      setIsPlayingRoute(false);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setPlaybackIdx((prev) => {
+        const next = prev + 1;
+        if (next >= total) {
+          setIsPlayingRoute(false);
+          return total - 1;
+        }
+        return next;
+      });
+    }, 1100);
+    return () => window.clearInterval(timer);
+  }, [isPlayingRoute, selectedDevice]);
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
@@ -76,10 +154,10 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
       zoomControl: true,
     });
 
-    // Bright Daylight OpenStreetMap Tiles (Zero Dark/Black Background)
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
-      maxZoom: 19,
+    const initial = MAP_LAYERS.street;
+    const tileLayer = L.tileLayer(initial.url, {
+      attribution: initial.attribution,
+      maxZoom: initial.maxZoom,
     }).addTo(map);
 
     const clusterGroup = new MarkerClusterGroup({
@@ -91,6 +169,7 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
 
     map.addLayer(clusterGroup as unknown as L.Layer);
     mapRef.current = map;
+    tileLayerRef.current = tileLayer;
     clusterGroupRef.current = clusterGroup;
     geofenceLayerRef.current = geofenceLayer;
     routeLayerRef.current = routeLayer;
@@ -98,11 +177,25 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
     return () => {
       map.remove();
       mapRef.current = null;
+      tileLayerRef.current = null;
       clusterGroupRef.current = null;
       geofenceLayerRef.current = null;
       routeLayerRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (tileLayerRef.current) {
+      map.removeLayer(tileLayerRef.current);
+    }
+    const cfg = MAP_LAYERS[mapLayer];
+    tileLayerRef.current = L.tileLayer(cfg.url, {
+      attribution: cfg.attribution,
+      maxZoom: cfg.maxZoom,
+    }).addTo(map);
+  }, [mapLayer]);
 
   useEffect(() => {
     const cluster = clusterGroupRef.current;
@@ -112,12 +205,14 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
     const markers: L.Marker[] = [];
     for (const dev of devices) {
       const hasRisk = dev.unreadAlerts > 0 || !dev.insideSafeZone;
-      const color = !dev.online ? '#64748B' : hasRisk ? '#E11D48' : '#059669';
+      const color = !dev.online ? '#64748B' : hasRisk ? '#ED2849' : '#0EA66C';
+      const isSelected = dev.id === selectedDeviceId;
+      const size = isSelected ? 20 : 15;
       const icon = L.divIcon({
         className: 'custom-fleet-pin',
-        html: `<div style="width:16px;height:16px;border-radius:9999px;background:${color};border:2.5px solid #FFFFFF;box-shadow:0 3px 10px ${color};"></div>`,
-        iconSize: [16, 16],
-        iconAnchor: [8, 8],
+        html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:${color};border:3px solid #FFFFFF;box-shadow:0 3px 12px ${color};"></div>`,
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2],
       });
 
       const marker = L.marker([dev.lat, dev.lng], { icon });
@@ -137,7 +232,7 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
     }
 
     cluster.addLayers(markers);
-  }, [devices, onSelectDevice]);
+  }, [devices, selectedDeviceId, onSelectDevice]);
 
   useEffect(() => {
     const layer = geofenceLayerRef.current;
@@ -146,16 +241,16 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
 
     for (const zone of geofences) {
       if (!zone.active) continue;
-      const color = zone.type === 'SAFE' ? '#059669' : '#E11D48';
+      const color = zone.type === 'SAFE' ? '#0EA66C' : '#ED2849';
       const circle = L.circle([zone.lat, zone.lng], {
         radius: zone.radiusMeters,
         color,
         fillColor: color,
-        fillOpacity: 0.14,
+        fillOpacity: 0.16,
         weight: 2,
       });
       const tip = document.createElement('span');
-      tip.textContent = `${zone.name} (${zone.type})`;
+      tip.textContent = `${zone.name} (${zone.type} · ${zone.radiusMeters}m)`;
       circle.bindTooltip(tip);
       circle.addTo(layer);
     }
@@ -170,14 +265,14 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
     if (points.length === 0) return;
 
     const latLngs: L.LatLngExpression[] = points.map((p) => [p.lat, p.lng]);
-    L.polyline(latLngs, { color: '#0284C7', weight: 3.5, dashArray: '6 6' }).addTo(layer);
+    L.polyline(latLngs, { color: '#1677FF', weight: 3.5, dashArray: '6 6' }).addTo(layer);
 
     const activePoint = points[Math.min(playbackIdx, points.length - 1)];
     if (activePoint) {
       L.circle([activePoint.lat, activePoint.lng], {
-        radius: Math.max(2, selectedDevice.accuracy),
-        color: '#0284C7',
-        fillColor: '#38BDF8',
+        radius: Math.max(4, selectedDevice.accuracy),
+        color: '#1677FF',
+        fillColor: '#1677FF',
         fillOpacity: 0.2,
         weight: 1.5,
       }).addTo(layer);
@@ -185,12 +280,19 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
       L.circleMarker([activePoint.lat, activePoint.lng], {
         radius: 9,
         color: '#FFFFFF',
-        fillColor: '#0284C7',
+        fillColor: '#1677FF',
         fillOpacity: 1,
         weight: 2.5,
       }).addTo(layer);
     }
   }, [selectedDevice, playbackIdx]);
+
+  const handleFlyToChild = (dev: FleetDevice) => {
+    onSelectDevice(dev.id);
+    if (mapRef.current) {
+      mapRef.current.flyTo([dev.lat, dev.lng], 15, { duration: 0.75 });
+    }
+  };
 
   const handleCreateZone = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -212,236 +314,363 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
     ];
 
   return (
-    <div className="grid gap-4 lg:grid-cols-12">
-      {/* Daylight Crystal Map Canvas */}
-      <div className="space-y-4 lg:col-span-8">
-        <div className="crystal-panel overflow-hidden rounded-3xl">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-200/70 px-4 py-3">
-            <div className="flex items-center gap-2">
-              <Navigation className="h-4 w-4 text-sky-600" />
-              <h2 className="font-display text-sm font-bold text-slate-900">
-                Live Fleet GPS Map ({devices.length} Devices Clustered)
-              </h2>
-            </div>
-            <div className="flex items-center gap-3 text-[11px] font-medium text-slate-600">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
-                Safe Online
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-rose-600" />
-                Alert / Breach
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-slate-500" />
-                Offline
-              </span>
-            </div>
+    <div className="space-y-4">
+      {/* Live GNSS & Satellite Map Card */}
+      <section className="crystal-panel overflow-hidden rounded-[28px]">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 px-4 py-3.5">
+          <div className="flex items-center gap-2">
+            <Navigation className="h-4 w-4 text-blue-600" />
+            <h2 className="font-display text-sm font-extrabold text-slate-900 sm:text-base">
+              KidSafe Live GPS &amp; Geofence Radar
+            </h2>
           </div>
 
-          <div ref={mapContainerRef} className="h-[430px] w-full" />
-
-          {selectedDevice && selectedDevice.routeHistory.length > 0 && (
-            <div className="border-t border-sky-200/70 bg-white/75 px-4 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-bold text-slate-900">
-                  Route Playback: {selectedDevice.childName}
-                </span>
-                <span className="font-mono-num font-semibold text-sky-700">
-                  {activeRoutePoint
-                    ? `${activeRoutePoint.label} · ${new Date(activeRoutePoint.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-                    : 'Current'}
-                </span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={Math.max(0, selectedDevice.routeHistory.length - 1)}
-                value={playbackIdx}
-                aria-label="Route history playback slider"
-                onChange={(e) => setPlaybackIdx(Number(e.target.value))}
-                className="mt-2 w-full accent-sky-600"
-              />
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Pin Quick-Action Drawer & Geofence Creator */}
-      <div className="space-y-4 lg:col-span-4">
-        {selectedDevice && (
-          <div className="crystal-panel rounded-3xl p-4">
-            <div className="flex items-start justify-between gap-2 border-b border-sky-200/70 pb-3">
-              <div>
-                <div className="font-mono-num text-[11px] font-bold text-sky-700">
-                  {selectedDevice.id}
-                </div>
-                <h3 className="font-display text-base font-extrabold text-slate-900">
-                  {selectedDevice.childName}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {selectedDevice.locationLabel} · Accuracy {selectedDevice.accuracy}m
-                </p>
-              </div>
-              <span
-                className={`inline-flex items-center gap-1 text-[11px] font-bold ${
-                  selectedDevice.insideSafeZone ? 'text-emerald-700' : 'text-rose-600'
+          <div className="crystal-track flex items-center gap-1 rounded-xl p-0.5">
+            <Layers className="ml-1.5 h-3.5 w-3.5 text-blue-600" />
+            {(Object.keys(MAP_LAYERS) as MapLayerKey[]).map((key) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setMapLayer(key)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition whitespace-nowrap ${
+                  mapLayer === key ? 'crystal-btn-primary' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                {selectedDevice.insideSafeZone ? (
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                ) : (
-                  <ShieldAlert className="h-3.5 w-3.5" />
-                )}
-                {selectedDevice.insideSafeZone ? 'Safe Zone' : 'Breach'}
+                {MAP_LAYERS[key].label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div ref={mapContainerRef} className="h-[380px] w-full sm:h-[430px]" />
+
+        {/* Route Playback Scrubber */}
+        {selectedDevice && selectedDevice.routeHistory.length > 0 && (
+          <div className="border-t border-slate-100 bg-slate-50/90 px-4 py-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isPlayingRoute && playbackIdx >= selectedDevice.routeHistory.length - 1) {
+                      setPlaybackIdx(0);
+                    }
+                    setIsPlayingRoute((p) => !p);
+                  }}
+                  aria-label={isPlayingRoute ? 'Pause route playback' : 'Play route playback'}
+                  className="crystal-btn-primary inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-xs font-bold whitespace-nowrap"
+                >
+                  {isPlayingRoute ? (
+                    <>
+                      <Pause className="h-3.5 w-3.5" />
+                      Pause
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-3.5 w-3.5" />
+                      Play Route
+                    </>
+                  )}
+                </button>
+                <span className="font-extrabold text-slate-900">{selectedDevice.childName}</span>
+              </div>
+
+              <span className="font-mono-num text-[11px] font-bold text-blue-600">
+                {activeRoutePoint
+                  ? `${activeRoutePoint.label} · ${activeRoutePoint.speedKmh} km/h · ${new Date(activeRoutePoint.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                  : 'Current'}
               </span>
             </div>
-
-              <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-              <div className="crystal-tile rounded-xl p-2.5">
-                <div className="text-[11px] text-slate-500">Exact Pin (6-Decimal)</div>
-                <div className="font-mono-num mt-0.5 text-[11px] font-bold text-slate-900">
-                  {selectedDevice.lat.toFixed(6)}, {selectedDevice.lng.toFixed(6)}
-                </div>
-              </div>
-              <div className="crystal-tile rounded-xl p-2.5">
-                <div className="text-[11px] text-slate-500">GNSS Precision</div>
-                <div className="font-mono-num mt-0.5 text-[11px] font-bold text-emerald-700">
-                  {formatGpsPrecisionStatus(selectedDevice.accuracy).modeLabel}
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-2.5 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onSendCommand(selectedDevice.id, 'REQUEST_GPS_PING')}
-                className="crystal-btn-emerald inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold whitespace-nowrap"
-              >
-                <Crosshair className="h-3.5 w-3.5 shrink-0" />
-                Ping GPS Now
-              </button>
-              <a
-                href={`https://maps.google.com/?q=${selectedDevice.lat},${selectedDevice.lng}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="crystal-btn-ice inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-sky-800 whitespace-nowrap"
-              >
-                <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-                Google Maps
-              </a>
-            </div>
-
-            <div className="mt-2.5 grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => onJumpToMirror(selectedDevice.id)}
-                className="crystal-btn-primary inline-flex h-9 items-center justify-center gap-1 rounded-xl text-xs font-semibold"
-              >
-                <MonitorPlay className="h-3.5 w-3.5" />
-                Mirror
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  onSendCommand(
-                    selectedDevice.id,
-                    selectedDevice.screenLocked ? 'UNLOCK_DEVICE' : 'LOCK_DEVICE'
-                  )
-                }
-                className="crystal-btn-ice inline-flex h-9 items-center justify-center gap-1 rounded-xl text-xs font-semibold"
-              >
-                {selectedDevice.screenLocked ? (
-                  <Unlock className="h-3.5 w-3.5 text-emerald-600" />
-                ) : (
-                  <Lock className="h-3.5 w-3.5 text-rose-600" />
-                )}
-                {selectedDevice.screenLocked ? 'Unlock' : 'Lock'}
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  onSendCommand(
-                    selectedDevice.id,
-                    selectedDevice.alarmRinging ? 'STOP_ALARM' : 'RING_ALARM'
-                  )
-                }
-                className="crystal-btn-ice inline-flex h-9 items-center justify-center gap-1 rounded-xl text-xs font-semibold"
-              >
-                <Bell className="h-3.5 w-3.5 text-amber-600" />
-                {selectedDevice.alarmRinging ? 'Stop' : 'Ring'}
-              </button>
-            </div>
+            <input
+              type="range"
+              min={0}
+              max={Math.max(0, selectedDevice.routeHistory.length - 1)}
+              value={playbackIdx}
+              aria-label="Route history playback slider"
+              onChange={(e) => {
+                setIsPlayingRoute(false);
+                setPlaybackIdx(Number(e.target.value));
+              }}
+              className="mt-2.5 w-full accent-blue-600"
+            />
           </div>
         )}
+      </section>
 
-        <div className="crystal-panel rounded-3xl p-4">
-          <h3 className="flex items-center gap-2 font-display text-sm font-bold text-slate-900">
-            <MapPin className="h-4 w-4 text-emerald-600" />
-            Geofence Zones ({geofences.length})
-          </h3>
-
-          <form onSubmit={handleCreateZone} className="mt-3 space-y-2.5">
-            <input
-              type="text"
-              value={zoneName}
-              onChange={(e) => setZoneName(e.target.value)}
-              placeholder="New School / Restricted Zone..."
-              className="h-9 w-full rounded-xl border border-sky-200 bg-white/90 px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <select
-                value={zoneType}
-                onChange={(e) => setZoneType(e.target.value as 'SAFE' | 'RESTRICTED')}
-                className="crystal-btn-ice h-9 rounded-xl px-2.5 text-xs font-semibold"
+      {/* Quick Child Jump Search */}
+      <section className="crystal-panel rounded-[26px] p-4">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-blue-600" />
+          <input
+            type="text"
+            value={childQuery}
+            onChange={(e) => setChildQuery(e.target.value)}
+            placeholder="Jump to any child on map (name, ID, or location)..."
+            className="crystal-input h-10 w-full rounded-2xl pl-10 pr-3 text-xs"
+          />
+        </div>
+        {quickMatches.length > 0 && (
+          <div className="mt-2.5 space-y-1.5">
+            {quickMatches.map((dev) => (
+              <button
+                key={dev.id}
+                type="button"
+                onClick={() => {
+                  handleFlyToChild(dev);
+                  setChildQuery('');
+                }}
+                className="crystal-tile flex w-full items-center justify-between rounded-xl px-3.5 py-2 text-left text-xs"
               >
-                <option value="SAFE">Safe Zone</option>
-                <option value="RESTRICTED">Restricted Zone</option>
-              </select>
-              <input
-                type="number"
-                min={100}
-                max={3000}
-                step={50}
-                value={zoneRadius}
-                onChange={(e) => setZoneRadius(Number(e.target.value))}
-                className="font-mono-num h-9 rounded-xl border border-sky-200 bg-white/90 px-2.5 text-xs text-slate-900"
-              />
+                <span className="truncate font-bold text-slate-900">
+                  {dev.childName} <span className="font-mono-num text-slate-500">· {dev.id}</span>
+                </span>
+                <span className="font-mono-num shrink-0 text-[11px] font-bold text-blue-600">
+                  Fly To
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Selected Child Telemetry & Remote Actions */}
+      {selectedDevice && (
+        <section className="crystal-panel rounded-[26px] p-4 sm:p-5">
+          <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+            <div className="min-w-0">
+              <div className="font-mono-num text-[11px] font-bold text-blue-600">
+                {selectedDevice.id} · {selectedDevice.battery}% Battery
+              </div>
+              <h3 className="truncate font-display text-base font-extrabold text-slate-900">
+                {selectedDevice.childName}
+              </h3>
+              <p className="truncate text-xs text-slate-500">
+                {selectedDevice.locationLabel} · ±{selectedDevice.accuracy}m
+              </p>
             </div>
-            <button
-              type="submit"
-              className="crystal-btn-emerald inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl text-xs font-semibold"
+            <span
+              className={`inline-flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-bold ${
+                selectedDevice.insideSafeZone ? 'crystal-chip-emerald' : 'crystal-chip-rose'
+              }`}
             >
-              <Plus className="h-3.5 w-3.5" />
-              Drop Zone at Selected Child Coords
-            </button>
-          </form>
+              {selectedDevice.insideSafeZone ? (
+                <ShieldCheck className="h-3.5 w-3.5" />
+              ) : (
+                <ShieldAlert className="h-3.5 w-3.5" />
+              )}
+              {selectedDevice.insideSafeZone ? 'Safe Zone' : 'Breach'}
+            </span>
+          </div>
 
-          <div className="mt-3 max-h-48 space-y-2 overflow-y-auto pr-1">
-            {geofences.map((zone) => (
-              <div
-                key={zone.id}
-                className="crystal-tile flex items-center justify-between rounded-xl px-3 py-2 text-xs"
+          <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
+            <div className="crystal-tile rounded-2xl p-3">
+              <div className="text-[11px] text-slate-500">Exact Coordinates</div>
+              <div className="font-mono-num mt-0.5 text-xs font-extrabold text-slate-900">
+                {selectedDevice.lat.toFixed(6)}, {selectedDevice.lng.toFixed(6)}
+              </div>
+            </div>
+            <div className="crystal-tile rounded-2xl p-3">
+              <div className="text-[11px] text-slate-500">GNSS Precision</div>
+              <div className="font-mono-num mt-0.5 text-xs font-extrabold text-emerald-600">
+                {formatGpsPrecisionStatus(selectedDevice.accuracy).modeLabel}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-3 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                handleFlyToChild(selectedDevice);
+                onSendCommand(selectedDevice.id, 'REQUEST_GPS_PING');
+              }}
+              className="crystal-btn-emerald inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-bold whitespace-nowrap"
+            >
+              <Crosshair className="h-3.5 w-3.5 shrink-0" />
+              Ping &amp; Locate
+            </button>
+            <a
+              href={`https://maps.google.com/?q=${selectedDevice.lat},${selectedDevice.lng}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="crystal-btn-ice inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-2xl px-3.5 text-xs font-bold whitespace-nowrap"
+            >
+              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+              Google Maps
+            </a>
+          </div>
+
+          <div className="mt-2.5 grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => onJumpToMirror(selectedDevice.id)}
+              className="crystal-btn-primary inline-flex h-10 items-center justify-center gap-1.5 rounded-2xl text-xs font-bold whitespace-nowrap"
+            >
+              <MonitorPlay className="h-3.5 w-3.5" />
+              Mirror
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onSendCommand(
+                  selectedDevice.id,
+                  selectedDevice.screenLocked ? 'UNLOCK_DEVICE' : 'LOCK_DEVICE'
+                )
+              }
+              className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-2xl text-xs font-bold whitespace-nowrap ${
+                selectedDevice.screenLocked ? 'crystal-btn-rose' : 'crystal-btn-ice'
+              }`}
+            >
+              {selectedDevice.screenLocked ? (
+                <Unlock className="h-3.5 w-3.5" />
+              ) : (
+                <Lock className="h-3.5 w-3.5 text-rose-500" />
+              )}
+              {selectedDevice.screenLocked ? 'Unlock' : 'Lock'}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onSendCommand(
+                  selectedDevice.id,
+                  selectedDevice.alarmRinging ? 'STOP_ALARM' : 'RING_ALARM'
+                )
+              }
+              className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-2xl text-xs font-bold whitespace-nowrap ${
+                selectedDevice.alarmRinging ? 'crystal-btn-amber' : 'crystal-btn-ice'
+              }`}
+            >
+              <Bell
+                className={`h-3.5 w-3.5 ${selectedDevice.alarmRinging ? 'text-white' : 'text-amber-500'}`}
+              />
+              {selectedDevice.alarmRinging ? 'Stop' : 'Ring'}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Geofence Zones Manager */}
+      <section className="crystal-panel rounded-[26px] p-4 sm:p-5">
+        <div className="flex items-center justify-between">
+          <h3 className="flex items-center gap-2 font-display text-sm font-extrabold text-slate-900">
+            <MapPin className="h-4 w-4 text-emerald-600" />
+            Geofence Safety Zones ({geofences.length})
+          </h3>
+          <span className="font-mono-num text-[11px] font-bold text-emerald-600">
+            {geofences.filter((z) => z.active).length} active
+          </span>
+        </div>
+
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {QUICK_ZONE_PRESETS.map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => {
+                setZoneName(preset);
+                setZoneType(preset === 'Restricted Area' ? 'RESTRICTED' : 'SAFE');
+              }}
+              className="crystal-btn-ice rounded-xl px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap"
+            >
+              + {preset}
+            </button>
+          ))}
+        </div>
+
+        <form onSubmit={handleCreateZone} className="mt-3 space-y-2.5">
+          <input
+            type="text"
+            value={zoneName}
+            onChange={(e) => setZoneName(e.target.value)}
+            placeholder="Zone name (e.g. DPS School Gate)..."
+            className="crystal-input h-10 w-full rounded-xl px-3 text-xs"
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <select
+              value={zoneType}
+              onChange={(e) => setZoneType(e.target.value as 'SAFE' | 'RESTRICTED')}
+              className="crystal-btn-ice h-10 rounded-xl px-3 text-xs font-bold"
+            >
+              <option value="SAFE">Safe Zone</option>
+              <option value="RESTRICTED">Restricted Zone</option>
+            </select>
+            <input
+              type="number"
+              min={100}
+              max={3000}
+              step={50}
+              aria-label="Geofence radius in meters"
+              value={zoneRadius}
+              onChange={(e) => setZoneRadius(Number(e.target.value))}
+              className="crystal-input font-mono-num h-10 rounded-xl px-3 text-xs"
+            />
+          </div>
+          <button
+            type="submit"
+            className="crystal-btn-emerald inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl text-xs font-bold"
+          >
+            <Plus className="h-4 w-4" />
+            Drop Geofence at Selected Child
+          </button>
+        </form>
+
+        <div className="mt-3.5 max-h-60 space-y-2 overflow-y-auto pr-0.5">
+          {geofences.map((zone) => (
+            <div
+              key={zone.id}
+              className={`crystal-tile flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-xs ${
+                !zone.active ? 'opacity-55' : ''
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  if (mapRef.current) {
+                    mapRef.current.flyTo([zone.lat, zone.lng], 14, { duration: 0.65 });
+                  }
+                }}
+                className="min-w-0 flex-1 text-left"
               >
-                <div className="min-w-0">
-                  <div className="truncate font-bold text-slate-900">{zone.name}</div>
-                  <div className="font-mono-num text-[11px] text-slate-500">
-                    {zone.type} · {zone.radiusMeters}m
-                  </div>
+                <div className="truncate font-bold text-slate-900">{zone.name}</div>
+                <div className="font-mono-num text-[11px] text-slate-500">
+                  <span
+                    className={
+                      zone.type === 'SAFE'
+                        ? 'font-bold text-emerald-600'
+                        : 'font-bold text-rose-600'
+                    }
+                  >
+                    {zone.type}
+                  </span>{' '}
+                  · {zone.radiusMeters}m · {zone.active ? 'Active' : 'Paused'}
                 </div>
+              </button>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => onToggleGeofence(zone.id)}
+                  aria-label={`${zone.active ? 'Pause' : 'Activate'} geofence ${zone.name}`}
+                  className={`rounded-lg p-1.5 transition ${
+                    zone.active
+                      ? 'text-emerald-600 hover:bg-emerald-50'
+                      : 'text-slate-400 hover:bg-slate-100'
+                  }`}
+                >
+                  <Power className="h-3.5 w-3.5" />
+                </button>
                 <button
                   type="button"
                   onClick={() => onDeleteGeofence(zone.id)}
                   aria-label={`Remove geofence ${zone.name}`}
-                  className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </div>
-      </div>
+      </section>
     </div>
   );
 };

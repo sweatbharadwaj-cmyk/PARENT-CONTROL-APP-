@@ -5,6 +5,7 @@ import {
   BatteryLow,
   Bell,
   BellOff,
+  BookOpen,
   CheckSquare,
   LayoutGrid,
   Lock,
@@ -18,7 +19,11 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { computeFleetSummary, filterFleetDevices } from '../shared/safetyRules';
+import {
+  computeFleetSummary,
+  computeSafetyScore,
+  filterFleetDevices,
+} from '../shared/safetyRules';
 import type {
   ChildGroup,
   FleetDevice,
@@ -53,7 +58,7 @@ const FILTER_TABS: Array<{ id: FleetFilterTab; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'online', label: 'Online' },
   { id: 'offline', label: 'Offline' },
-  { id: 'alerts', label: 'High-Risk Alerts' },
+  { id: 'alerts', label: 'Alerts' },
   { id: 'low_battery', label: 'Low Battery' },
 ];
 
@@ -96,7 +101,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
     [devices, searchQuery, filterTab, groupId, alerts]
   );
 
-  const pageSize = viewMode === 'grid' ? 18 : 25;
+  const pageSize = viewMode === 'grid' ? 12 : 20;
   const totalPages = Math.max(1, Math.ceil(filteredDevices.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const pagedDevices = filteredDevices.slice((safePage - 1) * pageSize, safePage * pageSize);
@@ -136,126 +141,126 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* KPI Metrics Strip */}
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <div className="crystal-tile rounded-2xl p-4">
-          <div className="text-xs font-semibold text-slate-500">Managed Fleet</div>
-          <div className="mt-1.5 flex items-baseline justify-between">
-            <span className="font-mono-num text-2xl font-extrabold text-slate-900">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className="crystal-tile rounded-2xl p-3.5">
+          <div className="text-[11px] font-semibold text-slate-500">Managed Fleet</div>
+          <div className="mt-1 flex items-baseline justify-between">
+            <span className="font-mono-num text-xl font-extrabold text-slate-900">
               {summary.total}
             </span>
-            <span className="text-xs font-semibold text-sky-700">{groups.length} groups</span>
+            <span className="text-[11px] font-bold text-blue-600">{groups.length} groups</span>
           </div>
         </div>
-
-        <div className="crystal-tile rounded-2xl p-4">
-          <div className="text-xs font-semibold text-slate-500">Online Live</div>
-          <div className="mt-1.5 flex items-baseline justify-between">
-            <span className="font-mono-num text-2xl font-extrabold text-emerald-600">
+        <div className="crystal-tile rounded-2xl p-3.5">
+          <div className="text-[11px] font-semibold text-slate-500">Online Live</div>
+          <div className="mt-1 flex items-baseline justify-between">
+            <span className="font-mono-num text-xl font-extrabold text-emerald-600">
               {summary.online}
             </span>
-            <span className="font-mono-num text-xs text-slate-500">{summary.offline} offline</span>
+            <span className="font-mono-num text-[11px] font-medium text-slate-500">
+              {summary.offline} offline
+            </span>
           </div>
         </div>
-
-        <div className="crystal-tile rounded-2xl p-4">
-          <div className="text-xs font-semibold text-slate-500">Critical / High Alerts</div>
-          <div className="mt-1.5 flex items-baseline justify-between">
-            <span className="font-mono-num text-2xl font-extrabold text-rose-600">
+        <div className="crystal-tile rounded-2xl p-3.5">
+          <div className="text-[11px] font-semibold text-slate-500">Urgent Alerts</div>
+          <div className="mt-1 flex items-baseline justify-between">
+            <span className="font-mono-num text-xl font-extrabold text-rose-600">
               {summary.criticalAlerts}
             </span>
-            <span className="text-xs text-slate-500">{summary.outsideGeofence} outside zone</span>
+            <span className="text-[11px] font-medium text-slate-500">
+              {summary.outsideGeofence} outside
+            </span>
           </div>
         </div>
-
-        <div className="crystal-tile rounded-2xl p-4">
-          <div className="text-xs font-semibold text-slate-500">Low Battery (&le;20%)</div>
-          <div className="mt-1.5 flex items-baseline justify-between">
-            <span className="font-mono-num text-2xl font-extrabold text-amber-600">
+        <div className="crystal-tile rounded-2xl p-3.5">
+          <div className="text-[11px] font-semibold text-slate-500">Low Battery</div>
+          <div className="mt-1 flex items-baseline justify-between">
+            <span className="font-mono-num text-xl font-extrabold text-amber-600">
               {summary.lowBattery}
             </span>
-            <span className="font-mono-num text-xs text-slate-500">
+            <span className="font-mono-num text-[11px] font-medium text-slate-500">
               {summary.lockedCount} locked
             </span>
           </div>
         </div>
       </div>
 
-      {/* Crystal Controls Bar */}
-      <div className="crystal-panel rounded-3xl p-4">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-1 flex-wrap items-center gap-2.5">
-            <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-sky-600" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="Search name, phone, or DEV-ID..."
-                className="h-9 w-full rounded-xl border border-sky-200 bg-white/90 pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none"
-              />
-            </div>
-
-            <select
-              aria-label="Filter by child group"
-              value={groupId}
+      {/* Controls Bar */}
+      <div className="crystal-panel rounded-[26px] p-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative min-w-[200px] flex-1">
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-blue-600" />
+            <input
+              type="text"
+              value={searchQuery}
               onChange={(e) => {
-                setGroupId(e.target.value);
+                setSearchQuery(e.target.value);
                 setPage(1);
               }}
-              className="crystal-btn-ice h-9 rounded-xl pl-3 pr-8 text-xs font-semibold"
-            >
-              <option value="ALL">All Groups ({devices.length})</option>
-              {groups.map((grp) => (
-                <option key={grp.id} value={grp.id}>
-                  {grp.name} ({grp.masterCode})
-                </option>
-              ))}
-            </select>
+              placeholder="Search name, phone, or DEV-ID..."
+              className="crystal-input h-9 w-full rounded-xl pl-9 pr-3 text-xs"
+            />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-xl border border-sky-200/80 bg-white/80 p-0.5">
-              <button
-                type="button"
-                onClick={() => setViewMode('grid')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
-                  viewMode === 'grid' ? 'crystal-btn-primary' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-                Grid
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('table')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
-                  viewMode === 'table' ? 'crystal-btn-primary' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Table2 className="h-3.5 w-3.5" />
-                Table
-              </button>
-            </div>
+          <select
+            aria-label="Filter by child group"
+            value={groupId}
+            onChange={(e) => {
+              setGroupId(e.target.value);
+              setPage(1);
+            }}
+            className="crystal-btn-ice h-9 rounded-xl pl-3 pr-8 text-xs font-semibold"
+          >
+            <option value="ALL">All Groups ({devices.length})</option>
+            {groups.map((grp) => (
+              <option key={grp.id} value={grp.id}>
+                {grp.name} ({grp.masterCode})
+              </option>
+            ))}
+          </select>
 
+          <div className="crystal-track flex rounded-xl p-0.5">
             <button
               type="button"
-              onClick={() => setShowPairModal(true)}
-              className="crystal-btn-primary inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold whitespace-nowrap shrink-0"
+              onClick={() => setViewMode('grid')}
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold ${
+                viewMode === 'grid'
+                  ? 'crystal-btn-primary'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
             >
-              <Plus className="h-3.5 w-3.5" />
-              Pair Child / Group
+              <LayoutGrid className="h-3.5 w-3.5" />
+              Cards
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold ${
+                viewMode === 'table'
+                  ? 'crystal-btn-primary'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Table2 className="h-3.5 w-3.5" />
+              Table
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setShowPairModal(true)}
+            className="crystal-btn-emerald inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Pair Child
+          </button>
         </div>
 
-        {/* Crystal Segmented Filter Buttons & Bulk Bar */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-sky-200/60 pt-3">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 pt-3">
+          <div className="flex flex-wrap items-center gap-1.5">
             {FILTER_TABS.map((tab) => (
               <button
                 key={tab.id}
@@ -264,7 +269,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
                   setFilterTab(tab.id);
                   setPage(1);
                 }}
-                className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
+                className={`rounded-xl px-3 py-1.5 text-xs font-bold whitespace-nowrap ${
                   filterTab === tab.id ? 'crystal-btn-primary' : 'crystal-btn-ice'
                 }`}
               >
@@ -273,85 +278,86 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleSelectPage}
+            className="crystal-btn-ice inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap"
+          >
+            <CheckSquare className="h-3.5 w-3.5 text-blue-600" />
+            Select Page ({pagedDevices.length})
+          </button>
+        </div>
+
+        {checkedIds.length > 0 && (
+          <div className="crystal-chip-sky mt-3 flex flex-wrap items-center gap-1.5 rounded-2xl px-3 py-2">
+            <span className="font-mono-num mr-1 text-xs font-bold text-slate-900">
+              {checkedIds.length} selected
+            </span>
             <button
               type="button"
-              onClick={toggleSelectPage}
-              className="crystal-btn-ice inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0"
+              onClick={() => onBulkAction({ deviceIds: checkedIds, action: 'STUDY_MODE' })}
+              className="crystal-btn-primary inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold"
             >
-              <CheckSquare className="h-3.5 w-3.5 text-sky-600" />
-              Select Page ({pagedDevices.length})
+              <BookOpen className="h-3 w-3" />
+              Study
             </button>
-
-            {checkedIds.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-sky-300 bg-sky-50/90 px-2.5 py-1">
-                <span className="font-mono-num text-xs font-bold text-sky-900">
-                  {checkedIds.length} selected
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onBulkAction({ deviceIds: checkedIds, action: 'LOCK_ALL' })}
-                  className="crystal-btn-rose rounded-lg px-2.5 py-1 text-[11px] font-semibold"
-                >
-                  Lock Selected
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onBulkAction({ deviceIds: checkedIds, action: 'UNLOCK_ALL' })}
-                  className="crystal-btn-emerald rounded-lg px-2.5 py-1 text-[11px] font-semibold"
-                >
-                  Unlock
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onBulkAction({
-                      deviceIds: checkedIds,
-                      action: 'BLOCK_APP',
-                      packageName: 'com.snapchat.android',
-                    })
-                  }
-                  className="crystal-btn-amber rounded-lg px-2.5 py-1 text-[11px] font-semibold"
-                >
-                  Block Snapchat
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCheckedIds([])}
-                  className="p-1 text-slate-500 hover:text-slate-900"
-                  aria-label="Clear selected devices"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={() => onBulkAction({ deviceIds: checkedIds, action: 'LOCK_ALL' })}
+              className="crystal-btn-rose rounded-lg px-2.5 py-1 text-[11px] font-bold"
+            >
+              Lock
+            </button>
+            <button
+              type="button"
+              onClick={() => onBulkAction({ deviceIds: checkedIds, action: 'UNLOCK_ALL' })}
+              className="crystal-btn-emerald rounded-lg px-2.5 py-1 text-[11px] font-bold"
+            >
+              Unlock
+            </button>
+            <button
+              type="button"
+              onClick={() => onBulkAction({ deviceIds: checkedIds, action: 'RING_ALL' })}
+              className="crystal-btn-amber rounded-lg px-2.5 py-1 text-[11px] font-bold"
+            >
+              Ring
+            </button>
+            <button
+              type="button"
+              onClick={() => setCheckedIds([])}
+              className="ml-auto p-1 text-slate-500 hover:text-slate-900"
+              aria-label="Clear selected devices"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Devices Grid or Table */}
       {filteredDevices.length === 0 ? (
-        <div className="crystal-panel rounded-3xl p-10 text-center">
+        <div className="crystal-panel rounded-[26px] p-10 text-center">
           <p className="text-sm font-bold text-slate-900">No child devices match current filters</p>
           <p className="mt-1 text-xs text-slate-500">
             Clear your search query or switch back to All devices.
           </p>
         </div>
       ) : viewMode === 'grid' ? (
-        <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           {pagedDevices.map((device) => {
             const isSelected = device.id === selectedDeviceId;
             const isChecked = checkedIds.includes(device.id);
             const hasAlert = device.unreadAlerts > 0 || !device.insideSafeZone;
+            const safetyScore = computeSafetyScore(device);
             return (
               <div
                 key={device.id}
-                className={`crystal-tile rounded-2xl p-4 ${
+                className={`rounded-2xl p-4 ${
                   isSelected
-                    ? 'ring-2 ring-sky-500'
+                    ? 'crystal-chip-sky'
                     : hasAlert
-                      ? 'border-rose-300 bg-gradient-to-b from-white to-rose-50/75'
-                      : ''
+                      ? 'crystal-chip-rose'
+                      : 'crystal-tile'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -361,19 +367,19 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
                       checked={isChecked}
                       onChange={() => toggleCheck(device.id)}
                       aria-label={`Select ${device.childName}`}
-                      className="h-4 w-4 rounded border-sky-300 accent-sky-600"
+                      className="h-4 w-4 rounded accent-blue-600"
                     />
                     <img
                       src={device.avatarUrl}
                       alt={device.childName}
-                      className="h-10 w-10 shrink-0 rounded-xl border border-white object-cover shadow-sm"
+                      className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 object-cover shadow-xs"
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => onSelectDevice(device.id)}
-                          className="truncate text-left font-display text-sm font-bold text-slate-900 hover:text-sky-700"
+                          className="truncate text-left font-display text-sm font-extrabold text-slate-900 hover:text-blue-600"
                         >
                           {device.childName}
                         </button>
@@ -389,22 +395,35 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
                     </div>
                   </div>
 
-                  <span
-                    className={`font-mono-num inline-flex shrink-0 items-center gap-1 text-xs font-bold ${
-                      device.battery <= 20 ? 'text-rose-600' : 'text-slate-700'
-                    }`}
-                  >
-                    {device.charging ? (
-                      <BatteryCharging className="h-3.5 w-3.5 text-emerald-600" />
-                    ) : device.battery <= 20 ? (
-                      <BatteryLow className="h-3.5 w-3.5 text-rose-600" />
-                    ) : null}
-                    {device.battery}%
-                  </span>
+                  <div className="shrink-0 text-right">
+                    <span
+                      className={`font-mono-num inline-flex items-center gap-1 text-xs font-bold ${
+                        device.battery <= 20 ? 'text-rose-600' : 'text-slate-700'
+                      }`}
+                    >
+                      {device.charging ? (
+                        <BatteryCharging className="h-3.5 w-3.5 text-emerald-600" />
+                      ) : device.battery <= 20 ? (
+                        <BatteryLow className="h-3.5 w-3.5 text-rose-600" />
+                      ) : null}
+                      {device.battery}%
+                    </span>
+                    <div
+                      className={`font-mono-num text-[10px] font-bold ${
+                        safetyScore >= 80
+                          ? 'text-emerald-600'
+                          : safetyScore >= 60
+                            ? 'text-amber-600'
+                            : 'text-rose-600'
+                      }`}
+                    >
+                      Health {safetyScore}%
+                    </div>
+                  </div>
                 </div>
 
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-sky-100 pt-2.5 text-xs text-slate-600">
-                  <span className="inline-flex items-center gap-1 truncate">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5 text-xs text-slate-600">
+                  <span className="inline-flex items-center gap-1 truncate font-medium">
                     {device.online ? (
                       <Wifi className="h-3.5 w-3.5 text-emerald-600" />
                     ) : (
@@ -433,15 +452,14 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
                     onClick={() =>
                       onSendCommand(device.id, device.screenLocked ? 'UNLOCK_DEVICE' : 'LOCK_DEVICE')
                     }
-                    aria-label={`${device.screenLocked ? 'Unlock' : 'Lock'} ${device.childName}`}
-                    className={`inline-flex h-8 items-center justify-center gap-1 rounded-xl text-[11px] font-semibold ${
+                    className={`inline-flex h-8 items-center justify-center gap-1 rounded-xl text-[11px] font-bold ${
                       device.screenLocked ? 'crystal-btn-rose' : 'crystal-btn-ice'
                     }`}
                   >
                     {device.screenLocked ? (
                       <Unlock className="h-3 w-3" />
                     ) : (
-                      <Lock className="h-3 w-3 text-sky-700" />
+                      <Lock className="h-3 w-3 text-blue-600" />
                     )}
                     {device.screenLocked ? 'Unlock' : 'Lock'}
                   </button>
@@ -451,8 +469,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
                     onClick={() =>
                       onSendCommand(device.id, device.alarmRinging ? 'STOP_ALARM' : 'RING_ALARM')
                     }
-                    aria-label={`${device.alarmRinging ? 'Stop alarm' : 'Ring alarm'} for ${device.childName}`}
-                    className={`inline-flex h-8 items-center justify-center gap-1 rounded-xl text-[11px] font-semibold ${
+                    className={`inline-flex h-8 items-center justify-center gap-1 rounded-xl text-[11px] font-bold ${
                       device.alarmRinging ? 'crystal-btn-amber' : 'crystal-btn-ice'
                     }`}
                   >
@@ -467,8 +484,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onJumpToMirror(device.id)}
-                    aria-label={`Live screen mirror for ${device.childName}`}
-                    className="crystal-btn-primary inline-flex h-8 items-center justify-center gap-1 rounded-xl text-[11px] font-semibold"
+                    className="crystal-btn-primary inline-flex h-8 items-center justify-center gap-1 rounded-xl text-[11px] font-bold"
                   >
                     <MonitorPlay className="h-3 w-3" />
                     Mirror
@@ -479,95 +495,84 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
           })}
         </div>
       ) : (
-        <div className="crystal-panel overflow-hidden rounded-3xl">
+        <div className="crystal-panel overflow-hidden rounded-[26px]">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[780px] text-left text-xs">
-              <thead className="border-b border-sky-200/70 bg-sky-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
+            <table className="w-full min-w-[660px] text-left text-xs">
+              <thead className="border-b border-slate-100 bg-slate-50/90 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <tr>
-                  <th className="px-4 py-3">Select</th>
-                  <th className="px-4 py-3">Child Profile</th>
-                  <th className="px-4 py-3">Group &amp; Phone</th>
-                  <th className="px-4 py-3">Status &amp; Battery</th>
+                  <th className="px-4 py-3">Sel</th>
+                  <th className="px-4 py-3">Child</th>
+                  <th className="px-4 py-3">Health</th>
                   <th className="px-4 py-3">Location</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-sky-100">
-                {pagedDevices.map((device) => (
-                  <tr key={device.id} className="hover:bg-sky-50/60">
-                    <td className="px-4 py-2.5">
-                      <input
-                        type="checkbox"
-                        checked={checkedIds.includes(device.id)}
-                        onChange={() => toggleCheck(device.id)}
-                        aria-label={`Select row ${device.childName}`}
-                        className="h-4 w-4 rounded accent-sky-600"
-                      />
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <button
-                        type="button"
-                        onClick={() => onSelectDevice(device.id)}
-                        className="font-bold text-slate-900 hover:text-sky-700"
-                      >
-                        {device.childName}
-                      </button>
-                      <div className="font-mono-num text-[11px] text-slate-500">
-                        {device.id} · {device.deviceModel}
-                      </div>
-                    </td>
-                    <td className="px-4 py-2.5 text-slate-700">
-                      <div>{device.groupName}</div>
-                      <div className="font-mono-num text-[11px] text-slate-500">{device.phone}</div>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`inline-block h-2 w-2 rounded-full ${
-                            device.online ? 'bg-emerald-500' : 'bg-slate-400'
-                          }`}
+              <tbody className="divide-y divide-slate-100">
+                {pagedDevices.map((device) => {
+                  const safetyScore = computeSafetyScore(device);
+                  return (
+                    <tr key={device.id} className="hover:bg-blue-50/40">
+                      <td className="px-4 py-2.5">
+                        <input
+                          type="checkbox"
+                          checked={checkedIds.includes(device.id)}
+                          onChange={() => toggleCheck(device.id)}
+                          className="h-4 w-4 rounded accent-blue-600"
                         />
-                        <span className="font-medium text-slate-800">{device.networkType}</span>
-                        <span className="font-mono-num text-slate-600">{device.battery}%</span>
-                      </div>
-                      <div className="text-[11px] text-slate-500">App: {device.activeApp}</div>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <span
-                        className={`font-medium ${
-                          device.insideSafeZone ? 'text-emerald-700' : 'text-rose-600'
-                        }`}
-                      >
-                        {device.locationLabel}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5 text-right">
-                      <div className="inline-flex items-center gap-1.5">
+                      </td>
+                      <td className="px-4 py-2.5">
                         <button
                           type="button"
-                          onClick={() =>
-                            onSendCommand(
-                              device.id,
-                              device.screenLocked ? 'UNLOCK_DEVICE' : 'LOCK_DEVICE'
-                            )
-                          }
-                          aria-label={`Table lock toggle ${device.childName}`}
-                          className="crystal-btn-ice rounded-lg px-2.5 py-1 text-[11px] font-semibold"
+                          onClick={() => onSelectDevice(device.id)}
+                          className="font-extrabold text-slate-900 hover:text-blue-600"
                         >
-                          {device.screenLocked ? 'Unlock' : 'Lock'}
+                          {device.childName}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => onJumpToMirror(device.id)}
-                          aria-label={`Table mirror ${device.childName}`}
-                          className="crystal-btn-primary rounded-lg px-2.5 py-1 text-[11px] font-semibold"
+                        <div className="font-mono-num text-[11px] text-slate-500">
+                          {device.id} · {device.deviceModel}
+                        </div>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <span className="font-mono-num font-bold text-emerald-600">
+                          {safetyScore}%
+                        </span>
+                        <span className="font-mono-num text-slate-500"> · {device.battery}%</span>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <span
+                          className={`font-semibold ${
+                            device.insideSafeZone ? 'text-emerald-700' : 'text-rose-600'
+                          }`}
                         >
-                          Mirror
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          {device.locationLabel}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onSendCommand(
+                                device.id,
+                                device.screenLocked ? 'UNLOCK_DEVICE' : 'LOCK_DEVICE'
+                              )
+                            }
+                            className="crystal-btn-ice rounded-lg px-2.5 py-1 text-[11px] font-bold"
+                          >
+                            {device.screenLocked ? 'Unlock' : 'Lock'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onJumpToMirror(device.id)}
+                            className="crystal-btn-primary rounded-lg px-2.5 py-1 text-[11px] font-bold"
+                          >
+                            Mirror
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -576,8 +581,8 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="crystal-panel flex items-center justify-between rounded-2xl px-4 py-2.5 text-xs text-slate-700">
-          <span className="font-mono-num">
+        <div className="crystal-panel flex items-center justify-between rounded-2xl px-4 py-2.5 text-xs text-slate-600">
+          <span className="font-mono-num font-medium">
             Showing {(safePage - 1) * pageSize + 1}–
             {Math.min(safePage * pageSize, filteredDevices.length)} of {filteredDevices.length}
           </span>
@@ -590,7 +595,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
             >
               Prev
             </button>
-            <span className="font-mono-num font-semibold">
+            <span className="font-mono-num font-bold text-slate-900">
               {safePage} / {totalPages}
             </span>
             <button
@@ -605,18 +610,18 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
         </div>
       )}
 
-      {/* Pair Child Modal */}
+      {/* Pair Modal */}
       {showPairModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-sky-950/25 p-4 backdrop-blur-sm">
-          <div className="crystal-panel w-full max-w-md rounded-3xl p-6">
-            <div className="flex items-center justify-between border-b border-sky-200/70 pb-3">
-              <h3 className="font-display text-base font-bold text-slate-900">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+          <div className="crystal-panel w-full max-w-md rounded-[28px] p-6">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-display text-base font-extrabold text-slate-900">
                 Pair New Child Device
               </h3>
               <button
                 type="button"
                 onClick={() => setShowPairModal(false)}
-                className="text-slate-500 hover:text-slate-900"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-900"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -625,31 +630,27 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
             <form onSubmit={handlePairSubmit} className="mt-4 space-y-3.5">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  6-Digit OTP or Master Group Code (e.g. GRP-FAM101)
+                  6-Digit OTP or Master Group Code
                 </label>
                 <input
                   type="text"
                   required
                   value={pairCode}
                   onChange={(e) => setPairCode(e.target.value)}
-                  className="font-mono-num h-10 w-full rounded-xl border border-sky-200 bg-white/90 px-3 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
+                  className="crystal-input font-mono-num h-10 w-full rounded-xl px-3 text-sm font-bold"
                 />
               </div>
-
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Child Name
-                </label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Child Name</label>
                 <input
                   type="text"
                   required
                   value={pairChildName}
                   onChange={(e) => setPairChildName(e.target.value)}
                   placeholder="Kabir Malhotra"
-                  className="h-10 w-full rounded-xl border border-sky-200 bg-white/90 px-3 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
+                  className="crystal-input h-10 w-full rounded-xl px-3 text-sm"
                 />
               </div>
-
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">Phone</label>
@@ -657,7 +658,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
                     type="text"
                     value={pairPhone}
                     onChange={(e) => setPairPhone(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-sky-200 bg-white/90 px-3 text-xs text-slate-900 focus:border-sky-500 focus:outline-none"
+                    className="crystal-input h-10 w-full rounded-xl px-3 text-xs"
                   />
                 </div>
                 <div>
@@ -666,13 +667,13 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
                     type="text"
                     value={pairModel}
                     onChange={(e) => setPairModel(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-sky-200 bg-white/90 px-3 text-xs text-slate-900 focus:border-sky-500 focus:outline-none"
+                    className="crystal-input h-10 w-full rounded-xl px-3 text-xs"
                   />
                 </div>
               </div>
 
               {pairError && (
-                <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                <div className="crystal-chip-rose rounded-xl px-3 py-2 text-xs font-semibold">
                   {pairError}
                 </div>
               )}
@@ -680,7 +681,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
               <button
                 type="submit"
                 disabled={pairingBusy}
-                className="crystal-btn-primary h-10 w-full rounded-xl text-xs font-semibold disabled:opacity-60"
+                className="crystal-btn-primary h-10 w-full rounded-xl text-xs font-bold disabled:opacity-60"
               >
                 {pairingBusy ? 'Pairing...' : 'Activate & Link Child Device'}
               </button>

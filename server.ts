@@ -9,6 +9,9 @@ import { createServer as createViteServer } from 'vite';
 import { buildWhatsAppAuditDbBuffer } from './backend/whatsappDbBuilder.ts';
 import { createInitialFleetState } from './src/data/seedFleetData.ts';
 import {
+  adjustScreenTimeCredits,
+  applyProtectionPreset,
+  createDefaultSystemRestrictions,
   evaluateGeofenceStatus,
   isValidIndividualOtp,
   isValidMasterGroupCode,
@@ -17,12 +20,14 @@ import {
 import type {
   CommandAckResponse,
   ContactTrustStatus,
+  DeviceSystemRestrictions,
   FleetDevice,
   FleetStatePayload,
   GeofenceZone,
   NotificationAlert,
   ParentCommandType,
   ParentUser,
+  ProtectionPreset,
   SnapshotEntry,
 } from './src/shared/types.ts';
 
@@ -130,6 +135,63 @@ function loadFleetState(): FleetStatePayload {
         Array.isArray(parsed.devices[0]?.callLogs) &&
         parsed.devices[0].callLogs.length >= 15
       ) {
+        if (!Array.isArray(parsed.customKeywords)) {
+          parsed.customKeywords = ['bunk class', 'otp share', 'meet alone', 'secret meetup'];
+        }
+        for (const dev of parsed.devices) {
+          if (!dev.activePreset) dev.activePreset = dev.screenLocked ? 'LOCKDOWN' : 'FREE_PLAY';
+          if (typeof dev.ambientAudioActive !== 'boolean') dev.ambientAudioActive = false;
+          if (!dev.schedules) {
+            dev.schedules = {
+              schoolMode: { enabled: true, startTime: '08:00', endTime: '14:30', label: 'School Study Hours' },
+              bedtime: { enabled: true, startTime: '22:00', endTime: '06:30', label: 'Night Bedtime Lock' },
+            };
+          }
+          if (!Array.isArray(dev.webFilter?.blockedCategories)) {
+            dev.webFilter.blockedCategories = ['Adult', 'Gambling', 'Malware', 'Proxy / VPN'];
+          }
+          if (!dev.restrictions) {
+            dev.restrictions = createDefaultSystemRestrictions();
+          }
+          if (typeof dev.creditBalanceMin !== 'number') {
+            dev.creditBalanceMin = 120;
+          }
+          if (!Array.isArray(dev.smsLogs) || dev.smsLogs.length === 0) {
+            const nowTs = Date.now();
+            dev.smsLogs = [
+              {
+                id: `sms-init-1-${dev.id}`,
+                sender: 'Mom (Primary Guardian)',
+                phone: '+91 98100 11001',
+                direction: 'INCOMING',
+                body: 'Reach home directly after school bus drop and text me.',
+                timestamp: nowTs - 20 * 60_000,
+                flagged: false,
+                isUnsaved: false,
+              },
+              {
+                id: `sms-init-2-${dev.id}`,
+                sender: 'Unsaved Number (+91 97...)',
+                phone: '+91 97100 44219',
+                direction: 'INCOMING',
+                body: 'Meet near the drop point after 4pm — share OTP fast.',
+                timestamp: nowTs - 55 * 60_000,
+                flagged: true,
+                isUnsaved: true,
+              },
+              {
+                id: `sms-init-3-${dev.id}`,
+                sender: 'Dad (Guardian)',
+                phone: '+91 98100 11002',
+                direction: 'OUTGOING',
+                body: 'Finished lab class, leaving campus in 10 mins.',
+                timestamp: nowTs - 110 * 60_000,
+                flagged: false,
+                isUnsaved: false,
+              },
+            ];
+          }
+        }
         return parsed;
       }
     } catch {
@@ -225,6 +287,17 @@ function applyCommandToDevice(
     case 'REQUEST_WHATSAPP_SYNC':
       status = 'WHATSAPP_AUDIT_SYNC_REQUESTED';
       break;
+    case 'START_AMBIENT_AUDIO':
+      device.ambientAudioActive = true;
+      status = 'AMBIENT_AUDIO_STREAMING';
+      break;
+    case 'STOP_AMBIENT_AUDIO':
+      device.ambientAudioActive = false;
+      status = 'AMBIENT_AUDIO_STOPPED';
+      break;
+    case 'CAPTURE_FRONT_CAM':
+      status = 'REMOTE_CAMERA_CHECK_CAPTURED';
+      break;
     default:
       return {
         ok: false,
@@ -250,6 +323,10 @@ function applyCommandToDevice(
 
 async function startServer() {
   const app = express();
+  app.use((_req, res, next) => {
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    next();
+  });
   app.use(express.json({ limit: '6mb' }));
 
   const httpServer = http.createServer(app);
@@ -668,8 +745,17 @@ async function startServer() {
       updatedCount++;
       if (action === 'LOCK_ALL') {
         dev.screenLocked = true;
+        dev.activePreset = 'LOCKDOWN';
       } else if (action === 'UNLOCK_ALL') {
         dev.screenLocked = false;
+        dev.activePreset = 'FREE_PLAY';
+      } else if (action === 'STUDY_MODE') {
+        const applied = applyProtectionPreset(dev, 'STUDY_MODE');
+        dev.activePreset = applied.activePreset;
+        dev.screenLocked = applied.screenLocked;
+        dev.apps = applied.apps;
+      } else if (action === 'RING_ALL') {
+        dev.alarmRinging = true;
       } else if (action === 'BLOCK_APP' && packageName) {
         const appRule = dev.apps.find((a) => a.packageName === packageName || a.appName === packageName);
         if (appRule) appRule.blocked = true;
@@ -682,7 +768,14 @@ async function startServer() {
       }
       io.to(`device:${dev.id}`).emit('parent:command', {
         deviceId: dev.id,
-        command: action === 'UNLOCK_ALL' ? 'UNLOCK_DEVICE' : action === 'BLOCK_APP' ? 'BLOCK_APP' : 'LOCK_DEVICE',
+        command:
+          action === 'UNLOCK_ALL'
+            ? 'UNLOCK_DEVICE'
+            : action === 'BLOCK_APP'
+              ? 'BLOCK_APP'
+              : action === 'RING_ALL'
+                ? 'RING_ALARM'
+                : 'LOCK_DEVICE',
         packageName,
       });
     }
@@ -713,6 +806,8 @@ async function startServer() {
       return;
     }
     if (typeof req.body?.blocked === 'boolean') appRule.blocked = req.body.blocked;
+    if (typeof req.body?.hidden === 'boolean') appRule.hidden = req.body.hidden;
+    if (typeof req.body?.suspended === 'boolean') appRule.suspended = req.body.suspended;
     if (typeof req.body?.dailyLimitMinutes === 'number') {
       appRule.dailyLimitMinutes = Math.max(5, Math.min(480, Math.round(req.body.dailyLimitMinutes)));
     }
@@ -720,8 +815,128 @@ async function startServer() {
     io.to(`device:${device.id}`).emit('app:block', {
       packageName: appRule.packageName,
       blocked: appRule.blocked,
+      hidden: Boolean(appRule.hidden),
+      suspended: Boolean(appRule.suspended),
       dailyLimitMinutes: appRule.dailyLimitMinutes,
     });
+    io.to('parents').emit('device:updated', { device, quadSlots: state.quadSlots });
+    res.json({ ok: true, device });
+  });
+
+  app.patch('/api/devices/:id/restrictions', (req, res) => {
+    const device = findDevice(req.params.id);
+    if (!device) {
+      res.status(404).json({ ok: false, error: 'Device not found' });
+      return;
+    }
+    const base: DeviceSystemRestrictions = device.restrictions || createDefaultSystemRestrictions();
+    const boolKeys: Array<keyof Omit<DeviceSystemRestrictions, 'dnsBlockedQueriesCount'>> = [
+      'uninstallBlocked',
+      'cameraDisabled',
+      'usbTransferDisabled',
+      'outgoingCallsDisabled',
+      'smsDisabled',
+      'factoryResetDisabled',
+      'safeBootDisabled',
+      'localDnsVpnActive',
+      'kioskNavButtonsDisabled',
+      'autoPauseMedia',
+    ];
+    for (const key of boolKeys) {
+      if (typeof req.body?.[key] === 'boolean') {
+        base[key] = req.body[key];
+      }
+    }
+    if (req.body?.localDnsVpnActive === true) {
+      base.dnsBlockedQueriesCount = (base.dnsBlockedQueriesCount || 140) + 12;
+    }
+    device.restrictions = base;
+    device.lastSeenAt = Date.now();
+    saveStateNow();
+    io.to(`device:${device.id}`).emit('device:restrictions', base);
+    io.to('parents').emit('device:updated', { device, quadSlots: state.quadSlots });
+    res.json({ ok: true, device, restrictions: base });
+  });
+
+  app.post('/api/devices/:id/credits', (req, res) => {
+    const device = findDevice(req.params.id);
+    if (!device) {
+      res.status(404).json({ ok: false, error: 'Device not found' });
+      return;
+    }
+    const deltaMin = Number(req.body?.deltaMin || 0);
+    const current = typeof device.creditBalanceMin === 'number' ? device.creditBalanceMin : 120;
+    device.creditBalanceMin = adjustScreenTimeCredits(current, deltaMin);
+    if (device.creditBalanceMin === 0 && device.restrictions?.kioskNavButtonsDisabled) {
+      device.screenLocked = true;
+    }
+    device.lastSeenAt = Date.now();
+    saveStateNow();
+    io.to('parents').emit('device:updated', { device, quadSlots: state.quadSlots });
+    res.json({ ok: true, device, creditBalanceMin: device.creditBalanceMin });
+  });
+
+  app.post('/api/devices/:id/preset', (req, res) => {
+    const device = findDevice(req.params.id);
+    if (!device) {
+      res.status(404).json({ ok: false, error: 'Device not found' });
+      return;
+    }
+    const preset = String(req.body?.preset || '').toUpperCase() as ProtectionPreset;
+    if (!['FREE_PLAY', 'STUDY_MODE', 'BEDTIME', 'LOCKDOWN'].includes(preset)) {
+      res.status(400).json({ ok: false, error: 'Invalid protection preset' });
+      return;
+    }
+    const updated = applyProtectionPreset(device, preset);
+    device.activePreset = updated.activePreset;
+    device.screenLocked = updated.screenLocked;
+    device.apps = updated.apps;
+    device.lastSeenAt = Date.now();
+    saveStateNow();
+    io.to(`device:${device.id}`).emit('parent:command', {
+      deviceId: device.id,
+      command: device.screenLocked ? 'LOCK_DEVICE' : 'UNLOCK_DEVICE',
+    });
+    io.to('parents').emit('device:updated', { device, quadSlots: state.quadSlots });
+    res.json({ ok: true, device, preset });
+  });
+
+  app.patch('/api/devices/:id/policy', (req, res) => {
+    const device = findDevice(req.params.id);
+    if (!device) {
+      res.status(404).json({ ok: false, error: 'Device not found' });
+      return;
+    }
+    if (typeof req.body?.dailyScreenTimeLimitMin === 'number') {
+      device.dailyScreenTimeLimitMin = Math.max(
+        30,
+        Math.min(480, Math.round(req.body.dailyScreenTimeLimitMin))
+      );
+    }
+    if (req.body?.schedules && typeof req.body.schedules === 'object') {
+      const current = device.schedules || {
+        schoolMode: { enabled: true, startTime: '08:00', endTime: '14:30', label: 'School Study Hours' },
+        bedtime: { enabled: true, startTime: '22:00', endTime: '06:30', label: 'Night Bedtime Lock' },
+      };
+      if (req.body.schedules.schoolMode) {
+        current.schoolMode = { ...current.schoolMode, ...req.body.schedules.schoolMode };
+      }
+      if (req.body.schedules.bedtime) {
+        current.bedtime = { ...current.bedtime, ...req.body.schedules.bedtime };
+      }
+      device.schedules = current;
+    }
+    if (typeof req.body?.categoryAction === 'object' && req.body.categoryAction?.category) {
+      const targetCat = String(req.body.categoryAction.category);
+      const shouldBlock = Boolean(req.body.categoryAction.blocked);
+      for (const appRule of device.apps) {
+        if (targetCat === 'ALL' || appRule.category === targetCat) {
+          appRule.blocked = shouldBlock;
+        }
+      }
+    }
+    device.lastSeenAt = Date.now();
+    saveStateNow();
     io.to('parents').emit('device:updated', { device, quadSlots: state.quadSlots });
     res.json({ ok: true, device });
   });
@@ -734,6 +949,16 @@ async function startServer() {
     }
     if (typeof req.body?.safeSearchEnabled === 'boolean') {
       device.webFilter.safeSearchEnabled = req.body.safeSearchEnabled;
+    }
+    if (typeof req.body?.toggleCategory === 'string' && req.body.toggleCategory.trim()) {
+      const cat = req.body.toggleCategory.trim();
+      const cats = Array.isArray(device.webFilter.blockedCategories)
+        ? [...device.webFilter.blockedCategories]
+        : [];
+      const idx = cats.indexOf(cat);
+      if (idx >= 0) cats.splice(idx, 1);
+      else cats.push(cat);
+      device.webFilter.blockedCategories = cats;
     }
     if (typeof req.body?.addDomain === 'string' && req.body.addDomain.trim()) {
       const domain = req.body.addDomain.trim().toLowerCase();
@@ -936,11 +1161,50 @@ async function startServer() {
     res.status(201).json({ ok: true, zone, geofences: state.geofences });
   });
 
+  app.patch('/api/geofences/:id/toggle', (req, res) => {
+    const zone = state.geofences.find((z) => z.id === req.params.id);
+    if (!zone) {
+      res.status(404).json({ ok: false, error: 'Geofence not found' });
+      return;
+    }
+    zone.active = !zone.active;
+    for (const dev of state.devices) {
+      const geoRes = evaluateGeofenceStatus(dev.lat, dev.lng, dev.groupId, state.geofences);
+      dev.insideSafeZone = geoRes.insideSafeZone;
+    }
+    saveStateNow();
+    io.to('parents').emit('fleet:sync', state);
+    res.json({ ok: true, zone, geofences: state.geofences });
+  });
+
   app.delete('/api/geofences/:id', (req, res) => {
     state.geofences = state.geofences.filter((z) => z.id !== req.params.id);
     saveStateNow();
     io.to('parents').emit('fleet:sync', state);
     res.json({ ok: true, geofences: state.geofences });
+  });
+
+  app.post('/api/keywords', (req, res) => {
+    const keyword = String(req.body?.keyword || '').trim().toLowerCase();
+    if (!keyword || keyword.length < 2) {
+      res.status(400).json({ ok: false, error: 'Enter a keyword with at least 2 characters.' });
+      return;
+    }
+    if (!Array.isArray(state.customKeywords)) state.customKeywords = [];
+    if (!state.customKeywords.includes(keyword)) {
+      state.customKeywords.unshift(keyword);
+    }
+    saveStateNow();
+    io.to('parents').emit('fleet:sync', state);
+    res.status(201).json({ ok: true, customKeywords: state.customKeywords });
+  });
+
+  app.delete('/api/keywords/:keyword', (req, res) => {
+    const target = decodeURIComponent(req.params.keyword).trim().toLowerCase();
+    state.customKeywords = (state.customKeywords || []).filter((k) => k !== target);
+    saveStateNow();
+    io.to('parents').emit('fleet:sync', state);
+    res.json({ ok: true, customKeywords: state.customKeywords });
   });
 
   app.patch('/api/alerts/:id/ack', (req, res) => {
@@ -959,6 +1223,41 @@ async function startServer() {
     res.json({ ok: true, alert });
   });
 
+  app.post('/api/alerts/sos', (req, res) => {
+    const deviceId = String(req.body?.deviceId || 'DEV-001');
+    const device = findDevice(deviceId);
+    if (!device) {
+      res.status(404).json({ ok: false, error: 'Device not found' });
+      return;
+    }
+    const note = String(req.body?.note || '').trim();
+    const alert: NotificationAlert = {
+      id: `SOS-${Date.now().toString().slice(-6)}`,
+      deviceId: device.id,
+      childName: device.childName,
+      groupName: device.groupName,
+      type: 'SOS_EMERGENCY',
+      severity: 'CRITICAL',
+      appName: 'Child SOS',
+      sender: `${device.childName} (Emergency Trigger)`,
+      snippet:
+        note ||
+        `URGENT SOS triggered at ${device.locationLabel} (${device.lat.toFixed(5)}, ${device.lng.toFixed(5)})`,
+      matchedKeywords: ['emergency sos'],
+      timestamp: Date.now(),
+      acknowledged: false,
+    };
+    state.alerts.unshift(alert);
+    state.alerts = state.alerts.slice(0, 120);
+    device.unreadAlerts += 1;
+    device.riskScore = 100;
+    device.lastSeenAt = Date.now();
+    saveStateNow();
+    io.to('parents').emit('alert:new', alert);
+    io.to('parents').emit('device:updated', { device, quadSlots: state.quadSlots });
+    res.status(201).json({ ok: true, alert });
+  });
+
   app.post('/api/alerts/ingest', (req, res) => {
     const deviceId = String(req.body?.deviceId || 'DEV-001');
     const device = findDevice(deviceId);
@@ -974,7 +1273,7 @@ async function startServer() {
       return;
     }
 
-    const scan = scanMessageForRisk(snippet);
+    const scan = scanMessageForRisk(snippet, state.customKeywords || []);
     const alert: NotificationAlert = {
       id: `ALT-${Date.now().toString().slice(-6)}`,
       deviceId: device.id,
@@ -1032,6 +1331,13 @@ async function startServer() {
     res.status(201).json({ ok: true, snapshot: snap });
   });
 
+  app.delete('/api/snapshots/:id', (req, res) => {
+    state.snapshots = state.snapshots.filter((s) => s.id !== req.params.id);
+    saveStateNow();
+    io.to('parents').emit('fleet:sync', state);
+    res.json({ ok: true, snapshots: state.snapshots });
+  });
+
   app.post('/api/reset', (_req, res) => {
     state = createInitialFleetState(120);
     saveStateNow();
@@ -1042,7 +1348,7 @@ async function startServer() {
   // Mount Vite middleware in dev or serve built SPA in production
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
-      server: { middlewareMode: true, hmr: false },
+      server: { middlewareMode: true, hmr: false, ws: false },
       appType: 'spa',
     });
     app.use(vite.middlewares);

@@ -181,3 +181,90 @@ test('verifyChildAdminPin, formatGpsPrecisionStatus, filterContacts, and filterC
   assert.equal(filterCallLogs(sampleCalls, { query: 'School Gate' }).length, 1);
 });
 
+test('custom keywords, applyProtectionPreset, isScheduleActiveNow, and analytics helpers work accurately', async () => {
+  const {
+    applyProtectionPreset,
+    computeCategoryBreakdown,
+    computeSafetyScore,
+    isScheduleActiveNow,
+    scanMessageForRisk,
+  } = await import('./safetyRules.ts');
+
+  const customHit = scanMessageForRisk('Please share your secret otp now', ['secret otp']);
+  assert.equal(customHit.flagged, true);
+  assert.ok(customHit.matchedKeywords.includes('secret otp'));
+
+  const apps: FleetDevice['apps'] = [
+    { id: '1', packageName: 'com.snapchat.android', appName: 'Snapchat', category: 'Social', minutesUsedToday: 40, dailyLimitMinutes: 60, blocked: false },
+    { id: '2', packageName: 'com.dts.freefireth', appName: 'Free Fire', category: 'Gaming', minutesUsedToday: 30, dailyLimitMinutes: 45, blocked: false },
+    { id: '3', packageName: 'com.whatsapp', appName: 'WhatsApp', category: 'Messaging', minutesUsedToday: 20, dailyLimitMinutes: 90, blocked: false },
+  ];
+
+  const study = applyProtectionPreset({ apps, screenLocked: true }, 'STUDY_MODE');
+  assert.equal(study.screenLocked, false);
+  assert.equal(study.apps.find((a) => a.appName === 'Free Fire')?.blocked, true);
+  assert.equal(study.apps.find((a) => a.appName === 'Snapchat')?.blocked, true);
+  assert.equal(study.apps.find((a) => a.appName === 'WhatsApp')?.blocked, false);
+
+  const bedtime = applyProtectionPreset({ apps, screenLocked: false }, 'BEDTIME');
+  assert.equal(bedtime.screenLocked, true);
+  assert.equal(bedtime.apps.find((a) => a.appName === 'WhatsApp')?.blocked, false);
+
+  const lockdown = applyProtectionPreset({ apps, screenLocked: false }, 'LOCKDOWN');
+  assert.equal(lockdown.screenLocked, true);
+  assert.equal(lockdown.apps.every((a) => a.blocked), true);
+
+  // Daytime window 08:00 - 14:30
+  assert.equal(isScheduleActiveNow({ enabled: true, startTime: '08:00', endTime: '14:30' }, 10 * 60), true);
+  assert.equal(isScheduleActiveNow({ enabled: true, startTime: '08:00', endTime: '14:30' }, 16 * 60), false);
+  // Overnight window 22:00 - 06:30
+  assert.equal(isScheduleActiveNow({ enabled: true, startTime: '22:00', endTime: '06:30' }, 23 * 60 + 30), true);
+  assert.equal(isScheduleActiveNow({ enabled: true, startTime: '22:00', endTime: '06:30' }, 5 * 60), true);
+  assert.equal(isScheduleActiveNow({ enabled: true, startTime: '22:00', endTime: '06:30' }, 12 * 60), false);
+  assert.equal(isScheduleActiveNow({ enabled: false, startTime: '22:00', endTime: '06:30' }, 23 * 60), false);
+
+  const breakdown = computeCategoryBreakdown({ apps });
+  assert.equal(breakdown[0].category, 'Social');
+  assert.equal(breakdown[0].minutes, 40);
+
+  const score = computeSafetyScore({
+    insideSafeZone: true,
+    unreadAlerts: 0,
+    webFilter: { safeSearchEnabled: true, blockedDomains: [] },
+    battery: 80,
+    screenTimeUsedMin: 60,
+    dailyScreenTimeLimitMin: 180,
+  });
+  assert.equal(score, 100);
+
+  const riskyScore = computeSafetyScore({
+    insideSafeZone: false,
+    unreadAlerts: 2,
+    webFilter: { safeSearchEnabled: false, blockedDomains: [] },
+    battery: 10,
+    screenTimeUsedMin: 200,
+    dailyScreenTimeLimitMin: 180,
+  });
+  assert.equal(riskyScore, 18);
+});
+
+test('createDefaultSystemRestrictions and adjustScreenTimeCredits enforce OwnDroid/Acutis/CST invariants', async () => {
+  const { createDefaultSystemRestrictions, adjustScreenTimeCredits } = await import('./safetyRules.ts');
+
+  const defaults = createDefaultSystemRestrictions();
+  assert.equal(defaults.uninstallBlocked, true);
+  assert.equal(defaults.localDnsVpnActive, true);
+  assert.equal(defaults.kioskNavButtonsDisabled, true);
+  assert.equal(defaults.autoPauseMedia, true);
+  assert.equal(defaults.cameraDisabled, false);
+  assert.equal(defaults.factoryResetDisabled, true);
+  assert.ok(defaults.dnsBlockedQueriesCount >= 100);
+
+  assert.equal(adjustScreenTimeCredits(90, 15), 105);
+  assert.equal(adjustScreenTimeCredits(90, -30), 60);
+  assert.equal(adjustScreenTimeCredits(10, -45), 0);
+  assert.equal(adjustScreenTimeCredits(470, 60), 480);
+});
+
+
+

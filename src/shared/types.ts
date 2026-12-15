@@ -1,8 +1,14 @@
 export type NetworkType = '5G' | '4G' | 'Wi-Fi' | 'Offline';
 export type AlertSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
-export type AlertType = 'KEYWORD_ALERT' | 'GEOFENCE_BREACH' | 'UNKNOWN_CONTACT' | 'LOW_BATTERY';
+export type AlertType =
+  | 'KEYWORD_ALERT'
+  | 'GEOFENCE_BREACH'
+  | 'UNKNOWN_CONTACT'
+  | 'LOW_BATTERY'
+  | 'SOS_EMERGENCY';
 export type ContactTrustStatus = 'trusted' | 'watch' | 'blocked';
 export type FleetFilterTab = 'all' | 'online' | 'offline' | 'alerts' | 'low_battery';
+export type ProtectionPreset = 'FREE_PLAY' | 'STUDY_MODE' | 'BEDTIME' | 'LOCKDOWN';
 export type ParentCommandType =
   | 'LOCK_DEVICE'
   | 'UNLOCK_DEVICE'
@@ -13,7 +19,54 @@ export type ParentCommandType =
   | 'STOP_CAST'
   | 'TAKE_SCREENSHOT'
   | 'REQUEST_GPS_PING'
-  | 'REQUEST_WHATSAPP_SYNC';
+  | 'REQUEST_WHATSAPP_SYNC'
+  | 'START_AMBIENT_AUDIO'
+  | 'STOP_AMBIENT_AUDIO'
+  | 'CAPTURE_FRONT_CAM';
+
+export interface DowntimeSchedule {
+  enabled: boolean;
+  startTime: string; // HH:MM (24h)
+  endTime: string; // HH:MM (24h)
+  label: string;
+}
+
+export interface DeviceSchedules {
+  schoolMode: DowntimeSchedule;
+  bedtime: DowntimeSchedule;
+}
+
+/**
+ * OwnDroid (Device Owner) + Acutis (Local VPN/DNS) + CST (Kiosk Tamper Guard)
+ * system-level controls enforced on the child's Android device.
+ */
+export interface DeviceSystemRestrictions {
+  // OwnDroid Device Owner API restrictions
+  uninstallBlocked: boolean;
+  cameraDisabled: boolean;
+  usbTransferDisabled: boolean;
+  outgoingCallsDisabled: boolean;
+  smsDisabled: boolean;
+  factoryResetDisabled: boolean;
+  safeBootDisabled: boolean;
+  // CST Strict Screen-Time & Tamper Guard
+  kioskNavButtonsDisabled: boolean; // Disables Home/Back/Recent on lock overlay
+  autoPauseMedia: boolean;
+  // Acutis On-Device Local VPN / DNS Firewall
+  localDnsVpnActive: boolean;
+  dnsBlockedQueriesCount: number;
+}
+
+export interface SmsLogRecord {
+  id: string;
+  sender: string;
+  phone: string;
+  direction: 'INCOMING' | 'OUTGOING';
+  body: string;
+  timestamp: number;
+  flagged: boolean;
+  isUnsaved: boolean;
+}
 
 export interface ParentUser {
   id: string;
@@ -38,6 +91,8 @@ export interface AppRule {
   minutesUsedToday: number;
   dailyLimitMinutes: number;
   blocked: boolean;
+  hidden?: boolean; // OwnDroid setApplicationHidden
+  suspended?: boolean; // OwnDroid setPackagesSuspended
 }
 
 export interface ContactRecord {
@@ -102,6 +157,7 @@ export interface NotificationAlert {
 export interface WebFilterPolicy {
   safeSearchEnabled: boolean;
   blockedDomains: string[];
+  blockedCategories?: string[];
 }
 
 export interface SnapshotEntry {
@@ -139,11 +195,17 @@ export interface FleetDevice {
   screenLocked: boolean;
   alarmRinging: boolean;
   castActive: boolean;
+  ambientAudioActive?: boolean;
+  activePreset?: ProtectionPreset;
+  schedules?: DeviceSchedules;
+  restrictions?: DeviceSystemRestrictions;
+  creditBalanceMin?: number; // CST Credit-Based Daily Screen Time Bank
   dailyScreenTimeLimitMin: number;
   screenTimeUsedMin: number;
   apps: AppRule[];
   contacts: ContactRecord[];
   callLogs: CallLogRecord[];
+  smsLogs?: SmsLogRecord[]; // KidSafe SMS Logs Monitoring
   webFilter: WebFilterPolicy;
   riskScore: number;
   unreadAlerts: number;
@@ -155,7 +217,8 @@ export interface FleetStatePayload {
   geofences: GeofenceZone[];
   alerts: NotificationAlert[];
   snapshots: SnapshotEntry[];
-  quadSlots: string[]; // Up to 4 device IDs in 2x2 Quad-View
+  quadSlots: string[];
+  customKeywords?: string[];
   serverTime: number;
 }
 

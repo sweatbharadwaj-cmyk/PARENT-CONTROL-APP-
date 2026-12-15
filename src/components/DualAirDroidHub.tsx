@@ -1,52 +1,86 @@
 import React, { useMemo, useState } from 'react';
 import {
-  AlertTriangle,
   BatteryCharging,
   Bell,
   BellOff,
+  BookOpen,
+  Check,
   CheckCircle2,
   Clock,
-  Database,
+  Cloud,
+  Code2,
+  Copy,
   ExternalLink,
+  Headphones,
   Lock,
   MapPin,
   MonitorPlay,
+  Moon,
   Navigation,
   PhoneCall,
-  Pin,
   Plus,
-  Send,
   Shield,
   ShieldAlert,
+  ShieldCheck,
+  ShieldOff,
+  Siren,
   Smartphone,
+  Sparkles,
   Unlock,
   Users,
-  Wifi,
 } from 'lucide-react';
+import type { DriveBackupFile } from '../services/googleDriveService';
+import {
+  computeCategoryBreakdown,
+  computeFleetSummary,
+  computeSafetyScore,
+} from '../shared/safetyRules';
 import type {
   FleetDevice,
   NotificationAlert,
   ParentCommandType,
+  ProtectionPreset,
 } from '../shared/types';
 import { AppBrand3DIcon } from './AppBrand3DIcon';
 import { CircularProgressRing } from './CircularProgressRing';
+import { GoogleDriveVaultCard } from './GoogleDriveVaultCard';
 
 interface DualAirDroidHubProps {
+  parentName: string;
+  parentEmail: string;
+  cloudSyncLoaded: boolean;
   devices: FleetDevice[];
   alerts: NotificationAlert[];
   selectedDeviceId: string;
+  driveConnected: boolean;
+  driveFiles: DriveBackupFile[];
+  driveFolderUrl: string | null;
+  driveLoading: boolean;
+  driveSyncing: boolean;
+  driveError: string | null;
+  driveAutoSyncEnabled: boolean;
+  lastDriveSyncAt: number | null;
+  onConnectDrive: () => Promise<unknown>;
+  onRefreshDrive: () => Promise<unknown>;
+  onToggleDriveAutoSync: (enabled: boolean, activeDeviceId?: string) => Promise<unknown>;
+  onBackupDeviceToDrive: (deviceId: string, reason?: string) => Promise<unknown>;
+  onDeleteDriveBackup: (fileId: string, fileName?: string) => Promise<unknown>;
   onSelectDevice: (deviceId: string) => void;
   onNavigate: (
     section: 'dual' | 'fleet' | 'map' | 'mirror' | 'apps' | 'contacts' | 'kotlin'
   ) => void;
   onJumpToMirror: (deviceId: string) => void;
   onSendCommand: (deviceId: string, command: ParentCommandType) => Promise<unknown>;
+  onApplyPreset: (deviceId: string, preset: ProtectionPreset) => Promise<unknown>;
+  onTriggerSos: (deviceId: string, note?: string) => Promise<unknown>;
   onEmitTelemetry: (payload: {
     deviceId: string;
+    battery?: number;
+    charging?: boolean;
+    networkType?: FleetDevice['networkType'];
     lat?: number;
     lng?: number;
-    battery?: number;
-    networkType?: FleetDevice['networkType'];
+    accuracy?: number;
     activeApp?: string;
     locationLabel?: string;
   }) => void;
@@ -59,58 +93,194 @@ interface DualAirDroidHubProps {
   onToggleAppRule: (
     deviceId: string,
     appId: string,
-    patch: { blocked?: boolean }
+    patch: { blocked?: boolean; dailyLimitMinutes?: number }
   ) => Promise<unknown>;
   onAckAlert?: (alertId: string) => void;
   onOpenAlertsSheet?: () => void;
   onOpenChildPickerSheet?: () => void;
   onOpenAddChild: () => void;
   onOpenStandaloneChild: () => void;
-  onDownloadWhatsAppDb?: (
+  onDownloadWhatsAppDb: (
     deviceId: string,
     childName: string,
     mode: 'download' | 'share'
   ) => Promise<unknown>;
 }
 
-const PIN_ANDROID_PERMISSIONS = [
-  { key: 'accessibility', label: 'Accessibility Service', detail: 'App & browser supervision' },
-  { key: 'notifications', label: 'Notification Listener', detail: 'WhatsApp / Snap keyword scan' },
-  { key: 'usage', label: 'Usage Access Stats', detail: 'Daily screen time tracking' },
-  { key: 'admin', label: 'Device Admin Lock', detail: 'Anti-uninstall PIN protection' },
-  { key: 'gps', label: 'Background GPS', detail: 'School geofence tracking' },
+const PRESET_CONFIG: Array<{
+  id: ProtectionPreset;
+  label: string;
+  shortDesc: string;
+  icon: React.ComponentType<{ className?: string }>;
+  activeClass: string;
+  badgeClass: string;
+}> = [
+  {
+    id: 'FREE_PLAY',
+    label: 'Free Play',
+    shortDesc: 'Apps unlocked',
+    icon: Sparkles,
+    activeClass: 'crystal-btn-emerald',
+    badgeClass: 'airdroid-badge-emerald',
+  },
+  {
+    id: 'STUDY_MODE',
+    label: 'Study Mode',
+    shortDesc: 'Focus guard',
+    icon: BookOpen,
+    activeClass: 'crystal-btn-primary',
+    badgeClass: 'airdroid-badge-sky',
+  },
+  {
+    id: 'BEDTIME',
+    label: 'Bedtime',
+    shortDesc: 'Night lock',
+    icon: Moon,
+    activeClass: 'crystal-btn-violet',
+    badgeClass: 'airdroid-badge-violet',
+  },
+  {
+    id: 'LOCKDOWN',
+    label: 'Lockdown',
+    shortDesc: 'Lock all',
+    icon: Lock,
+    activeClass: 'crystal-btn-rose',
+    badgeClass: 'airdroid-badge-rose',
+  },
 ];
 
+const CATEGORY_DOT: Record<string, string> = {
+  Social: 'bg-blue-500',
+  Messaging: 'bg-emerald-500',
+  Video: 'bg-rose-500',
+  Gaming: 'bg-amber-500',
+  Browser: 'bg-violet-500',
+};
+
 export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
+  parentName,
+  parentEmail,
+  cloudSyncLoaded,
   devices,
   alerts,
   selectedDeviceId,
-  onSelectDevice,
+  driveConnected,
+  driveFiles,
+  driveFolderUrl,
+  driveLoading,
+  driveSyncing,
+  driveError,
+  driveAutoSyncEnabled,
+  lastDriveSyncAt,
+  onConnectDrive,
+  onRefreshDrive,
+  onToggleDriveAutoSync,
+  onBackupDeviceToDrive,
+  onDeleteDriveBackup,
   onNavigate,
   onJumpToMirror,
   onSendCommand,
-  onEmitTelemetry,
-  onIngestAlert,
+  onApplyPreset,
   onToggleAppRule,
   onAckAlert,
   onOpenAlertsSheet,
   onOpenChildPickerSheet,
   onOpenAddChild,
   onOpenStandaloneChild,
-  onDownloadWhatsAppDb,
 }) => {
   const device = useMemo(
     () => devices.find((d) => d.id === selectedDeviceId) || devices[0],
     [devices, selectedDeviceId]
   );
 
-  const [blockedOverlayApp, setBlockedOverlayApp] = useState<string | null>(null);
-  const [pinLockedScreen, setPinLockedScreen] = useState(true);
-  const [testSnippet, setTestSnippet] = useState(
-    'Meet at the drop point with the package — cash only'
+  const fleetSummary = useMemo(() => computeFleetSummary(devices, alerts), [devices, alerts]);
+  const categoryBreakdown = useMemo(
+    () => (device ? computeCategoryBreakdown(device) : []),
+    [device]
   );
+  const safetyScore = useMemo(() => (device ? computeSafetyScore(device) : 100), [device]);
 
-  if (!device) return null;
+  const [presetBusy, setPresetBusy] = useState<ProtectionPreset | null>(null);
+  const [copiedChildLink, setCopiedChildLink] = useState(false);
+
+  const handleCopyChildLink = () => {
+    const url = `${window.location.origin}/?mode=child`;
+    navigator.clipboard?.writeText(url).catch(() => undefined);
+    setCopiedChildLink(true);
+    window.setTimeout(() => setCopiedChildLink(false), 2000);
+  };
+
+  // Real Empty State when signed-in Google account has 0 children linked yet
+  if (!device) {
+    return (
+      <div className="space-y-4">
+        <section className="crystal-hero rounded-[2rem] p-6">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/30 bg-white/15 backdrop-blur-md">
+                <Cloud className="h-6 w-6 text-white" />
+              </div>
+              <div className="min-w-0">
+                <h1 className="truncate font-display text-xl font-extrabold text-white">
+                  Welcome, {parentName}
+                </h1>
+                <p className="truncate text-xs font-medium text-blue-100">{parentEmail}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 rounded-2xl border border-white/25 bg-white/15 p-4 text-xs leading-relaxed text-white backdrop-blur-md">
+            {cloudSyncLoaded ? (
+              <>
+                <strong>0 Children Linked Yet.</strong> Add your first child below — it saves
+                directly to Google Cloud Firestore under <strong>{parentEmail}</strong>. Then open{' '}
+                <code className="font-mono-num font-bold">/?mode=child</code> on the child&apos;s
+                phone and sign in with the same Google email to sync live!
+              </>
+            ) : (
+              <>Syncing your Google Cloud family devices from Firestore...</>
+            )}
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={onOpenAddChild}
+              className="crystal-btn-hero-white flex h-12 items-center justify-center gap-2 rounded-2xl px-4 text-xs font-extrabold whitespace-nowrap"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              Add Your First Child
+            </button>
+            <button
+              type="button"
+              onClick={onOpenStandaloneChild}
+              className="crystal-btn-hero-glass flex h-12 items-center justify-center gap-2 rounded-2xl px-4 text-xs font-bold whitespace-nowrap"
+            >
+              <Smartphone className="h-4 w-4 shrink-0" />
+              Open Child Phone App
+            </button>
+          </div>
+        </section>
+
+        <GoogleDriveVaultCard
+          parentEmail={parentEmail}
+          driveConnected={driveConnected}
+          driveFiles={driveFiles}
+          driveFolderUrl={driveFolderUrl}
+          driveLoading={driveLoading}
+          driveSyncing={driveSyncing}
+          driveError={driveError}
+          driveAutoSyncEnabled={driveAutoSyncEnabled}
+          lastDriveSyncAt={lastDriveSyncAt}
+          onConnectDrive={onConnectDrive}
+          onRefresh={onRefreshDrive}
+          onToggleAutoSync={onToggleDriveAutoSync}
+          onBackupNow={onBackupDeviceToDrive}
+          onDeleteFile={onDeleteDriveBackup}
+        />
+      </div>
+    );
+  }
 
   const deviceAlerts = alerts.filter((a) => a.deviceId === device.id && !a.acknowledged);
   const latestUrgentAlert =
@@ -119,126 +289,150 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
     100,
     Math.round((device.screenTimeUsedMin / Math.max(1, device.dailyScreenTimeLimitMin)) * 100)
   );
+  const blockedAppsCount = device.apps.filter((a) => a.blocked).length;
+  const activePreset: ProtectionPreset =
+    device.activePreset || (device.screenLocked ? 'LOCKDOWN' : 'FREE_PLAY');
 
-  const handleChildTapApp = (appName: string, isBlocked: boolean) => {
-    if (isBlocked) {
-      setBlockedOverlayApp(appName);
-    } else {
-      onEmitTelemetry({ deviceId: device.id, activeApp: appName });
+  const handlePresetClick = async (preset: ProtectionPreset) => {
+    setPresetBusy(preset);
+    try {
+      await onApplyPreset(device.id, preset);
+    } finally {
+      setPresetBusy(null);
     }
   };
 
   return (
-    <div className="space-y-4 md:space-y-5">
-      {/* ==================== VERTICAL MOBILE NATIVE VIEW (< md) ==================== */}
-      <div className="space-y-3.5 md:hidden">
-        {/* Vertical Child Status Hero Card */}
-        <div className="rounded-3xl bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-600 p-4 text-white shadow-lg shadow-sky-500/20">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
+    <div className="space-y-4">
+      {/* 1. SIGNATURE AIRDROID ROYAL SAPPHIRE HERO CARD */}
+      <section className="crystal-hero rounded-[2rem] p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <div className="relative shrink-0">
               <img
                 src={device.avatarUrl}
                 alt={device.childName}
-                className="h-12 w-12 shrink-0 rounded-2xl border-2 border-white/80 object-cover"
+                referrerPolicy="no-referrer"
+                className="h-14 w-14 rounded-2xl border-2 border-white/85 object-cover shadow-md"
               />
-              <div className="min-w-0">
-                <div className="truncate font-display text-base font-extrabold leading-tight">
+              <span
+                className={`absolute -right-0.5 -bottom-0.5 h-3.5 w-3.5 rounded-full border-2 border-white ${
+                  device.online ? 'bg-emerald-400' : 'bg-slate-400'
+                }`}
+              />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-baseline gap-2">
+                <h1 className="truncate font-display text-xl font-extrabold text-white">
                   {device.childName}
-                </div>
-                <div className="font-mono-num mt-0.5 truncate text-[11px] text-sky-100">
-                  {device.deviceModel} · {device.networkType} · ±{device.accuracy}m
-                </div>
+                </h1>
+                <span className="font-mono-num text-xs font-bold text-blue-100">{device.id}</span>
               </div>
-            </div>
-
-            <div className="shrink-0 text-right">
-              <div className="font-mono-num inline-flex items-center gap-1 text-sm font-extrabold">
-                <BatteryCharging className="h-4 w-4" />
-                {device.battery}%
-              </div>
-              <div className="text-[11px] font-medium text-sky-100">
-                {device.online ? 'Online Live' : 'Offline'}
+              <div className="font-mono-num mt-0.5 truncate text-xs text-blue-100">
+                {device.deviceModel} · {device.networkType} · ±{device.accuracy}m
               </div>
             </div>
           </div>
 
-          <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl bg-white/15 px-3 py-2 text-xs backdrop-blur-sm">
-            <span className="flex min-w-0 items-center gap-1.5 truncate font-medium">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-200" />
-              <span className="truncate">{device.locationLabel}</span>
-            </span>
-            <span
-              className={`shrink-0 rounded-lg px-2 py-0.5 text-[10px] font-bold ${
-                device.insideSafeZone
-                  ? 'bg-emerald-400/25 text-emerald-50'
-                  : 'bg-rose-500/80 text-white'
-              }`}
-            >
-              {device.insideSafeZone ? 'Safe Zone' : 'Breach'}
-            </span>
-          </div>
-
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={onOpenChildPickerSheet}
-              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-white/20 px-3 text-xs font-bold text-white backdrop-blur-sm active:scale-[0.98]"
-            >
-              <Users className="h-3.5 w-3.5 shrink-0" />
-              Switch Child ({devices.length})
-            </button>
-            <button
-              type="button"
-              onClick={onOpenAddChild}
-              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-white px-3 text-xs font-extrabold text-sky-700 shadow-sm active:scale-[0.98]"
-            >
-              <Plus className="h-3.5 w-3.5 shrink-0" />
-              Add Child
-            </button>
+          <div className="shrink-0 text-right">
+            <div className="font-mono-num inline-flex items-center gap-1 text-sm font-extrabold text-white">
+              <BatteryCharging className="h-4 w-4 text-emerald-300" />
+              {device.battery}%
+            </div>
+            <div className="mt-0.5 text-[11px] font-bold text-emerald-200">
+              {device.online ? 'Cloud Live' : 'Offline'}
+            </div>
           </div>
         </div>
 
-        {/* Today's Event Card with Vertical SVG Ring (NO linear horizontal bar) */}
-        <div className="crystal-panel flex items-center justify-between gap-3 rounded-3xl p-4">
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-extrabold text-slate-900">Today&apos;s Event</div>
-            <div className="font-mono-num mt-0.5 text-lg font-extrabold text-sky-700">
-              {device.screenTimeUsedMin}m{' '}
-              <span className="text-xs font-semibold text-slate-500">
-                / {device.dailyScreenTimeLimitMin}m limit
-              </span>
-            </div>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-600">
-              <span>Active: {device.activeApp}</span>
-              <span aria-hidden="true">·</span>
-              <button
-                type="button"
-                onClick={onOpenAlertsSheet}
-                className="font-bold text-rose-600 underline decoration-rose-300 underline-offset-2"
-              >
-                {deviceAlerts.length} open alerts
-              </button>
-            </div>
-          </div>
-
-          <CircularProgressRing
-            percent={screenPct}
-            size={68}
-            strokeWidth={7}
-            tone={screenPct >= 90 ? 'rose' : 'sky'}
-            sublabel="used"
-          />
+        {/* Frosted Translucent Live Location Readout */}
+        <div className="mt-4 flex items-center justify-between gap-2 rounded-2xl border border-white/25 bg-white/15 px-3.5 py-2.5 text-xs backdrop-blur-md">
+          <span className="flex min-w-0 items-center gap-2 font-semibold text-white">
+            <MapPin className="h-4 w-4 shrink-0 text-emerald-300" />
+            <span className="truncate">{device.locationLabel}</span>
+          </span>
+          <span
+            className={`shrink-0 text-[11px] font-extrabold ${
+              device.insideSafeZone ? 'text-emerald-200' : 'text-rose-200'
+            }`}
+          >
+            {device.insideSafeZone ? 'Safe Zone' : 'Breach'}
+          </span>
         </div>
 
-        {/* 2x2 Primary Thumb-Zone Quick Controls */}
-        <div className="grid grid-cols-2 gap-2.5">
+        {/* Polished Dual Hero Actions */}
+        <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={onOpenChildPickerSheet}
+            className="crystal-btn-hero-glass flex h-11 items-center justify-center gap-2 rounded-2xl px-3 text-xs font-bold whitespace-nowrap"
+          >
+            <Users className="h-4 w-4 shrink-0" />
+            Switch Child ({devices.length})
+          </button>
+          <button
+            type="button"
+            onClick={onOpenAddChild}
+            className="crystal-btn-hero-white flex h-11 items-center justify-center gap-2 rounded-2xl px-3 text-xs font-extrabold whitespace-nowrap"
+          >
+            <Plus className="h-4 w-4 shrink-0" />
+            Add Child
+          </button>
+        </div>
+      </section>
+
+      {/* 2. SIGNATURE AIRDROID GLOSSY 3D QUICK FEATURE GRID */}
+      <section className="crystal-panel rounded-[2rem] p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display text-sm font-extrabold text-slate-900">
+            Remote Monitoring &amp; Control
+          </h2>
+          <span className="text-[11px] font-semibold text-slate-500">
+            Synced via {parentEmail}
+          </span>
+        </div>
+
+        <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
           <button
             type="button"
             onClick={() => onJumpToMirror(device.id)}
-            className="crystal-btn-primary flex min-h-[52px] items-center justify-center gap-2 rounded-2xl px-3 text-xs font-bold"
+            className="crystal-tile flex flex-col items-start gap-2.5 rounded-2xl p-3.5 text-left"
           >
-            <MonitorPlay className="h-4 w-4 shrink-0" />
-            Screen Mirror
+            <div className="airdroid-badge-sky flex h-11 w-11 items-center justify-center rounded-2xl">
+              <MonitorPlay className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-xs font-extrabold text-slate-900">Screen Mirroring</div>
+              <div className="mt-0.5 text-[11px] text-slate-500">Watch phone live</div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('map')}
+            className="crystal-tile flex flex-col items-start gap-2.5 rounded-2xl p-3.5 text-left"
+          >
+            <div className="airdroid-badge-emerald flex h-11 w-11 items-center justify-center rounded-2xl">
+              <Navigation className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-xs font-extrabold text-slate-900">Exact GPS Map</div>
+              <div className="mt-0.5 text-[11px] text-slate-500">±{device.accuracy}m geofence</div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('contacts')}
+            className="crystal-tile flex flex-col items-start gap-2.5 rounded-2xl p-3.5 text-left"
+          >
+            <div className="airdroid-badge-indigo flex h-11 w-11 items-center justify-center rounded-2xl">
+              <PhoneCall className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-xs font-extrabold text-slate-900">Calls &amp; SMS Logs</div>
+              <div className="mt-0.5 text-[11px] text-slate-500">KidSafe &amp; audit</div>
+            </div>
           </button>
 
           <button
@@ -246,17 +440,50 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
             onClick={() =>
               onSendCommand(device.id, device.screenLocked ? 'UNLOCK_DEVICE' : 'LOCK_DEVICE')
             }
-            aria-label={`Parent phone lock toggle ${device.childName}`}
-            className={`${
-              device.screenLocked ? 'crystal-btn-emerald' : 'crystal-btn-rose'
-            } flex min-h-[52px] items-center justify-center gap-2 rounded-2xl px-3 text-xs font-bold`}
+            className={`flex flex-col items-start gap-2.5 rounded-2xl p-3.5 text-left transition ${
+              device.screenLocked ? 'crystal-chip-rose' : 'crystal-tile'
+            }`}
           >
-            {device.screenLocked ? (
-              <Unlock className="h-4 w-4 shrink-0" />
-            ) : (
-              <Lock className="h-4 w-4 shrink-0" />
-            )}
-            {device.screenLocked ? 'Unlock Phone' : 'Lock Phone'}
+            <div
+              className={`${
+                device.screenLocked ? 'airdroid-badge-emerald' : 'airdroid-badge-rose'
+              } flex h-11 w-11 items-center justify-center rounded-2xl`}
+            >
+              {device.screenLocked ? <Unlock className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
+            </div>
+            <div>
+              <div className="text-xs font-extrabold text-slate-900">
+                {device.screenLocked ? 'Unlock Phone' : 'Lock Phone'}
+              </div>
+              <div className="mt-0.5 text-[11px] text-slate-500">
+                {device.screenLocked ? 'Device locked now' : 'Instant remote lock'}
+              </div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              onSendCommand(
+                device.id,
+                device.ambientAudioActive ? 'STOP_AMBIENT_AUDIO' : 'START_AMBIENT_AUDIO'
+              )
+            }
+            className={`flex flex-col items-start gap-2.5 rounded-2xl p-3.5 text-left transition ${
+              device.ambientAudioActive ? 'crystal-chip-violet' : 'crystal-tile'
+            }`}
+          >
+            <div className="airdroid-badge-violet flex h-11 w-11 items-center justify-center rounded-2xl">
+              <Headphones className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-xs font-extrabold text-slate-900">
+                {device.ambientAudioActive ? 'Stop Listen' : 'One-Way Audio'}
+              </div>
+              <div className="mt-0.5 text-[11px] text-slate-500">
+                {device.ambientAudioActive ? 'Mic stream live' : 'Listen surroundings'}
+              </div>
+            </div>
           </button>
 
           <button
@@ -264,764 +491,391 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
             onClick={() =>
               onSendCommand(device.id, device.alarmRinging ? 'STOP_ALARM' : 'RING_ALARM')
             }
-            className={`${
-              device.alarmRinging ? 'crystal-btn-amber' : 'crystal-btn-ice'
-            } flex min-h-[48px] items-center justify-center gap-2 rounded-2xl px-3 text-xs font-bold`}
-          >
-            {device.alarmRinging ? (
-              <BellOff className="h-4 w-4 shrink-0" />
-            ) : (
-              <Bell className="h-4 w-4 shrink-0 text-amber-600" />
-            )}
-            {device.alarmRinging ? 'Silence Alarm' : 'Ring Device'}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('map')}
-            className="crystal-btn-emerald flex min-h-[48px] items-center justify-center gap-2 rounded-2xl px-3 text-xs font-bold"
-          >
-            <Navigation className="h-4 w-4 shrink-0" />
-            Exact GPS
-          </button>
-        </div>
-
-        {/* Urgent Social / Geofence Alert Preview on Mobile Home */}
-        {latestUrgentAlert && (
-          <div
-            className={`rounded-3xl border p-3.5 ${
-              latestUrgentAlert.severity === 'CRITICAL'
-                ? 'crystal-chip-rose'
-                : 'crystal-chip-amber'
+            className={`flex flex-col items-start gap-2.5 rounded-2xl p-3.5 text-left transition ${
+              device.alarmRinging ? 'crystal-chip-amber' : 'crystal-tile'
             }`}
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <AppBrand3DIcon appName={latestUrgentAlert.appName} size="sm" />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
-                    <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-rose-600" />
-                    <span className="truncate">{latestUrgentAlert.childName}</span>
-                  </div>
-                  <div className="text-[11px] font-semibold text-slate-600">
-                    {latestUrgentAlert.appName} · {latestUrgentAlert.severity}
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={onOpenAlertsSheet}
-                className="crystal-btn-ice shrink-0 rounded-xl px-2.5 py-1 text-[11px] font-bold text-sky-800"
-              >
-                All Alerts
-              </button>
-            </div>
-
-            <p className="mt-2 text-xs leading-relaxed text-slate-800">
-              {latestUrgentAlert.snippet}
-            </p>
-
-            <div className="mt-2.5 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onJumpToMirror(latestUrgentAlert.deviceId)}
-                className="crystal-btn-primary inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold"
-              >
-                <MonitorPlay className="h-3.5 w-3.5" />
-                Jump to Screen
-              </button>
-              {!latestUrgentAlert.acknowledged && onAckAlert && (
-                <button
-                  type="button"
-                  onClick={() => onAckAlert(latestUrgentAlert.id)}
-                  className="crystal-btn-ice inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl px-3 text-xs font-semibold"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                  Ack
-                </button>
+            <div className="airdroid-badge-amber flex h-11 w-11 items-center justify-center rounded-2xl">
+              {device.alarmRinging ? (
+                <BellOff className="h-5 w-5" />
+              ) : (
+                <Bell className="h-5 w-5" />
               )}
             </div>
-          </div>
-        )}
+            <div>
+              <div className="text-xs font-extrabold text-slate-900">
+                {device.alarmRinging ? 'Silence Alarm' : 'Ring Device'}
+              </div>
+              <div className="mt-0.5 text-[11px] text-slate-500">
+                {device.alarmRinging ? 'Siren ringing now' : 'Find child phone'}
+              </div>
+            </div>
+          </button>
+        </div>
+      </section>
 
-        {/* Quick App Controls (Vertical Mobile List with 3D Icons & Circular Usage Rings) */}
-        <div className="crystal-panel rounded-3xl p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-display text-sm font-extrabold text-slate-900">
-              Quick App Blocker
-            </h2>
+      {/* 3. REAL GOOGLE DRIVE AUTO-BACKUP VAULT */}
+      <GoogleDriveVaultCard
+        parentEmail={parentEmail}
+        activeChildName={device.childName}
+        activeChildId={device.id}
+        driveConnected={driveConnected}
+        driveFiles={driveFiles}
+        driveFolderUrl={driveFolderUrl}
+        driveLoading={driveLoading}
+        driveSyncing={driveSyncing}
+        driveError={driveError}
+        driveAutoSyncEnabled={driveAutoSyncEnabled}
+        lastDriveSyncAt={lastDriveSyncAt}
+        onConnectDrive={onConnectDrive}
+        onRefresh={onRefreshDrive}
+        onToggleAutoSync={onToggleDriveAutoSync}
+        onBackupNow={onBackupDeviceToDrive}
+        onDeleteFile={onDeleteDriveBackup}
+      />
+
+      {/* 4. INSTANT PROTECTION MODE SELECTOR */}
+      <section className="crystal-panel rounded-[2rem] p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display text-sm font-extrabold text-slate-900">
+            Instant Protection Mode
+          </h2>
+          <span className="font-mono-num text-[11px] font-semibold text-slate-500">
+            {blockedAppsCount}/{device.apps.length} blocked ·{' '}
+            {device.screenLocked ? 'Locked' : 'Unlocked'}
+          </span>
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          {PRESET_CONFIG.map((preset) => {
+            const Icon = preset.icon;
+            const isActive = activePreset === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                disabled={presetBusy !== null}
+                onClick={() => handlePresetClick(preset.id)}
+                className={`flex flex-col items-start rounded-2xl p-3.5 text-left transition ${
+                  isActive ? preset.activeClass : 'crystal-tile text-slate-900'
+                }`}
+              >
+                <div
+                  className={`flex h-8 w-8 items-center justify-center rounded-xl ${
+                    isActive ? 'bg-white/20 text-white' : preset.badgeClass
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                </div>
+                <span className="mt-2.5 text-xs font-extrabold whitespace-nowrap">
+                  {preset.label}
+                </span>
+                <span
+                  className={`mt-0.5 text-[11px] ${
+                    isActive ? 'text-white/90' : 'text-slate-500'
+                  }`}
+                >
+                  {preset.shortDesc}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 5. THREE CRISP CIRCULAR TELEMETRY GAUGES */}
+      <section className="grid grid-cols-3 gap-2.5 sm:gap-3">
+        <div className="crystal-panel flex flex-col items-center justify-center rounded-3xl px-2.5 py-4 text-center">
+          <CircularProgressRing
+            percent={safetyScore}
+            size={62}
+            strokeWidth={6}
+            tone={safetyScore >= 75 ? 'emerald' : safetyScore >= 50 ? 'amber' : 'rose'}
+            sublabel="score"
+          />
+          <div className="mt-2.5 text-xs font-extrabold text-slate-900">Safety Health</div>
+          <div className="font-mono-num mt-0.5 text-[10px] font-semibold text-slate-500">
+            {deviceAlerts.length} open alerts
+          </div>
+        </div>
+
+        <div className="crystal-panel flex flex-col items-center justify-center rounded-3xl px-2.5 py-4 text-center">
+          <CircularProgressRing
+            percent={screenPct}
+            size={62}
+            strokeWidth={6}
+            tone={screenPct >= 90 ? 'rose' : 'sky'}
+            sublabel="quota"
+          />
+          <div className="mt-2.5 text-xs font-extrabold text-slate-900">Screen Time</div>
+          <div className="font-mono-num mt-0.5 text-[10px] font-semibold text-slate-500">
+            {device.screenTimeUsedMin}m / {device.dailyScreenTimeLimitMin}m
+          </div>
+        </div>
+
+        <div className="crystal-panel flex flex-col items-center justify-center rounded-3xl px-2.5 py-4 text-center">
+          <CircularProgressRing
+            percent={device.battery}
+            size={62}
+            strokeWidth={6}
+            tone={device.battery <= 20 ? 'rose' : 'emerald'}
+            sublabel={device.charging ? 'chg' : 'batt'}
+          />
+          <div className="mt-2.5 text-xs font-extrabold text-slate-900">Device Link</div>
+          <div className="font-mono-num mt-0.5 text-[10px] font-semibold text-slate-500">
+            {device.networkType} · ±{device.accuracy}m
+          </div>
+        </div>
+      </section>
+
+      {/* 6. LATEST URGENT ALERT CARD */}
+      {latestUrgentAlert && (
+        <section
+          className={`rounded-[2rem] p-4 sm:p-5 ${
+            latestUrgentAlert.type === 'SOS_EMERGENCY' || latestUrgentAlert.severity === 'CRITICAL'
+              ? 'crystal-chip-rose'
+              : 'crystal-chip-amber'
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-3">
+              {latestUrgentAlert.type === 'SOS_EMERGENCY' ? (
+                <div className="airdroid-badge-rose flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl">
+                  <Siren className="h-5 w-5" />
+                </div>
+              ) : (
+                <AppBrand3DIcon appName={latestUrgentAlert.appName} size="sm" />
+              )}
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
+                  <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-rose-600" />
+                  <span className="truncate">{latestUrgentAlert.childName}</span>
+                </div>
+                <div className="font-mono-num text-[11px] font-semibold text-slate-600">
+                  {latestUrgentAlert.appName} · {latestUrgentAlert.severity}
+                </div>
+              </div>
+            </div>
             <button
               type="button"
-              onClick={() => onNavigate('apps')}
-              className="text-xs font-bold text-sky-700"
+              onClick={onOpenAlertsSheet}
+              className="crystal-btn-ice shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-bold whitespace-nowrap"
             >
-              All Apps
+              All Alerts ({alerts.filter((a) => !a.acknowledged).length})
             </button>
           </div>
 
-          <div className="space-y-2.5">
-            {device.apps.slice(0, 4).map((app) => {
-              const pct = Math.min(
-                100,
-                Math.round((app.minutesUsedToday / Math.max(1, app.dailyLimitMinutes)) * 100)
-              );
-              return (
-                <div
-                  key={app.id}
-                  className="crystal-tile flex items-center justify-between gap-2.5 rounded-2xl p-2.5"
-                >
-                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                    <AppBrand3DIcon appName={app.appName} size="sm" />
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-extrabold text-slate-900">
-                        {app.appName}
-                      </div>
-                      <div className="font-mono-num text-[11px] text-slate-500">
-                        {app.minutesUsedToday}m / {app.dailyLimitMinutes}m
-                      </div>
-                    </div>
-                  </div>
+          <p className="mt-2.5 text-xs font-medium leading-relaxed text-slate-800">
+            {latestUrgentAlert.snippet}
+          </p>
 
-                  <CircularProgressRing
-                    percent={pct}
-                    size={38}
-                    strokeWidth={4}
-                    tone={app.blocked || pct >= 100 ? 'rose' : 'sky'}
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onToggleAppRule(device.id, app.id, { blocked: !app.blocked })
-                    }
-                    aria-label={`Mobile quick toggle ${app.appName}`}
-                    className={`min-h-[40px] min-w-[74px] shrink-0 rounded-xl px-3 text-xs font-bold ${
-                      app.blocked ? 'crystal-btn-rose' : 'crystal-btn-emerald'
-                    }`}
-                  >
-                    {app.blocked ? 'Blocked' : 'Active'}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Quick Vertical Navigation Links for Secondary Modules */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={() => onNavigate('contacts')}
-            className="crystal-tile flex min-h-[52px] items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-left"
-          >
-            <span className="crystal-btn-ice flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
-              <PhoneCall className="h-4 w-4 text-emerald-600" />
-            </span>
-            <div className="min-w-0">
-              <div className="truncate text-xs font-bold text-slate-900">Contacts &amp; Calls</div>
-              <div className="truncate text-[10px] text-slate-500">
-                {device.contacts.length} saved · {device.callLogs.length} calls
-              </div>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenStandaloneChild}
-            className="crystal-tile flex min-h-[52px] items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-left"
-          >
-            <span className="crystal-btn-emerald flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
-              <Smartphone className="h-4 w-4" />
-            </span>
-            <div className="min-w-0">
-              <div className="truncate text-xs font-bold text-slate-900">Child Phone App</div>
-              <div className="truncate text-[10px] font-semibold text-emerald-700">
-                Open /?mode=child
-              </div>
-            </div>
-          </button>
-        </div>
-
-        {/* WhatsApp .db Monitoring & Send Card on Mobile Home */}
-        {onDownloadWhatsAppDb && (
-          <div className="crystal-panel rounded-3xl p-4">
-            <div className="flex items-center gap-3">
-              <AppBrand3DIcon appName="WhatsApp" size="sm" />
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-extrabold text-slate-900">
-                  WhatsApp Safety Audit (.db)
-                </div>
-                <div className="text-[11px] text-slate-600">
-                  Download or send SQLite .db logs from {device.childName}&apos;s phone
-                </div>
-              </div>
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="mt-3 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onJumpToMirror(latestUrgentAlert.deviceId)}
+              className="crystal-btn-primary inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-bold whitespace-nowrap"
+            >
+              <MonitorPlay className="h-3.5 w-3.5" />
+              Jump to Live Screen
+            </button>
+            {!latestUrgentAlert.acknowledged && onAckAlert && (
               <button
                 type="button"
-                onClick={() => onDownloadWhatsAppDb(device.id, device.childName, 'download')}
-                className="crystal-btn-emerald flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold"
+                onClick={() => onAckAlert(latestUrgentAlert.id)}
+                className="crystal-btn-ice inline-flex h-10 items-center justify-center gap-1.5 rounded-2xl px-3.5 text-xs font-bold whitespace-nowrap"
               >
-                <Database className="h-3.5 w-3.5 shrink-0" />
-                Download .db
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                Ack
               </button>
-              <button
-                type="button"
-                onClick={() => onDownloadWhatsAppDb(device.id, device.childName, 'share')}
-                className="crystal-btn-primary flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold"
-              >
-                <Send className="h-3.5 w-3.5 shrink-0" />
-                Send .db
-              </button>
-            </div>
+            )}
           </div>
-        )}
-      </div>
+        </section>
+      )}
 
-      {/* ==================== DESKTOP DUAL STUDIO VIEW (md+) ==================== */}
-      <div className="hidden space-y-5 md:block">
-        {/* Top AirDroid Control Header & Quick Crystal Tiles */}
-        <div className="crystal-panel rounded-3xl p-5">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-sky-200/70 pb-4">
-            <div>
-              <h1 className="font-display text-xl font-extrabold text-slate-900 sm:text-2xl">
-                AirDroid Parental Control &amp; Pin Android Studio
-              </h1>
-              <p className="mt-0.5 text-xs text-slate-600 sm:text-sm">
-                Live side-by-side preview of the Parent Mobile UI and Child Pin Android App synced via Socket.io
+      {/* 7. PARENT APP vs CHILD APP — GMAIL SYNC GUIDE */}
+      <section className="crystal-panel rounded-[2rem] p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-blue-600" />
+            <h2 className="font-display text-sm font-extrabold text-slate-900">
+              Parent App &amp; Child App — Same Gmail Sync
+            </h2>
+          </div>
+          <span className="font-mono-num text-[11px] font-bold text-blue-600">
+            {fleetSummary.online}/{fleetSummary.total} linked
+          </span>
+        </div>
+
+        <div className="mt-3.5 space-y-2.5">
+          <div className="crystal-tile flex flex-col gap-3 rounded-2xl p-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                <span className="text-xs font-extrabold text-slate-900">
+                  Child Shield App (/?mode=child · PIN 2468)
+                </span>
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                Bacche ke phone par <code className="font-mono-num font-bold text-emerald-700">/?mode=child</code>{' '}
+                kholein aur <strong>{parentEmail}</strong> se sign in karein — saare added children
+                automatically load ho jayenge.
               </p>
             </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              <select
-                aria-label="Switch active child profile"
-                value={device.id}
-                onChange={(e) => onSelectDevice(e.target.value)}
-                className="crystal-btn-ice h-10 rounded-xl pl-3 pr-8 text-xs font-semibold"
-              >
-                {devices.slice(0, 40).map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.childName} ({d.id})
-                  </option>
-                ))}
-              </select>
-
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
-                onClick={onOpenAddChild}
-                className="crystal-btn-emerald inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold whitespace-nowrap shrink-0"
+                onClick={handleCopyChildLink}
+                className="crystal-btn-ice inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold whitespace-nowrap"
               >
-                <Plus className="h-3.5 w-3.5" />
-                Add Child &amp; Child App
+                {copiedChildLink ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5 text-blue-600" />
+                )}
+                {copiedChildLink ? 'Copied' : 'Copy Link'}
               </button>
-
               <button
                 type="button"
                 onClick={onOpenStandaloneChild}
-                className="crystal-btn-ice inline-flex h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-sky-800 whitespace-nowrap shrink-0"
+                className="crystal-btn-emerald inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap"
               >
-                <ExternalLink className="h-3.5 w-3.5 text-sky-600" />
-                Separate Child App
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onNavigate('fleet')}
-                className="crystal-btn-primary inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold whitespace-nowrap shrink-0"
-              >
-                <Users className="h-3.5 w-3.5" />
-                All {devices.length} Profiles
+                <Smartphone className="h-3.5 w-3.5" />
+                Open Child App
               </button>
             </div>
           </div>
 
-          {/* 6 Crystal 3D Quick-Access Feature Tiles */}
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="crystal-tile flex flex-col gap-3 rounded-2xl p-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-violet-500" />
+                <span className="text-xs font-extrabold text-slate-900">
+                  Native Android Studio Kotlin APK (/child-android)
+                </span>
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                Real Android background service, OwnDroid Device Owner, Acutis Local VPN &amp; CST
+                kiosk lock ke liye full Kotlin source ready hai.
+              </p>
+            </div>
             <button
               type="button"
-              onClick={() => onJumpToMirror(device.id)}
-              className="crystal-tile flex flex-col items-start rounded-2xl p-3.5 text-left"
+              onClick={() => onNavigate('kotlin')}
+              className="crystal-btn-ice inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap"
             >
-              <span className="crystal-btn-primary flex h-9 w-9 items-center justify-center rounded-xl">
-                <MonitorPlay className="h-4 w-4" />
-              </span>
-              <span className="mt-2.5 text-xs font-bold text-slate-900">Screen Mirror</span>
-              <span className="text-[11px] text-slate-500">Live 2x2 Cast</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                onSendCommand(device.id, device.screenLocked ? 'UNLOCK_DEVICE' : 'LOCK_DEVICE')
-              }
-              className="crystal-tile flex flex-col items-start rounded-2xl p-3.5 text-left"
-            >
-              <span
-                className={`${
-                  device.screenLocked ? 'crystal-btn-rose' : 'crystal-btn-ice'
-                } flex h-9 w-9 items-center justify-center rounded-xl`}
-              >
-                {device.screenLocked ? (
-                  <Unlock className="h-4 w-4" />
-                ) : (
-                  <Lock className="h-4 w-4 text-sky-700" />
-                )}
-              </span>
-              <span className="mt-2.5 text-xs font-bold text-slate-900">
-                {device.screenLocked ? 'Unlock Child' : 'Lock Child'}
-              </span>
-              <span className="text-[11px] text-slate-500">Socket ACK</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                onSendCommand(device.id, device.alarmRinging ? 'STOP_ALARM' : 'RING_ALARM')
-              }
-              className="crystal-tile flex flex-col items-start rounded-2xl p-3.5 text-left"
-            >
-              <span
-                className={`${
-                  device.alarmRinging ? 'crystal-btn-amber' : 'crystal-btn-ice'
-                } flex h-9 w-9 items-center justify-center rounded-xl`}
-              >
-                {device.alarmRinging ? (
-                  <BellOff className="h-4 w-4" />
-                ) : (
-                  <Bell className="h-4 w-4 text-amber-600" />
-                )}
-              </span>
-              <span className="mt-2.5 text-xs font-bold text-slate-900">
-                {device.alarmRinging ? 'Stop Ring' : 'Ring Alarm'}
-              </span>
-              <span className="text-[11px] text-slate-500">Find Phone</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate('map')}
-              className="crystal-tile flex flex-col items-start rounded-2xl p-3.5 text-left"
-            >
-              <span className="crystal-btn-emerald flex h-9 w-9 items-center justify-center rounded-xl">
-                <Navigation className="h-4 w-4" />
-              </span>
-              <span className="mt-2.5 text-xs font-bold text-slate-900">School GPS</span>
-              <span className="text-[11px] text-slate-500">Geofences</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate('apps')}
-              className="crystal-tile flex flex-col items-start rounded-2xl p-3.5 text-left"
-            >
-              <span className="crystal-btn-ice flex h-9 w-9 items-center justify-center rounded-xl">
-                <Clock className="h-4 w-4 text-indigo-600" />
-              </span>
-              <span className="mt-2.5 text-xs font-bold text-slate-900">App Limits</span>
-              <span className="text-[11px] text-slate-500">Block &amp; Time</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate('contacts')}
-              className="crystal-tile flex flex-col items-start rounded-2xl p-3.5 text-left"
-            >
-              <span className="crystal-btn-ice flex h-9 w-9 items-center justify-center rounded-xl">
-                <PhoneCall className="h-4 w-4 text-emerald-600" />
-              </span>
-              <span className="mt-2.5 text-xs font-bold text-slate-900">Contacts</span>
-              <span className="text-[11px] text-slate-500">Call &amp; Watch</span>
+              <Code2 className="h-3.5 w-3.5 text-violet-600" />
+              Android Source
+              <ExternalLink className="h-3 w-3 text-slate-400" />
             </button>
           </div>
         </div>
+      </section>
 
-        {/* SIDE-BY-SIDE DUAL PHONE UI: AirDroid Parent App + Child Pin Android App */}
-        <div className="grid gap-6 lg:grid-cols-2">
-          {/* LEFT PHONE: AirDroid Parent App Mobile UI */}
-          <div className="crystal-panel flex flex-col items-center rounded-3xl p-5">
-            <div className="mb-3 flex w-full items-center justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="font-display text-base font-extrabold text-slate-900">
-                  1. AirDroid Parent App (Mobile UI)
-                </h2>
-                <p className="text-xs text-slate-500">
-                  What the parent sees and controls on their Android phone
-                </p>
-              </div>
-              <span className="text-xs font-semibold text-sky-700 whitespace-nowrap shrink-0">
-                Parent View
-              </span>
-            </div>
+      {/* 8. CLEAN CATEGORY BREAKDOWN TILES */}
+      <section className="crystal-panel rounded-[2rem] p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h2 className="font-display text-sm font-extrabold text-slate-900">
+              App Usage Breakdown — {device.childName}
+            </h2>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Foreground app:{' '}
+              <span className="font-bold text-blue-600">{device.activeApp}</span>
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('apps')}
+            className="crystal-btn-ice inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-bold whitespace-nowrap"
+          >
+            <Clock className="h-3.5 w-3.5 text-blue-600" />
+            Limits
+          </button>
+        </div>
 
-            <div className="crystal-phone-shell w-full max-w-[380px] overflow-hidden rounded-[2.2rem] p-4">
-              {/* Phone Status & AirDroid Header */}
-              <div className="flex items-center justify-between rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 p-3.5 text-white shadow-md">
-                <div className="flex items-center gap-2.5">
-                  <img
-                    src={device.avatarUrl}
-                    alt={device.childName}
-                    className="h-10 w-10 rounded-xl border-2 border-white/80 object-cover"
-                  />
-                  <div>
-                    <div className="text-sm font-bold leading-tight">{device.childName}</div>
-                    <div className="font-mono-num text-[11px] text-sky-100">
-                      {device.deviceModel} · {device.networkType}
-                    </div>
-                  </div>
+        <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          {categoryBreakdown.map((item) => {
+            const dot = CATEGORY_DOT[item.category] || 'bg-blue-500';
+            return (
+              <div key={item.category} className="crystal-tile rounded-2xl p-3.5">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                    <span className={`h-2 w-2 rounded-full ${dot}`} />
+                    {item.category}
+                  </span>
+                  <span className="font-mono-num text-[11px] font-bold text-slate-500">
+                    {item.percent}%
+                  </span>
                 </div>
-                <div className="text-right">
-                  <div className="font-mono-num flex items-center justify-end gap-1 text-xs font-bold">
-                    <BatteryCharging className="h-3.5 w-3.5" />
-                    {device.battery}%
-                  </div>
-                  <div className="text-[10px] text-sky-100">
-                    {device.online ? 'Online Live' : 'Offline'}
-                  </div>
+                <div className="font-mono-num mt-2 text-lg font-extrabold text-slate-900">
+                  {item.minutes}m
+                </div>
+                <div
+                  className={`mt-0.5 text-[10px] font-bold ${
+                    item.blockedCount > 0 ? 'text-rose-600' : 'text-emerald-600'
+                  }`}
+                >
+                  {item.blockedCount > 0 ? `${item.blockedCount} blocked` : 'All allowed'}
                 </div>
               </div>
+            );
+          })}
+        </div>
+      </section>
 
-              {/* Today's Event Card with Circular Ring */}
-              <div className="crystal-tile mt-3 flex items-center justify-between gap-3 rounded-2xl p-3.5">
+      {/* 9. QUICK APP BLOCKER LIST */}
+      <section className="crystal-panel rounded-[2rem] p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <h2 className="font-display text-sm font-extrabold text-slate-900">Quick App Blocker</h2>
+          <button
+            type="button"
+            onClick={() => onNavigate('apps')}
+            className="text-xs font-bold text-blue-600 transition hover:text-blue-700"
+          >
+            All Apps &amp; Schedules
+          </button>
+        </div>
+
+        <div className="mt-3 space-y-2.5">
+          {device.apps.slice(0, 5).map((app) => (
+            <div
+              key={app.id}
+              className="crystal-tile flex items-center justify-between gap-3 rounded-2xl p-3"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <AppBrand3DIcon appName={app.appName} size="sm" />
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-slate-900">Today&apos;s Event</div>
-                  <div className="font-mono-num mt-0.5 text-sm font-extrabold text-sky-700">
-                    {device.screenTimeUsedMin}m / {device.dailyScreenTimeLimitMin}m
+                  <div className="truncate text-xs font-extrabold text-slate-900">
+                    {app.appName}
                   </div>
-                  <div className="mt-1.5 text-[11px] text-slate-600">
-                    Active: {device.activeApp} · {deviceAlerts.length} alerts
+                  <div className="font-mono-num text-[11px] text-slate-500">
+                    {app.category} · {app.minutesUsedToday}m / {app.dailyLimitMinutes}m
                   </div>
                 </div>
-                <CircularProgressRing
-                  percent={screenPct}
-                  size={54}
-                  strokeWidth={6}
-                  tone={screenPct >= 90 ? 'rose' : 'sky'}
-                />
-              </div>
-
-              {/* Parent Phone Crystal Quick Controls */}
-              <div className="mt-3 grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => onJumpToMirror(device.id)}
-                  className="crystal-btn-primary flex h-11 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold"
-                >
-                  <MonitorPlay className="h-4 w-4" />
-                  Screen Mirror
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onSendCommand(device.id, device.screenLocked ? 'UNLOCK_DEVICE' : 'LOCK_DEVICE')
-                  }
-                  aria-label={`Parent phone lock toggle ${device.childName}`}
-                  className={`${
-                    device.screenLocked ? 'crystal-btn-emerald' : 'crystal-btn-rose'
-                  } flex h-11 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold`}
-                >
-                  {device.screenLocked ? (
-                    <Unlock className="h-4 w-4" />
-                  ) : (
-                    <Lock className="h-4 w-4" />
-                  )}
-                  {device.screenLocked ? 'Unlock Phone' : 'Lock Phone'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onSendCommand(device.id, device.alarmRinging ? 'STOP_ALARM' : 'RING_ALARM')
-                  }
-                  className="crystal-btn-ice flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold"
-                >
-                  <Bell className="h-3.5 w-3.5 text-amber-600" />
-                  {device.alarmRinging ? 'Silence Alarm' : 'Ring Device'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('map')}
-                  className="crystal-btn-ice flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold"
-                >
-                  <Navigation className="h-3.5 w-3.5 text-sky-600" />
-                  Locate &amp; Track
-                </button>
-              </div>
-
-              {/* Live Location & App Blocker Quick Switches */}
-              <div className="crystal-tile mt-3 rounded-2xl p-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-1.5 font-semibold text-slate-900">
-                    <MapPin className="h-3.5 w-3.5 text-emerald-600" />
-                    {device.locationLabel}
-                  </span>
-                  <span
-                    className={`text-[11px] font-bold ${
-                      device.insideSafeZone ? 'text-emerald-600' : 'text-rose-600'
-                    }`}
-                  >
-                    {device.insideSafeZone ? 'Safe Zone' : 'Breach'}
-                  </span>
-                </div>
-
-                <div className="mt-2.5 space-y-2 border-t border-sky-100 pt-2.5">
-                  {device.apps.slice(0, 4).map((app) => (
-                    <div
-                      key={app.id}
-                      className="group flex items-center justify-between gap-2 text-xs"
-                    >
-                      <div className="flex min-w-0 items-center gap-2">
-                        <AppBrand3DIcon appName={app.appName} size="sm" />
-                        <div className="min-w-0">
-                          <div className="truncate font-bold text-slate-900">{app.appName}</div>
-                          <div className="font-mono-num text-[10px] text-slate-500">
-                            {app.minutesUsedToday}m today
-                          </div>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onToggleAppRule(device.id, app.id, { blocked: !app.blocked })
-                        }
-                        aria-label={`Parent quick toggle ${app.appName}`}
-                        className={`h-8 min-w-[74px] rounded-xl px-2.5 text-[11px] font-bold transition ${
-                          app.blocked ? 'crystal-btn-rose' : 'crystal-btn-emerald'
-                        }`}
-                      >
-                        {app.blocked ? 'Blocked' : 'Active'}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* RIGHT PHONE: AirDroid Kids / Pin Android (Child Mobile UI) */}
-          <div className="crystal-panel flex flex-col items-center rounded-3xl p-5">
-            <div className="mb-3 flex w-full items-center justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="font-display text-base font-extrabold text-slate-900">
-                  2. Child Android &amp; Pin Android UI
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Live child phone screen, Pin permissions &amp; real-time lock/block enforcement
-                </p>
               </div>
               <button
                 type="button"
-                onClick={() => onNavigate('kotlin')}
-                className="crystal-btn-ice rounded-lg px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap shrink-0"
+                onClick={() => onToggleAppRule(device.id, app.id, { blocked: !app.blocked })}
+                className={`inline-flex h-10 min-w-[96px] shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold whitespace-nowrap ${
+                  app.blocked ? 'crystal-btn-emerald' : 'crystal-btn-rose'
+                }`}
               >
-                Kotlin Source
+                {app.blocked ? (
+                  <>
+                    <Shield className="h-3.5 w-3.5" />
+                    Unblock
+                  </>
+                ) : (
+                  <>
+                    <ShieldOff className="h-3.5 w-3.5" />
+                    Block
+                  </>
+                )}
               </button>
             </div>
-
-            <div className="crystal-phone-shell relative w-full max-w-[380px] overflow-hidden rounded-[2.2rem] p-4">
-              {/* Persistent Transparent Protection Banner */}
-              <div className="flex items-center gap-2.5 rounded-2xl border border-emerald-300/80 bg-gradient-to-r from-emerald-50 to-teal-50 p-3 shadow-sm">
-                <div className="crystal-btn-emerald flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
-                  <Shield className="h-4 w-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-bold text-emerald-950">
-                    Device Protected by GuardianShield
-                  </div>
-                  <div className="truncate text-[11px] text-emerald-700">
-                    AirDroid Kids Service · Pin Android Locked
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPinLockedScreen((v) => !v)}
-                  className="crystal-btn-ice inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold text-sky-800"
-                >
-                  <Pin className="h-3 w-3" />
-                  {pinLockedScreen ? 'Pinned' : 'Pin'}
-                </button>
-              </div>
-
-              {/* Alarm Ringing Banner */}
-              {device.alarmRinging && (
-                <div className="mt-2.5 flex items-center justify-between rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
-                  <span className="flex items-center gap-1.5">
-                    <Bell className="h-4 w-4 text-amber-600" />
-                    Find-Device Alarm Ringing!
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onSendCommand(device.id, 'STOP_ALARM')}
-                    className="crystal-btn-amber rounded-lg px-2.5 py-1 text-[11px]"
-                  >
-                    Silence
-                  </button>
-                </div>
-              )}
-
-              {/* Pin Android Permissions Checklist */}
-              <div className="crystal-tile mt-3 rounded-2xl p-3">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-900">
-                    Pin Android Permissions Wizard
-                  </span>
-                  <span className="font-mono-num text-[11px] font-semibold text-emerald-700">
-                    5/5 Active
-                  </span>
-                </div>
-                <div className="space-y-1.5">
-                  {PIN_ANDROID_PERMISSIONS.map((perm) => (
-                    <div
-                      key={perm.key}
-                      className="flex items-center justify-between rounded-xl bg-white/80 px-2.5 py-1.5 text-[11px]"
-                    >
-                      <div>
-                        <span className="font-semibold text-slate-800">{perm.label}</span>
-                        <span className="ml-1.5 text-slate-500">· {perm.detail}</span>
-                      </div>
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Child Installed Apps Launcher */}
-              <div className="mt-3">
-                <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold text-slate-600">
-                  <span>Child App Launcher (Tap to test block)</span>
-                  <span className="flex items-center gap-1 text-sky-700">
-                    <Wifi className="h-3 w-3" /> {device.networkType}
-                  </span>
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  {device.apps.map((app) => (
-                    <button
-                      key={app.id}
-                      type="button"
-                      onClick={() => handleChildTapApp(app.appName, app.blocked)}
-                      className={`group flex flex-col items-center justify-center rounded-2xl px-2 py-2.5 text-center text-[11px] font-semibold transition ${
-                        app.blocked ? 'crystal-chip-rose' : 'crystal-tile text-slate-800'
-                      }`}
-                    >
-                      <AppBrand3DIcon appName={app.appName} size="sm" />
-                      <span className="mt-1.5 w-full truncate font-bold text-slate-900">
-                        {app.appName}
-                      </span>
-                      <span
-                        className={`mt-0.5 text-[9px] font-bold ${
-                          app.blocked ? 'text-rose-700' : 'text-emerald-700'
-                        }`}
-                      >
-                        {app.blocked ? 'Blocked' : `${app.minutesUsedToday}m`}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Child -> Parent Live Simulator Triggers */}
-              <div className="mt-3 space-y-2 border-t border-sky-200/70 pt-3">
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onEmitTelemetry({
-                        deviceId: device.id,
-                        lat: 28.6139,
-                        lng: 77.209,
-                        locationLabel: 'Central Public School Campus',
-                      })
-                    }
-                    className="crystal-btn-emerald h-8 rounded-xl text-[11px] font-semibold"
-                  >
-                    Arrive at School
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onEmitTelemetry({
-                        deviceId: device.id,
-                        lat: 28.6365,
-                        lng: 77.2412,
-                        locationLabel: 'Old Freight Yard (Restricted)',
-                      })
-                    }
-                    className="crystal-btn-rose h-8 rounded-xl text-[11px] font-semibold"
-                  >
-                    Restricted Breach
-                  </button>
-                </div>
-                <div className="flex gap-1.5">
-                  <input
-                    type="text"
-                    value={testSnippet}
-                    onChange={(e) => setTestSnippet(e.target.value)}
-                    aria-label="Test child social message"
-                    className="h-8 flex-1 rounded-xl border border-sky-200 bg-white/90 px-2.5 text-[11px] text-slate-800 focus:border-sky-500 focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onIngestAlert({
-                        deviceId: device.id,
-                        appName: 'Snapchat',
-                        sender: 'Unknown Peer',
-                        snippet: testSnippet,
-                      })
-                    }
-                    className="crystal-btn-primary inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-[11px] font-semibold"
-                  >
-                    <Send className="h-3 w-3" />
-                    Alert
-                  </button>
-                </div>
-              </div>
-
-              {/* Remote Lock Crystal Overlay on Child Phone */}
-              {device.screenLocked && (
-                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-sky-50/95 p-6 text-center backdrop-blur-xl">
-                  <div className="crystal-btn-rose flex h-14 w-14 items-center justify-center rounded-2xl">
-                    <Lock className="h-7 w-7" />
-                  </div>
-                  <h3 className="mt-4 font-display text-lg font-extrabold text-slate-900">
-                    Device Locked by Parent
-                  </h3>
-                  <p className="mt-1.5 text-xs text-slate-600">
-                    AirDroid Kids Pin Android enforced DevicePolicyManager.lockNow() via Socket.io ACK.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => onSendCommand(device.id, 'UNLOCK_DEVICE')}
-                    className="crystal-btn-primary mt-4 rounded-xl px-4 py-2 text-xs font-semibold"
-                  >
-                    Unlock from Parent App
-                  </button>
-                </div>
-              )}
-
-              {/* Blocked App Overlay on Child Phone */}
-              {blockedOverlayApp && !device.screenLocked && (
-                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-sky-50/95 p-6 text-center backdrop-blur-xl">
-                  <div className="crystal-btn-amber flex h-12 w-12 items-center justify-center rounded-2xl">
-                    <AlertTriangle className="h-6 w-6" />
-                  </div>
-                  <h3 className="mt-3 font-display text-base font-extrabold text-slate-900">
-                    Time Limit Reached
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-600">
-                    {blockedOverlayApp} is blocked by GuardianShield Parent Policy.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setBlockedOverlayApp(null)}
-                    className="crystal-btn-primary mt-4 rounded-xl px-4 py-2 text-xs font-semibold"
-                  >
-                    Return to Home Screen
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
+          ))}
         </div>
-      </div>
+      </section>
     </div>
   );
 };

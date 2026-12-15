@@ -13,9 +13,9 @@ export const PWAInstallButton: React.FC<{ label?: string }> = ({ label = 'Instal
       <button
         type="button"
         onClick={install}
-        className="crystal-btn-ice inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0"
+        className="crystal-btn-ice inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap shrink-0"
       >
-        <Download className="h-3.5 w-3.5 text-sky-600" />
+        <Download className="h-3.5 w-3.5 text-blue-600" />
         {label}
       </button>
     );
@@ -27,16 +27,16 @@ export const PWAInstallButton: React.FC<{ label?: string }> = ({ label = 'Instal
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="crystal-btn-ice inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0"
+          className="crystal-btn-ice inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap shrink-0"
         >
-          <Download className="h-3.5 w-3.5 text-sky-600" />
+          <Download className="h-3.5 w-3.5 text-blue-600" />
           {label}
         </button>
 
         {showIOSGuide && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-sky-950/25 p-4 backdrop-blur-sm">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-sm">
             <div className="crystal-panel w-full max-w-sm rounded-3xl p-6">
-              <h3 className="font-display text-base font-bold text-slate-900">
+              <h3 className="font-display text-base font-extrabold text-slate-900">
                 Install GuardianShield on Phone
               </h3>
               <p className="mt-2 text-sm text-slate-600">
@@ -47,7 +47,7 @@ export const PWAInstallButton: React.FC<{ label?: string }> = ({ label = 'Instal
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="crystal-btn-primary mt-4 w-full min-h-[42px] rounded-xl py-2 text-sm font-semibold"
+                className="crystal-btn-primary mt-4 min-h-[44px] w-full rounded-xl py-2 text-sm font-bold"
               >
                 Done
               </button>
@@ -66,7 +66,7 @@ export const OfflineBanner: React.FC = () => {
   if (isOnline) return null;
 
   return (
-    <div className="fixed bottom-20 left-4 z-50 rounded-xl border border-amber-300 bg-amber-50/95 px-3.5 py-2 text-xs font-semibold text-amber-900 shadow-lg backdrop-blur-md md:bottom-4">
+    <div className="crystal-chip-amber fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-2xl px-4 py-2 text-xs font-bold shadow-xl backdrop-blur-xl">
       Network Offline — Showing latest synced fleet state
     </div>
   );

@@ -85,10 +85,17 @@ export function evaluateGeofenceStatus(
 }
 
 export function scanMessageForRisk(
-  text: string
+  text: string,
+  customKeywords: string[] = []
 ): { flagged: boolean; matchedKeywords: string[]; severity: AlertSeverity } {
   const lower = text.toLowerCase();
-  const matchedKeywords = HIGH_RISK_KEYWORDS.filter((kw) => lower.includes(kw));
+  const merged = Array.from(
+    new Set([
+      ...HIGH_RISK_KEYWORDS,
+      ...customKeywords.map((kw) => kw.trim().toLowerCase()).filter(Boolean),
+    ])
+  );
+  const matchedKeywords = merged.filter((kw) => lower.includes(kw));
   if (matchedKeywords.length === 0) {
     return { flagged: false, matchedKeywords: [], severity: 'LOW' };
   }
@@ -272,4 +279,119 @@ export function filterCallLogs<
     return true;
   });
 }
+
+export function applyProtectionPreset(
+  device: Pick<FleetDevice, 'apps' | 'screenLocked'>,
+  preset: 'FREE_PLAY' | 'STUDY_MODE' | 'BEDTIME' | 'LOCKDOWN'
+): {
+  activePreset: 'FREE_PLAY' | 'STUDY_MODE' | 'BEDTIME' | 'LOCKDOWN';
+  screenLocked: boolean;
+  apps: FleetDevice['apps'];
+} {
+  const apps = device.apps.map((app) => {
+    if (preset === 'STUDY_MODE') {
+      return {
+        ...app,
+        blocked: app.category === 'Gaming' || app.category === 'Social' || app.category === 'Video',
+      };
+    }
+    if (preset === 'BEDTIME') {
+      return {
+        ...app,
+        blocked: app.category !== 'Messaging',
+      };
+    }
+    if (preset === 'LOCKDOWN') {
+      return { ...app, blocked: true };
+    }
+    return { ...app, blocked: false };
+  });
+
+  const screenLocked = preset === 'BEDTIME' || preset === 'LOCKDOWN';
+  return { activePreset: preset, screenLocked, apps };
+}
+
+function parseMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map((n) => Number(n));
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return 0;
+  return ((h % 24) * 60 + (m % 60) + 1440) % 1440;
+}
+
+export function isScheduleActiveNow(
+  schedule: { enabled: boolean; startTime: string; endTime: string } | undefined,
+  currentMinutes: number
+): boolean {
+  if (!schedule || !schedule.enabled) return false;
+  const start = parseMinutes(schedule.startTime);
+  const end = parseMinutes(schedule.endTime);
+  const nowMin = ((currentMinutes % 1440) + 1440) % 1440;
+  if (start === end) return false;
+  if (start < end) {
+    return nowMin >= start && nowMin < end;
+  }
+  // Overnight window (e.g., 22:00 to 06:30)
+  return nowMin >= start || nowMin < end;
+}
+
+export function computeCategoryBreakdown(
+  device: Pick<FleetDevice, 'apps'>
+): Array<{ category: string; minutes: number; percent: number; blockedCount: number }> {
+  const map = new Map<string, { minutes: number; blockedCount: number }>();
+  let total = 0;
+  for (const app of device.apps) {
+    const prev = map.get(app.category) || { minutes: 0, blockedCount: 0 };
+    prev.minutes += app.minutesUsedToday;
+    if (app.blocked) prev.blockedCount += 1;
+    map.set(app.category, prev);
+    total += app.minutesUsedToday;
+  }
+  const safeTotal = Math.max(1, total);
+  return Array.from(map.entries())
+    .map(([category, info]) => ({
+      category,
+      minutes: info.minutes,
+      percent: Math.round((info.minutes / safeTotal) * 100),
+      blockedCount: info.blockedCount,
+    }))
+    .sort((a, b) => b.minutes - a.minutes);
+}
+
+export function computeSafetyScore(
+  device: Pick<
+    FleetDevice,
+    'insideSafeZone' | 'unreadAlerts' | 'webFilter' | 'battery' | 'screenTimeUsedMin' | 'dailyScreenTimeLimitMin'
+  >
+): number {
+  let score = 100;
+  if (!device.insideSafeZone) score -= 28;
+  score -= Math.min(30, device.unreadAlerts * 12);
+  if (!device.webFilter.safeSearchEnabled) score -= 12;
+  if (device.battery <= 15) score -= 8;
+  if (device.screenTimeUsedMin > device.dailyScreenTimeLimitMin) score -= 10;
+  return Math.max(5, Math.min(100, Math.round(score)));
+}
+
+export function createDefaultSystemRestrictions() {
+  return {
+    uninstallBlocked: true,
+    cameraDisabled: false,
+    usbTransferDisabled: true,
+    outgoingCallsDisabled: false,
+    smsDisabled: false,
+    factoryResetDisabled: true,
+    safeBootDisabled: true,
+    kioskNavButtonsDisabled: true,
+    autoPauseMedia: true,
+    localDnsVpnActive: true,
+    dnsBlockedQueriesCount: 142,
+  };
+}
+
+export function adjustScreenTimeCredits(currentMinutes: number, deltaMinutes: number): number {
+  const safeCurrent = Number.isFinite(currentMinutes) ? currentMinutes : 0;
+  const safeDelta = Number.isFinite(deltaMinutes) ? deltaMinutes : 0;
+  return Math.max(0, Math.min(480, Math.round(safeCurrent + safeDelta)));
+}
+
+
 

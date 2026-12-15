@@ -1,0 +1,306 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== GLOBAL HARDENED PRIMITIVES ====================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function parentProfileExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    // ==================== ENTITY VALIDATION BLUEPRINTS ====================
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'name', 'email', 'avatarUrl', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        isNonEmptyString(data.name, 100) &&
+        isNonEmptyString(data.email, 160) &&
+        (!('avatarUrl' in data) || isBoundedString(data.avatarUrl, 512)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChildDevice(data, userId, deviceId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'childName', 'phone', 'deviceModel',
+          'online', 'battery', 'screenLocked', 'alarmRinging',
+          'activePreset', 'dailyScreenTimeLimitMin', 'creditBalanceMin',
+          'lat', 'lng', 'accuracy', 'locationLabel', 'insideSafeZone',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'childName', 'phone', 'deviceModel',
+          'groupId', 'groupName', 'online', 'battery', 'charging',
+          'networkType', 'activeApp', 'screenLocked', 'alarmRinging',
+          'ambientAudioActive', 'activePreset', 'dailyScreenTimeLimitMin',
+          'creditBalanceMin', 'lat', 'lng', 'accuracy', 'locationLabel',
+          'insideSafeZone', 'restrictions', 'webFilter', 'schedules', 'apps',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == deviceId &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        isNonEmptyString(data.childName, 80) &&
+        isBoundedString(data.phone, 32) &&
+        isBoundedString(data.deviceModel, 80) &&
+        (!('groupId' in data) || isBoundedString(data.groupId, 64)) &&
+        (!('groupName' in data) || isBoundedString(data.groupName, 80)) &&
+        data.online is bool &&
+        data.battery is number && data.battery >= 0 && data.battery <= 100 &&
+        (!('charging' in data) || data.charging is bool) &&
+        (!('networkType' in data) || data.networkType in ['5G', '4G', 'Wi-Fi', 'Offline']) &&
+        (!('activeApp' in data) || isBoundedString(data.activeApp, 80)) &&
+        data.screenLocked is bool &&
+        data.alarmRinging is bool &&
+        (!('ambientAudioActive' in data) || data.ambientAudioActive is bool) &&
+        data.activePreset in ['FREE_PLAY', 'STUDY_MODE', 'BEDTIME', 'LOCKDOWN'] &&
+        data.dailyScreenTimeLimitMin is number && data.dailyScreenTimeLimitMin >= 15 && data.dailyScreenTimeLimitMin <= 720 &&
+        data.creditBalanceMin is number && data.creditBalanceMin >= 0 && data.creditBalanceMin <= 720 &&
+        data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+        data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+        data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 10000 &&
+        isBoundedString(data.locationLabel, 160) &&
+        data.insideSafeZone is bool &&
+        (!('restrictions' in data) || data.restrictions is map) &&
+        (!('webFilter' in data) || data.webFilter is map) &&
+        (!('schedules' in data) || data.schedules is map) &&
+        (!('apps' in data) || (data.apps is list && data.apps.size() <= 30 && (data.apps.size() == 0 || data.apps[0] is map))) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGeofence(data, userId, zoneId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'lat', 'lng', 'radiusMeters',
+          'type', 'active', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'lat', 'lng', 'radiusMeters',
+          'type', 'groupId', 'active', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == zoneId &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        isNonEmptyString(data.name, 100) &&
+        data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+        data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+        data.radiusMeters is number && data.radiusMeters >= 25 && data.radiusMeters <= 50000 &&
+        data.type in ['SAFE', 'RESTRICTED'] &&
+        (!('groupId' in data) || isBoundedString(data.groupId, 64)) &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAlert(data, userId, alertId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'deviceId', 'childName', 'appName',
+          'sender', 'snippet', 'category', 'severity', 'acknowledged',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'deviceId', 'childName', 'appName',
+          'sender', 'snippet', 'category', 'severity', 'acknowledged',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == alertId &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.deviceId) &&
+        isNonEmptyString(data.childName, 80) &&
+        isBoundedString(data.appName, 64) &&
+        isBoundedString(data.sender, 120) &&
+        isBoundedString(data.snippet, 400) &&
+        data.category in ['KEYWORD', 'GEOFENCE', 'APP_BLOCK', 'BATTERY', 'COMMAND', 'SOS'] &&
+        data.severity in ['CRITICAL', 'HIGH', 'MEDIUM', 'INFO'] &&
+        data.acknowledged is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFamilySettings(data, userId) {
+      return data.keys().hasAll(['ownerId', 'customKeywords', 'quadSlots', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'customKeywords', 'quadSlots', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.customKeywords is list &&
+        data.customKeywords.size() <= 50 &&
+        (data.customKeywords.size() == 0 || data.customKeywords[0] is string) &&
+        data.quadSlots is list &&
+        data.quadSlots.size() <= 4 &&
+        (data.quadSlots.size() == 0 || data.quadSlots[0] is string) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ==================== COLLECTION RULES ====================
+
+    // 1. Private Parent User Profile (PII isolated strictly to owner)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'avatarUrl', 'updatedAt']);
+      allow delete: if false;
+
+      // 2. Child Devices Subcollection (Master Gate: Parent Profile must exist)
+      match /devices/{deviceId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(deviceId) && parentProfileExists(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(deviceId) &&
+          isValidChildDevice(incoming(), userId, deviceId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentProfileExists(userId);
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(deviceId) &&
+          isValidChildDevice(incoming(), userId, deviceId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          parentProfileExists(userId) &&
+          (
+            // Action: Remote Command (Lock / Alarm / Ambient Audio / Preset)
+            incoming().diff(existing()).affectedKeys().hasOnly(['screenLocked', 'alarmRinging', 'ambientAudioActive', 'activePreset', 'apps', 'updatedAt']) ||
+            // Action: Telemetry & GPS Location Sync
+            incoming().diff(existing()).affectedKeys().hasOnly(['online', 'battery', 'charging', 'networkType', 'activeApp', 'lat', 'lng', 'accuracy', 'locationLabel', 'insideSafeZone', 'updatedAt']) ||
+            // Action: Policy, OwnDroid Restrictions, Acutis VPN, Schedules, CST Credits & App Rules
+            incoming().diff(existing()).affectedKeys().hasOnly(['dailyScreenTimeLimitMin', 'creditBalanceMin', 'restrictions', 'webFilter', 'schedules', 'apps', 'activePreset', 'screenLocked', 'updatedAt'])
+          );
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(deviceId) && parentProfileExists(userId);
+      }
+
+      // 3. Geofence Zones Subcollection
+      match /geofences/{zoneId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(zoneId) && parentProfileExists(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(zoneId) &&
+          isValidGeofence(incoming(), userId, zoneId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentProfileExists(userId);
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(zoneId) &&
+          isValidGeofence(incoming(), userId, zoneId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          parentProfileExists(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['active', 'name', 'radiusMeters', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(zoneId) && parentProfileExists(userId);
+      }
+
+      // 4. Live Safety Alerts & SOS Subcollection
+      match /alerts/{alertId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(alertId) && parentProfileExists(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(alertId) &&
+          isValidAlert(incoming(), userId, alertId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentProfileExists(userId);
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(alertId) &&
+          isValidAlert(incoming(), userId, alertId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          existing().acknowledged == false &&
+          incoming().acknowledged == true &&
+          parentProfileExists(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['acknowledged', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // 5. Family Settings Subcollection (Watchlist Keywords & Quad Slots)
+      match /settings/{settingId} {
+        allow get: if isOwner(userId) && isValidId(userId) && settingId == 'family' && parentProfileExists(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          settingId == 'family' &&
+          isValidFamilySettings(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentProfileExists(userId);
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          settingId == 'family' &&
+          isValidFamilySettings(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          parentProfileExists(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['customKeywords', 'quadSlots', 'updatedAt']);
+        allow delete: if false;
+      }
+    }
+  }
+}

@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Ban,
   Database,
   Download,
   MapPin,
+  MessageSquareText,
   PhoneCall,
   PhoneIncoming,
   PhoneMissed,
@@ -12,15 +14,18 @@ import {
   Search,
   Send,
   ShieldAlert,
+  Sparkles,
   UserCheck,
+  X,
 } from 'lucide-react';
-import { filterCallLogs, filterContacts } from '../shared/safetyRules';
+import { filterCallLogs, filterContacts, HIGH_RISK_KEYWORDS } from '../shared/safetyRules';
 import type { ContactTrustStatus, FleetDevice, NotificationAlert } from '../shared/types';
 import { AppBrand3DIcon } from './AppBrand3DIcon';
 
 interface ContactsCallsViewProps {
   devices: FleetDevice[];
   alerts?: NotificationAlert[];
+  customKeywords: string[];
   selectedDeviceId: string;
   onSelectDevice: (deviceId: string) => void;
   onUpdateContactTrust: (
@@ -39,6 +44,8 @@ interface ContactsCallsViewProps {
       riskNote?: string;
     }
   ) => Promise<unknown>;
+  onAddCustomKeyword: (keyword: string) => Promise<unknown>;
+  onRemoveCustomKeyword: (keyword: string) => Promise<unknown>;
   onSyncWhatsAppAudit: (deviceId: string) => Promise<unknown>;
   onDownloadWhatsAppDb: (
     deviceId: string,
@@ -50,14 +57,18 @@ interface ContactsCallsViewProps {
 export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
   devices,
   alerts = [],
+  customKeywords,
   selectedDeviceId,
   onSelectDevice,
   onUpdateContactTrust,
   onAddContactRecord,
+  onAddCustomKeyword,
+  onRemoveCustomKeyword,
   onSyncWhatsAppAudit,
   onDownloadWhatsAppDb,
 }) => {
   const [waBusy, setWaBusy] = useState(false);
+  const [activeTab, setActiveTab] = useState<'calls' | 'sms' | 'contacts'>('calls');
   const device = useMemo(
     () => devices.find((d) => d.id === selectedDeviceId) || devices[0],
     [devices, selectedDeviceId]
@@ -70,9 +81,11 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
   const [callDirection, setCallDirection] = useState<
     'ALL' | 'INCOMING' | 'OUTGOING' | 'MISSED' | 'UNSAVED'
   >('ALL');
+  const [smsFilter, setSmsFilter] = useState<'ALL' | 'FLAGGED' | 'UNSAVED'>('ALL');
   const [newName, setNewName] = useState('');
   const [newPhone, setNewPhone] = useState('');
   const [newStatus, setNewStatus] = useState<ContactTrustStatus>('watch');
+  const [keywordInput, setKeywordInput] = useState('');
 
   const filteredContacts = useMemo(
     () => (device ? filterContacts(device.contacts, { query, filter: contactFilter }) : []),
@@ -84,11 +97,39 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
     [device, query, callDirection]
   );
 
+  const filteredSms = useMemo(() => {
+    if (!device) return [];
+    const list = device.smsLogs || [];
+    const q = query.trim().toLowerCase();
+    return list.filter((sms) => {
+      if (smsFilter === 'FLAGGED' && !sms.flagged) return false;
+      if (smsFilter === 'UNSAVED' && !sms.isUnsaved) return false;
+      if (
+        q &&
+        !sms.sender.toLowerCase().includes(q) &&
+        !sms.phone.toLowerCase().includes(q) &&
+        !sms.body.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [device, query, smsFilter]);
+
   if (!device) return null;
 
   const savedCount = device.contacts.filter((c) => c.savedOnDevice !== false).length;
-  const unsavedCallCount = device.callLogs.filter((c) => c.isUnsaved).length;
+  const smsLogs = device.smsLogs || [];
+  const flaggedSmsCount = smsLogs.filter((s) => s.flagged).length;
   const blockedCount = device.contacts.filter((c) => c.trustStatus === 'blocked').length;
+
+  const waLogs = alerts.filter(
+    (a) =>
+      a.deviceId === device.id &&
+      (a.appName.toLowerCase().includes('whatsapp') ||
+        a.appName.toLowerCase().includes('telegram') ||
+        a.appName.toLowerCase().includes('snapchat'))
+  );
 
   const handleAddContact = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,9 +145,16 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
     setNewPhone('');
   };
 
+  const handleAddKeyword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (keywordInput.trim().length < 2) return;
+    await onAddCustomKeyword(keywordInput.trim());
+    setKeywordInput('');
+  };
+
   const handleExportCsv = () => {
     const rows = [
-      ['Type', 'Name', 'Phone', 'Status/Direction', 'DurationSec', 'Location', 'Time'],
+      ['Type', 'Name', 'Phone', 'Status/Direction', 'DurationOrFlag', 'LocationOrText', 'Time'],
       ...device.contacts.map((c) => [
         c.savedOnDevice === false ? 'Unsaved Contact' : 'Saved Contact',
         c.name,
@@ -125,228 +173,370 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
         l.locationLabel || device.locationLabel,
         new Date(l.timestamp).toISOString(),
       ]),
+      ...smsLogs.map((s) => [
+        'SMS Log',
+        s.sender,
+        s.phone,
+        s.direction,
+        s.flagged ? 'FLAGGED' : 'CLEAN',
+        s.body,
+        new Date(s.timestamp).toISOString(),
+      ]),
     ];
-    const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const csv = rows
+      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${device.id}-contacts-calls.csv`;
+    a.download = `${device.id}-calls-sms-contacts.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
   return (
-    <div className="space-y-5">
-      {/* Header + Device Switcher + CSV Export */}
-      <div className="crystal-panel flex flex-wrap items-center justify-between gap-3 rounded-3xl p-4">
-        <div>
-          <h2 className="font-display text-base font-extrabold text-slate-900">
-            Full Contacts Address Book &amp; Call History Audit
-          </h2>
-          <p className="text-xs text-slate-600">
-            Inspect every saved contact number, outgoing/incoming/missed calls, call location, and block suspicious callers
-          </p>
+    <div className="space-y-4">
+      {/* AirDroid Sapphire Header Banner */}
+      <section className="crystal-hero rounded-[28px] p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-base font-extrabold text-white sm:text-lg">
+              Calls, KidSafe SMS Logs &amp; WhatsApp Audit
+            </h2>
+            <p className="mt-0.5 text-xs text-blue-100">
+              Monitor incoming/outgoing calls &amp; SMS, block unknown callers, export SQLite3 WhatsApp .db
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Select child device for contacts audit"
+              value={device.id}
+              onChange={(e) => onSelectDevice(e.target.value)}
+              className="crystal-btn-hero-glass h-9 rounded-xl pl-3 pr-8 text-xs font-bold"
+            >
+              {devices.slice(0, 40).map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.childName} ({d.id})
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="crystal-btn-hero-white inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-extrabold whitespace-nowrap"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export CSV
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Select child device for contacts audit"
-            value={device.id}
-            onChange={(e) => onSelectDevice(e.target.value)}
-            className="crystal-btn-ice h-9 rounded-xl pl-3 pr-8 text-xs font-semibold"
-          >
-            {devices.slice(0, 40).map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.childName} ({d.id})
-              </option>
-            ))}
-          </select>
+        {/* 4 Frosted Glass Metric Tiles */}
+        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="rounded-2xl border border-white/25 bg-white/15 p-3 backdrop-blur-md">
+            <div className="text-[11px] font-semibold text-blue-100">Call Logs</div>
+            <div className="font-mono-num mt-1 text-xl font-extrabold text-white">
+              {device.callLogs.length}
+            </div>
+          </div>
+          <div className="rounded-2xl border border-white/25 bg-white/15 p-3 backdrop-blur-md">
+            <div className="text-[11px] font-semibold text-blue-100">KidSafe SMS</div>
+            <div className="font-mono-num mt-1 text-xl font-extrabold text-white">
+              {smsLogs.length}
+              {flaggedSmsCount > 0 && (
+                <span className="ml-1.5 text-[11px] font-bold text-amber-200">
+                  ({flaggedSmsCount} risk)
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="rounded-2xl border border-white/25 bg-white/15 p-3 backdrop-blur-md">
+            <div className="text-[11px] font-semibold text-blue-100">Saved Numbers</div>
+            <div className="font-mono-num mt-1 text-xl font-extrabold text-white">{savedCount}</div>
+          </div>
+          <div className="rounded-2xl border border-white/25 bg-white/15 p-3 backdrop-blur-md">
+            <div className="text-[11px] font-semibold text-blue-100">Blocked</div>
+            <div className="font-mono-num mt-1 text-xl font-extrabold text-white">
+              {blockedCount}
+            </div>
+          </div>
+        </div>
+      </section>
 
+      {/* Primary Segmented Switcher: Calls | SMS Logs (KidSafe) | Contacts */}
+      <section className="crystal-panel rounded-[26px] p-4 sm:p-5">
+        <div className="crystal-track grid grid-cols-3 gap-1 rounded-2xl p-1">
           <button
             type="button"
-            onClick={handleExportCsv}
-            className="crystal-btn-primary inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap shrink-0"
+            onClick={() => setActiveTab('calls')}
+            className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition whitespace-nowrap ${
+              activeTab === 'calls' ? 'crystal-btn-primary' : 'text-slate-600 hover:text-slate-900'
+            }`}
           >
-            <Download className="h-3.5 w-3.5" />
-            Export CSV
+            <PhoneCall className="h-3.5 w-3.5 shrink-0" />
+            Call Logs ({device.callLogs.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('sms')}
+            className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition whitespace-nowrap ${
+              activeTab === 'sms' ? 'crystal-btn-primary' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <MessageSquareText className="h-3.5 w-3.5 shrink-0" />
+            SMS Logs ({smsLogs.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('contacts')}
+            className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition whitespace-nowrap ${
+              activeTab === 'contacts'
+                ? 'crystal-btn-primary'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <UserCheck className="h-3.5 w-3.5 shrink-0" />
+            Contacts ({device.contacts.length})
           </button>
         </div>
-      </div>
 
-      {/* 4 Summary Metrics Strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="crystal-tile rounded-2xl p-3.5">
-          <div className="text-[11px] font-semibold text-slate-500">Saved Numbers</div>
-          <div className="font-mono-num mt-1 text-xl font-extrabold text-sky-700">{savedCount}</div>
-        </div>
-        <div className="crystal-tile rounded-2xl p-3.5">
-          <div className="text-[11px] font-semibold text-slate-500">Call Logs Tracked</div>
-          <div className="font-mono-num mt-1 text-xl font-extrabold text-emerald-700">
-            {device.callLogs.length}
-          </div>
-        </div>
-        <div className="crystal-tile rounded-2xl p-3.5">
-          <div className="text-[11px] font-semibold text-slate-500">Unsaved Callers</div>
-          <div className="font-mono-num mt-1 text-xl font-extrabold text-amber-700">
-            {unsavedCallCount}
-          </div>
-        </div>
-        <div className="crystal-tile rounded-2xl p-3.5">
-          <div className="text-[11px] font-semibold text-slate-500">Blocked Contacts</div>
-          <div className="font-mono-num mt-1 text-xl font-extrabold text-rose-600">
-            {blockedCount}
-          </div>
-        </div>
-      </div>
-
-      {/* WhatsApp Notification Audit Log & SQLite .db Export Card */}
-      {(() => {
-        const waLogs = alerts.filter(
-          (a) =>
-            a.deviceId === device.id &&
-            (a.appName.toLowerCase().includes('whatsapp') ||
-              a.appName.toLowerCase().includes('telegram') ||
-              a.appName.toLowerCase().includes('snapchat'))
-        );
-        return (
-          <div className="crystal-panel rounded-3xl p-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3">
-                <AppBrand3DIcon appName="WhatsApp" size="md" />
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-display text-sm font-extrabold text-slate-900">
-                      WhatsApp Safety Audit Database (.db)
-                    </h3>
-                    <span className="font-mono-num text-[11px] font-bold text-emerald-700">
-                      {waLogs.length} monitored logs
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-xs text-slate-600">
-                    Exports GuardianShield NotificationListener audit logs, monitored contacts &amp; call records as a real SQLite3 <code className="font-mono-num font-bold">.db</code> file (sandbox-safe).
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2 sm:flex sm:shrink-0">
-                <button
-                  type="button"
-                  disabled={waBusy}
-                  onClick={async () => {
-                    setWaBusy(true);
-                    try {
-                      await onSyncWhatsAppAudit(device.id);
-                    } finally {
-                      setWaBusy(false);
-                    }
-                  }}
-                  className="crystal-btn-ice inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold whitespace-nowrap"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 text-sky-700 ${waBusy ? 'animate-spin' : ''}`} />
-                  Sync
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDownloadWhatsAppDb(device.id, device.childName, 'download')}
-                  className="crystal-btn-emerald inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap"
-                >
-                  <Database className="h-3.5 w-3.5 shrink-0" />
-                  Download .db
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDownloadWhatsAppDb(device.id, device.childName, 'share')}
-                  className="crystal-btn-primary inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap"
-                >
-                  <Send className="h-3.5 w-3.5 shrink-0" />
-                  Send .db
-                </button>
-              </div>
-            </div>
-
-            {waLogs.length > 0 && (
-              <div className="mt-3 space-y-2 border-t border-sky-200/70 pt-3">
-                {waLogs.slice(0, 3).map((log) => (
-                  <div
-                    key={log.id}
-                    className="crystal-tile flex flex-col gap-1 rounded-2xl px-3 py-2 text-xs sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="min-w-0">
-                      <span className="font-bold text-slate-900">
-                        {log.appName} · {log.sender}
-                      </span>
-                      <span className="mx-1.5 text-slate-400">·</span>
-                      <span className="text-slate-700">{log.snippet}</span>
-                    </div>
-                    <span className="font-mono-num shrink-0 text-[10px] font-bold text-rose-600">
-                      {log.severity}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      })()}
-
-      {/* Search & Add Flagged Number Bar */}
-      <div className="crystal-panel grid gap-3 rounded-3xl p-4 lg:grid-cols-12">
-        <div className="relative lg:col-span-5">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-sky-600" />
+        {/* Search Input */}
+        <div className="relative mt-3.5">
+          <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-blue-600" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search saved name, phone number, or call location..."
-            className="h-10 w-full rounded-xl border border-sky-200 bg-white/95 pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none"
+            placeholder="Search name, phone number, SMS text, or call location..."
+            className="crystal-input h-10 w-full rounded-2xl pl-10 pr-3 text-xs"
           />
         </div>
 
-        <form onSubmit={handleAddContact} className="flex flex-wrap items-center gap-2 lg:col-span-7">
-          <input
-            type="text"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="Contact name..."
-            className="h-10 min-w-[130px] flex-1 rounded-xl border border-sky-200 bg-white/95 px-3 text-xs text-slate-900"
-          />
-          <input
-            type="text"
-            required
-            value={newPhone}
-            onChange={(e) => setNewPhone(e.target.value)}
-            placeholder="+91 98..."
-            className="font-mono-num h-10 min-w-[130px] flex-1 rounded-xl border border-sky-200 bg-white/95 px-3 text-xs text-slate-900"
-          />
-          <select
-            value={newStatus}
-            onChange={(e) => setNewStatus(e.target.value as ContactTrustStatus)}
-            className="crystal-btn-ice h-10 rounded-xl px-2.5 text-xs font-semibold"
-          >
-            <option value="watch">Watch</option>
-            <option value="blocked">Block</option>
-            <option value="trusted">Trust</option>
-          </select>
-          <button
-            type="submit"
-            className="crystal-btn-emerald inline-flex h-10 items-center gap-1 rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap shrink-0"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add / Rule
-          </button>
-        </form>
-      </div>
+        {/* TAB 1: CALL LOGS */}
+        {activeTab === 'calls' && (
+          <div className="mt-3.5">
+            <div className="flex flex-wrap gap-1.5">
+              {(['ALL', 'OUTGOING', 'INCOMING', 'MISSED', 'UNSAVED'] as const).map((dir) => (
+                <button
+                  key={dir}
+                  type="button"
+                  onClick={() => setCallDirection(dir)}
+                  className={`rounded-xl px-3 py-1.5 text-[11px] font-bold transition whitespace-nowrap ${
+                    callDirection === dir ? 'crystal-btn-primary' : 'crystal-btn-ice'
+                  }`}
+                >
+                  {dir === 'ALL'
+                    ? 'All Calls'
+                    : dir === 'UNSAVED'
+                      ? 'Unsaved'
+                      : dir.charAt(0) + dir.slice(1).toLowerCase()}
+                </button>
+              ))}
+            </div>
 
-      <div className="grid gap-4 lg:grid-cols-12">
-        {/* LEFT: Full Synced Address Book */}
-        <div className="crystal-panel rounded-3xl p-4 lg:col-span-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-200/70 pb-3">
-            <h3 className="flex items-center gap-2 font-display text-sm font-bold text-slate-900">
-              <UserCheck className="h-4 w-4 text-sky-600" />
-              Saved &amp; Unsaved Contacts ({filteredContacts.length})
-            </h3>
+            <div className="mt-3 max-h-[480px] space-y-2.5 overflow-y-auto pr-1">
+              {filteredCalls.map((call) => {
+                const alreadyBlocked = device.contacts.some(
+                  (c) => c.phone === call.phone && c.trustStatus === 'blocked'
+                );
+                return (
+                  <div
+                    key={call.id}
+                    className={`rounded-2xl p-3.5 ${
+                      call.isUnsaved ? 'crystal-chip-amber' : 'crystal-tile'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        {call.direction === 'INCOMING' ? (
+                          <PhoneIncoming className="h-4 w-4 shrink-0 text-emerald-600" />
+                        ) : call.direction === 'OUTGOING' ? (
+                          <PhoneOutgoing className="h-4 w-4 shrink-0 text-blue-600" />
+                        ) : (
+                          <PhoneMissed className="h-4 w-4 shrink-0 text-rose-600" />
+                        )}
+                        <span className="truncate text-xs font-extrabold text-slate-900">
+                          {call.displayName}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold uppercase ${
+                            call.direction === 'MISSED'
+                              ? 'text-rose-600'
+                              : call.direction === 'INCOMING'
+                                ? 'text-emerald-600'
+                                : 'text-blue-600'
+                          }`}
+                        >
+                          {call.direction}
+                        </span>
+                        {call.isUnsaved && (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-700">
+                            <ShieldAlert className="h-3 w-3" />
+                            Unsaved
+                          </span>
+                        )}
+                      </div>
+                      <span className="font-mono-num shrink-0 text-[11px] font-bold text-slate-700">
+                        {call.durationSec > 0
+                          ? `${Math.floor(call.durationSec / 60)}m ${call.durationSec % 60}s`
+                          : 'Missed'}
+                      </span>
+                    </div>
 
+                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                      <span className="font-mono-num font-semibold text-slate-700">{call.phone}</span>
+                      <span className="inline-flex items-center gap-1 font-semibold text-blue-600">
+                        <MapPin className="h-3 w-3 text-emerald-600" />
+                        {call.locationLabel || device.locationLabel}
+                      </span>
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500">
+                      <span className="font-mono-num">
+                        {call.towerOrWifi || '5G · GNSS'} ·{' '}
+                        {new Date(call.timestamp).toLocaleString([], {
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                      {call.isUnsaved && (
+                        <button
+                          type="button"
+                          disabled={alreadyBlocked}
+                          onClick={() =>
+                            onAddContactRecord(device.id, {
+                              name: call.displayName || 'Blocked Caller',
+                              phone: call.phone,
+                              trustStatus: 'blocked',
+                              category: 'Blocked',
+                              savedOnDevice: false,
+                              riskNote: 'Blocked directly from Call History audit',
+                            })
+                          }
+                          className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[10px] font-bold whitespace-nowrap ${
+                            alreadyBlocked ? 'text-rose-600 opacity-70' : 'crystal-btn-rose'
+                          }`}
+                        >
+                          <Ban className="h-3 w-3" />
+                          {alreadyBlocked ? 'Blocked' : 'Block Caller'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: KIDSAFE SMS LOGS */}
+        {activeTab === 'sms' && (
+          <div className="mt-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-1.5">
+                {(['ALL', 'FLAGGED', 'UNSAVED'] as const).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setSmsFilter(f)}
+                    className={`rounded-xl px-3 py-1.5 text-[11px] font-bold transition whitespace-nowrap ${
+                      smsFilter === f ? 'crystal-btn-primary' : 'crystal-btn-ice'
+                    }`}
+                  >
+                    {f === 'ALL' ? 'All SMS' : f === 'FLAGGED' ? 'Flagged Risk' : 'Unsaved Sender'}
+                  </button>
+                ))}
+              </div>
+              <span className="text-[11px] font-bold text-emerald-600">
+                KidSafe Real-Time SMS Monitor
+              </span>
+            </div>
+
+            <div className="mt-3 max-h-[480px] space-y-2.5 overflow-y-auto pr-1">
+              {filteredSms.length === 0 ? (
+                <div className="crystal-tile rounded-2xl p-5 text-center text-xs text-slate-500">
+                  No SMS messages match this filter.
+                </div>
+              ) : (
+                filteredSms.map((sms) => {
+                  const alreadyBlocked = device.contacts.some(
+                    (c) => c.phone === sms.phone && c.trustStatus === 'blocked'
+                  );
+                  return (
+                    <div
+                      key={sms.id}
+                      className={`rounded-2xl p-3.5 ${
+                        sms.flagged ? 'crystal-chip-rose' : 'crystal-tile'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="truncate text-xs font-extrabold text-slate-900">
+                            {sms.sender}
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold uppercase ${
+                              sms.direction === 'INCOMING' ? 'text-blue-600' : 'text-emerald-600'
+                            }`}
+                          >
+                            {sms.direction}
+                          </span>
+                          {sms.flagged && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700">
+                              <ShieldAlert className="h-3 w-3" />
+                              Risk Detected
+                            </span>
+                          )}
+                        </div>
+                        <span className="font-mono-num shrink-0 text-[10px] text-slate-500">
+                          {new Date(sms.timestamp).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      </div>
+
+                      <p className="mt-1.5 text-xs leading-relaxed text-slate-700">{sms.body}</p>
+
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono-num text-[11px] text-slate-500">{sms.phone}</span>
+                        {sms.isUnsaved && (
+                          <button
+                            type="button"
+                            disabled={alreadyBlocked}
+                            onClick={() =>
+                              onAddContactRecord(device.id, {
+                                name: sms.sender,
+                                phone: sms.phone,
+                                trustStatus: 'blocked',
+                                category: 'Blocked',
+                                savedOnDevice: false,
+                                riskNote: 'Blocked from KidSafe SMS Monitor',
+                              })
+                            }
+                            className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[10px] font-bold ${
+                              alreadyBlocked ? 'text-rose-600 opacity-70' : 'crystal-btn-rose'
+                            }`}
+                          >
+                            <Ban className="h-3 w-3" />
+                            {alreadyBlocked ? 'Sender Blocked' : 'Block Sender'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: CONTACTS */}
+        {activeTab === 'contacts' && (
+          <div className="mt-3.5">
             <div className="flex flex-wrap gap-1.5">
               {(
                 [
@@ -361,7 +551,7 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setContactFilter(tab.id)}
-                  className={`rounded-xl px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap shrink-0 ${
+                  className={`rounded-xl px-3 py-1.5 text-[11px] font-bold transition whitespace-nowrap ${
                     contactFilter === tab.id ? 'crystal-btn-primary' : 'crystal-btn-ice'
                   }`}
                 >
@@ -369,182 +559,260 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
                 </button>
               ))}
             </div>
-          </div>
 
-          <div className="mt-3 max-h-[560px] space-y-2.5 overflow-y-auto pr-1">
-            {filteredContacts.map((contact) => (
-              <div
-                key={contact.id}
-                className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 ${
-                  contact.trustStatus === 'blocked'
-                    ? 'crystal-chip-rose'
-                    : contact.trustStatus === 'watch'
-                      ? 'crystal-chip-amber'
-                      : 'crystal-tile'
-                }`}
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-bold text-slate-900">{contact.name}</span>
-                    <span
-                      className={`rounded-lg px-2 py-0.5 text-[10px] font-bold uppercase ${
-                        contact.trustStatus === 'blocked'
-                          ? 'crystal-chip-rose'
-                          : contact.trustStatus === 'watch'
-                            ? 'crystal-chip-amber'
-                            : 'crystal-chip-emerald'
-                      }`}
-                    >
-                      {contact.trustStatus}
-                    </span>
-                    <span className="text-[11px] font-semibold text-slate-500">
-                      {contact.savedOnDevice === false ? 'Unsaved' : contact.category || 'Saved'}
-                    </span>
-                  </div>
-                  <div className="font-mono-num mt-0.5 text-xs font-semibold text-slate-700">
-                    {contact.phone} · {contact.callCount || 1} calls
-                  </div>
-                  {contact.riskNote && (
-                    <div className="mt-1 text-[11px] font-semibold text-amber-900">
-                      {contact.riskNote}
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onUpdateContactTrust(device.id, contact.id, 'trusted')}
-                    aria-label={`Trust contact ${contact.name}`}
-                    className={`rounded-xl px-2.5 py-1.5 text-[11px] font-semibold ${
-                      contact.trustStatus === 'trusted' ? 'crystal-btn-emerald' : 'crystal-btn-ice'
-                    }`}
-                  >
-                    Trust
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onUpdateContactTrust(device.id, contact.id, 'watch')}
-                    aria-label={`Put ${contact.name} under watch`}
-                    className={`rounded-xl px-2.5 py-1.5 text-[11px] font-semibold ${
-                      contact.trustStatus === 'watch' ? 'crystal-btn-amber' : 'crystal-btn-ice'
-                    }`}
-                  >
-                    Watch
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onUpdateContactTrust(device.id, contact.id, 'blocked')}
-                    aria-label={`Block contact ${contact.name}`}
-                    className={`rounded-xl px-2.5 py-1.5 text-[11px] font-semibold ${
-                      contact.trustStatus === 'blocked' ? 'crystal-btn-rose' : 'crystal-btn-ice'
-                    }`}
-                  >
-                    Block
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* RIGHT: Complete Call History with Locations */}
-        <div className="crystal-panel rounded-3xl p-4 lg:col-span-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-200/70 pb-3">
-            <div className="flex items-center gap-2">
-              <PhoneCall className="h-4 w-4 text-sky-600" />
-              <h3 className="font-display text-sm font-bold text-slate-900">
-                Complete Call History ({filteredCalls.length})
-              </h3>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {(['ALL', 'OUTGOING', 'INCOMING', 'MISSED', 'UNSAVED'] as const).map((dir) => (
-                <button
-                  key={dir}
-                  type="button"
-                  onClick={() => setCallDirection(dir)}
-                  className={`rounded-xl px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap shrink-0 ${
-                    callDirection === dir ? 'crystal-btn-primary' : 'crystal-btn-ice'
+            <div className="mt-3 max-h-[480px] space-y-2.5 overflow-y-auto pr-1">
+              {filteredContacts.map((contact) => (
+                <div
+                  key={contact.id}
+                  className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3.5 ${
+                    contact.trustStatus === 'blocked'
+                      ? 'crystal-chip-rose'
+                      : contact.trustStatus === 'watch'
+                        ? 'crystal-chip-amber'
+                        : 'crystal-tile'
                   }`}
                 >
-                  {dir === 'ALL'
-                    ? 'All'
-                    : dir === 'UNSAVED'
-                      ? 'Unsaved'
-                      : dir.charAt(0) + dir.slice(1).toLowerCase()}
-                </button>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span className="text-sm font-extrabold text-slate-900">{contact.name}</span>
+                      <span
+                        className={`text-[10px] font-bold uppercase ${
+                          contact.trustStatus === 'blocked'
+                            ? 'text-rose-600'
+                            : contact.trustStatus === 'watch'
+                              ? 'text-amber-700'
+                              : 'text-emerald-600'
+                        }`}
+                      >
+                        {contact.trustStatus}
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        · {contact.savedOnDevice === false ? 'Unsaved' : contact.category || 'Saved'}
+                      </span>
+                    </div>
+                    <div className="font-mono-num mt-0.5 text-xs font-semibold text-slate-600">
+                      {contact.phone} · {contact.callCount || 1} calls
+                    </div>
+                    {contact.riskNote && (
+                      <div className="mt-1 text-[11px] font-semibold text-amber-700">
+                        {contact.riskNote}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onUpdateContactTrust(device.id, contact.id, 'trusted')}
+                      aria-label={`Trust contact ${contact.name}`}
+                      className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold ${
+                        contact.trustStatus === 'trusted' ? 'crystal-btn-emerald' : 'crystal-btn-ice'
+                      }`}
+                    >
+                      Trust
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateContactTrust(device.id, contact.id, 'watch')}
+                      aria-label={`Put ${contact.name} under watch`}
+                      className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold ${
+                        contact.trustStatus === 'watch' ? 'crystal-btn-amber' : 'crystal-btn-ice'
+                      }`}
+                    >
+                      Watch
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateContactTrust(device.id, contact.id, 'blocked')}
+                      aria-label={`Block contact ${contact.name}`}
+                      className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold ${
+                        contact.trustStatus === 'blocked' ? 'crystal-btn-rose' : 'crystal-btn-ice'
+                      }`}
+                    >
+                      Block
+                    </button>
+                  </div>
+                </div>
               ))}
             </div>
           </div>
+        )}
+      </section>
 
-          <div className="mt-3 max-h-[560px] space-y-2.5 overflow-y-auto pr-1">
-            {filteredCalls.map((call) => (
+      {/* Add / Block Number Rule */}
+      <section className="crystal-panel rounded-[26px] p-4 sm:p-5">
+        <h3 className="font-display text-sm font-extrabold text-slate-900">
+          Add or Block a Phone Number
+        </h3>
+        <form onSubmit={handleAddContact} className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-4">
+          <input
+            type="text"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="Contact name..."
+            className="crystal-input h-10 rounded-xl px-3 text-xs"
+          />
+          <input
+            type="text"
+            required
+            value={newPhone}
+            onChange={(e) => setNewPhone(e.target.value)}
+            placeholder="+91 98..."
+            className="crystal-input font-mono-num h-10 rounded-xl px-3 text-xs"
+          />
+          <select
+            value={newStatus}
+            onChange={(e) => setNewStatus(e.target.value as ContactTrustStatus)}
+            className="crystal-btn-ice h-10 rounded-xl px-3 text-xs font-bold"
+          >
+            <option value="watch">Watch</option>
+            <option value="blocked">Block</option>
+            <option value="trusted">Trust</option>
+          </select>
+          <button
+            type="submit"
+            className="crystal-btn-emerald inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Save Rule
+          </button>
+        </form>
+      </section>
+
+      {/* WhatsApp Safety Audit (.db) */}
+      <section className="crystal-panel rounded-[26px] p-4 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <AppBrand3DIcon appName="WhatsApp" size="md" />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-display text-sm font-extrabold text-slate-900">
+                  WhatsApp Safety Audit (.db)
+                </h3>
+                <span className="font-mono-num text-[11px] font-bold text-emerald-600">
+                  {waLogs.length} monitored logs
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-slate-600">
+                Exports NotificationListener audit logs, contacts &amp; calls as a real SQLite3{' '}
+                <code className="font-mono-num font-bold text-slate-900">.db</code> archive.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 sm:flex sm:shrink-0">
+            <button
+              type="button"
+              disabled={waBusy}
+              onClick={async () => {
+                setWaBusy(true);
+                try {
+                  await onSyncWhatsAppAudit(device.id);
+                } finally {
+                  setWaBusy(false);
+                }
+              }}
+              className="crystal-btn-ice inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold whitespace-nowrap"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 text-blue-600 ${waBusy ? 'animate-spin' : ''}`} />
+              Sync
+            </button>
+            <button
+              type="button"
+              onClick={() => onDownloadWhatsAppDb(device.id, device.childName, 'download')}
+              className="crystal-btn-emerald inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold whitespace-nowrap"
+            >
+              <Database className="h-3.5 w-3.5 shrink-0" />
+              .db File
+            </button>
+            <button
+              type="button"
+              onClick={() => onDownloadWhatsAppDb(device.id, device.childName, 'share')}
+              className="crystal-btn-primary inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold whitespace-nowrap"
+            >
+              <Send className="h-3.5 w-3.5 shrink-0" />
+              Share
+            </button>
+          </div>
+        </div>
+
+        {waLogs.length > 0 && (
+          <div className="mt-3.5 space-y-2 border-t border-slate-100 pt-3">
+            {waLogs.slice(0, 3).map((log) => (
               <div
-                key={call.id}
-                className={`rounded-2xl border p-3.5 ${
-                  call.isUnsaved ? 'crystal-chip-amber' : 'crystal-tile'
-                }`}
+                key={log.id}
+                className="crystal-tile flex flex-col gap-1 rounded-2xl px-3.5 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    {call.direction === 'INCOMING' ? (
-                      <PhoneIncoming className="h-4 w-4 shrink-0 text-emerald-600" />
-                    ) : call.direction === 'OUTGOING' ? (
-                      <PhoneOutgoing className="h-4 w-4 shrink-0 text-sky-600" />
-                    ) : (
-                      <PhoneMissed className="h-4 w-4 shrink-0 text-rose-600" />
-                    )}
-                    <span className="truncate text-xs font-bold text-slate-900">
-                      {call.displayName}
-                    </span>
-                    <span
-                      className={`rounded-lg px-2 py-0.5 text-[10px] font-bold ${
-                        call.direction === 'MISSED'
-                          ? 'crystal-chip-rose'
-                          : call.direction === 'INCOMING'
-                            ? 'crystal-chip-emerald'
-                            : 'crystal-chip-sky'
-                      }`}
-                    >
-                      {call.direction}
-                    </span>
-                    {call.isUnsaved && (
-                      <span className="crystal-chip-amber inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[10px] font-bold">
-                        <ShieldAlert className="h-3 w-3" />
-                        Unsaved
-                      </span>
-                    )}
-                  </div>
-                  <span className="font-mono-num shrink-0 text-[11px] font-bold text-slate-700">
-                    {call.durationSec > 0 ? `${Math.floor(call.durationSec / 60)}m ${call.durationSec % 60}s` : 'Missed'}
+                <div className="min-w-0">
+                  <span className="font-bold text-slate-900">
+                    {log.appName} · {log.sender}
                   </span>
+                  <span className="mx-1.5 text-slate-400">·</span>
+                  <span className="text-slate-600">{log.snippet}</span>
                 </div>
-
-                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
-                  <span className="font-mono-num font-semibold">{call.phone}</span>
-                  <span className="inline-flex items-center gap-1 font-medium text-sky-800">
-                    <MapPin className="h-3 w-3 text-emerald-600" />
-                    {call.locationLabel || device.locationLabel}
-                  </span>
-                </div>
-
-                <div className="font-mono-num mt-1 flex items-center justify-between text-[10px] text-slate-500">
-                  <span>{call.towerOrWifi || '5G · GNSS'}</span>
-                  <span>
-                    {new Date(call.timestamp).toLocaleString([], {
-                      month: 'short',
-                      day: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                  </span>
-                </div>
+                <span className="font-mono-num shrink-0 text-[10px] font-bold text-rose-600">
+                  {log.severity}
+                </span>
               </div>
             ))}
           </div>
+        )}
+      </section>
+
+      {/* Social & SMS Risk Keyword Watchlist */}
+      <section className="crystal-panel rounded-[26px] p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-amber-500" />
+            <h3 className="font-display text-sm font-extrabold text-slate-900">
+              Social &amp; SMS Keyword Watchlist
+            </h3>
+          </div>
+          <span className="font-mono-num text-[11px] font-bold text-blue-600">
+            {customKeywords.length} custom · {HIGH_RISK_KEYWORDS.length} built-in
+          </span>
         </div>
-      </div>
+
+        <form onSubmit={handleAddKeyword} className="mt-3 flex gap-2">
+          <input
+            type="text"
+            value={keywordInput}
+            onChange={(e) => setKeywordInput(e.target.value)}
+            placeholder="Add Hindi/English alert phrase (e.g. secret otp)..."
+            className="crystal-input h-10 flex-1 rounded-xl px-3 text-xs"
+          />
+          <button
+            type="submit"
+            className="crystal-btn-amber inline-flex h-10 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Watch
+          </button>
+        </form>
+
+        {customKeywords.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {customKeywords.map((kw) => (
+              <button
+                key={kw}
+                type="button"
+                onClick={() => onRemoveCustomKeyword(kw)}
+                aria-label={`Remove watched keyword ${kw}`}
+                className="crystal-chip-amber inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-bold"
+              >
+                <span>{kw}</span>
+                <X className="h-3 w-3 text-amber-700" />
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="mt-2.5 text-[11px] text-slate-500">
+          Built-in scan active:{' '}
+          <span className="font-mono-num text-slate-700">
+            {HIGH_RISK_KEYWORDS.slice(0, 6).join(' · ')}
+          </span>
+        </div>
+      </section>
     </div>
   );
 };

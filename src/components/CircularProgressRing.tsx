@@ -10,10 +10,10 @@ interface CircularProgressRingProps {
 }
 
 const TONE_MAP = {
-  sky: { stroke: '#0284c7', track: '#e0f2fe', text: 'text-sky-700' },
-  emerald: { stroke: '#059669', track: '#d1fae5', text: 'text-emerald-700' },
-  rose: { stroke: '#e11d48', track: '#ffe4e6', text: 'text-rose-600' },
-  amber: { stroke: '#d97706', track: '#fef3c7', text: 'text-amber-700' },
+  sky: { stroke: '#1677ff', track: '#e5f0ff', text: 'text-blue-600' },
+  emerald: { stroke: '#0ea66c', track: '#e2f9ef', text: 'text-emerald-600' },
+  rose: { stroke: '#ed2849', track: '#ffe5ea', text: 'text-rose-600' },
+  amber: { stroke: '#f5940c', track: '#fef3d6', text: 'text-amber-600' },
 };
 
 export const CircularProgressRing: React.FC<CircularProgressRingProps> = ({
@@ -54,7 +54,9 @@ export const CircularProgressRing: React.FC<CircularProgressRingProps> = ({
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={offset}
-          style={{ transition: 'stroke-dashoffset 220ms cubic-bezier(0.16, 1, 0.3, 1)' }}
+          style={{
+            transition: 'stroke-dashoffset 220ms cubic-bezier(0.16, 1, 0.3, 1)',
+          }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center leading-none">
@@ -62,7 +64,9 @@ export const CircularProgressRing: React.FC<CircularProgressRingProps> = ({
           {label ?? `${clamped}%`}
         </span>
         {sublabel && (
-          <span className="mt-0.5 text-[8px] font-semibold text-slate-500">{sublabel}</span>
+          <span className="mt-0.5 text-[8px] font-semibold uppercase tracking-wider text-slate-500">
+            {sublabel}
+          </span>
         )}
       </div>
     </div>

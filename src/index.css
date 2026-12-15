@@ -5,238 +5,446 @@
 @layer base {
   :root {
     color-scheme: light;
+    --airdroid-bg: #f3f6fc;
+    --airdroid-ink: #0f172a;
+    --airdroid-muted: #475569;
+    --airdroid-blue: #1677ff;
+    --airdroid-border: rgba(15, 35, 75, 0.07);
   }
 
   body {
     font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
     background:
-      radial-gradient(circle at 10% 8%, rgba(56, 189, 248, 0.24), transparent 40%),
-      radial-gradient(circle at 90% 10%, rgba(16, 185, 129, 0.16), transparent 38%),
-      radial-gradient(circle at 50% 95%, rgba(99, 102, 241, 0.14), transparent 45%),
-      linear-gradient(155deg, #F4FAFF 0%, #FFFFFF 52%, #E8F3FF 100%);
+      radial-gradient(ellipse 92% 44% at 50% -8%, rgba(22, 119, 255, 0.14), transparent 62%),
+      radial-gradient(ellipse 56% 36% at 92% 4%, rgba(14, 165, 233, 0.1), transparent 56%),
+      linear-gradient(180deg, #ebf3ff 0%, #f3f6fc 24%, #f6f8fc 100%);
     background-attachment: fixed;
-    color: #0F172A;
+    color: var(--airdroid-ink);
+    -webkit-font-smoothing: antialiased;
   }
 
   h1, h2, h3, h4, .font-display {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
   }
 
   .font-mono-num {
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
     font-variant-numeric: tabular-nums;
   }
+
+  select option {
+    background-color: #ffffff;
+    color: #0f172a;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid #1677ff;
+    outline-offset: 2px;
+  }
 }
 
-/* Water-Crystal Glass Surfaces & 3D Sculpted Non-Capsule Controls */
+/* ==================== AIRDROID FLAGSHIP PORCELAIN & SAPPHIRE SURFACES ==================== */
+
+/* Primary Porcelain Silk Card */
 .crystal-panel {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.94) 0%, rgba(238, 247, 255, 0.82) 100%);
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
-  border: 1.5px solid rgba(255, 255, 255, 0.98);
+  background: linear-gradient(180deg, #ffffff 0%, #fcfdff 100%);
+  border: 1px solid rgba(15, 35, 75, 0.065);
   box-shadow:
-    0 22px 44px -16px rgba(14, 116, 204, 0.16),
-    0 4px 12px -2px rgba(15, 23, 42, 0.05),
-    inset 0 2px 0 rgba(255, 255, 255, 1);
+    0 12px 32px -12px rgba(15, 35, 75, 0.08),
+    0 2px 6px -1px rgba(15, 35, 75, 0.03),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
 }
 
-.crystal-tile {
-  background: linear-gradient(165deg, rgba(255, 255, 255, 0.97) 0%, rgba(229, 242, 255, 0.86) 100%);
-  backdrop-filter: blur(16px);
-  border: 1.5px solid rgba(186, 218, 255, 0.92);
+/* Flagship AirDroid Cobalt-Sapphire Luminous Hero Card */
+.crystal-hero {
+  background:
+    radial-gradient(circle at 90% 10%, rgba(147, 217, 255, 0.34), transparent 44%),
+    radial-gradient(circle at 8% 92%, rgba(56, 189, 248, 0.24), transparent 48%),
+    linear-gradient(135deg, #288dff 0%, #0f6fff 52%, #0054e3 100%);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #ffffff;
   box-shadow:
-    0 4px 0 rgba(148, 197, 247, 0.42),
-    0 12px 24px -10px rgba(37, 99, 235, 0.16),
-    inset 0 2px 0 rgba(255, 255, 255, 1);
-  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1);
+    0 22px 46px -18px rgba(15, 111, 255, 0.5),
+    0 4px 14px -4px rgba(0, 74, 204, 0.24),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.42);
+}
+
+/* Porcelain Recessed Feature Tile */
+.crystal-tile {
+  background: linear-gradient(180deg, #ffffff 0%, #f7faff 100%);
+  border: 1px solid #e4ecf7;
+  box-shadow:
+    0 4px 14px -6px rgba(15, 35, 75, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  transition:
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 160ms ease,
+    background 160ms ease,
+    box-shadow 160ms ease;
 }
 
 .crystal-tile:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1.5px);
+  background: #ffffff;
+  border-color: #b7d4ff;
   box-shadow:
-    0 6px 0 rgba(125, 186, 247, 0.5),
-    0 16px 30px -10px rgba(2, 132, 199, 0.24),
-    inset 0 2px 0 rgba(255, 255, 255, 1);
+    0 12px 26px -10px rgba(22, 119, 255, 0.16),
+    0 2px 6px -2px rgba(15, 35, 75, 0.04);
 }
 
-/* 3D Extruded Squircle Buttons (Zero Flat Capsule Pills) */
-.crystal-btn-primary {
-  background: linear-gradient(180deg, #38BDF8 0%, #0284C7 55%, #1D4ED8 100%);
-  color: #FFFFFF;
-  border: 1px solid rgba(255, 255, 255, 0.55);
+/* Frosted Porcelain Sticky Top Header */
+.crystal-nav-bar {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  border-bottom: 1px solid rgba(15, 35, 75, 0.065);
+  box-shadow: 0 6px 24px -12px rgba(15, 35, 75, 0.08);
+}
+
+/* Floating AirDroid Frosted Porcelain Bottom Dock */
+.crystal-dock {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.98);
   box-shadow:
-    0 4px 0 #1E40AF,
-    0 10px 22px -6px rgba(2, 132, 199, 0.48),
-    inset 0 2px 1px rgba(255, 255, 255, 0.72);
-  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1), filter 130ms ease, box-shadow 130ms ease;
+    0 18px 42px -12px rgba(15, 35, 75, 0.18),
+    0 4px 12px -4px rgba(15, 35, 75, 0.07),
+    0 0 0 1px rgba(15, 35, 75, 0.055),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+.crystal-dock-active {
+  background: linear-gradient(180deg, #ebf4ff 0%, #dcebff 100%);
+  border: 1px solid rgba(22, 119, 255, 0.22);
+  color: #0b66ff;
+  box-shadow:
+    0 6px 14px -6px rgba(22, 119, 255, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* ==================== AIRDROID SCULPTED TACTILE BUTTONS ==================== */
+
+.crystal-btn-primary {
+  background: linear-gradient(180deg, #3b9bff 0%, #1677ff 52%, #0a5ee5 100%);
+  color: #ffffff;
+  border: 1px solid rgba(11, 94, 229, 0.32);
+  box-shadow:
+    0 9px 20px -7px rgba(22, 119, 255, 0.52),
+    0 1px 2px rgba(10, 94, 229, 0.24),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.45);
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 150ms ease,
+    box-shadow 150ms ease;
 }
 
 .crystal-btn-primary:hover {
-  filter: brightness(1.06);
+  filter: brightness(1.05);
   transform: translateY(-1px);
+  box-shadow:
+    0 14px 26px -8px rgba(22, 119, 255, 0.58),
+    inset 0 1px 1px rgba(255, 255, 255, 0.55);
 }
 
 .crystal-btn-primary:active {
-  transform: translateY(2px);
+  transform: scale(0.975);
+}
+
+/* Glossy Porcelain White CTA (for use inside Royal Blue Hero Banner) */
+.crystal-btn-hero-white {
+  background: linear-gradient(180deg, #ffffff 0%, #f0f6ff 100%);
+  color: #0b63f6;
+  border: 1px solid rgba(255, 255, 255, 0.95);
   box-shadow:
-    0 1px 0 #1E40AF,
-    0 4px 10px -4px rgba(2, 132, 199, 0.45),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.6);
+    0 10px 22px -8px rgba(0, 42, 130, 0.32),
+    inset 0 1px 0 #ffffff;
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.crystal-btn-hero-white:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.02);
+  box-shadow: 0 14px 26px -8px rgba(0, 42, 130, 0.4);
+}
+
+.crystal-btn-hero-white:active {
+  transform: scale(0.975);
+}
+
+/* Frosted Translucent Glass CTA (for use inside Royal Blue Hero Banner) */
+.crystal-btn-hero-glass {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    background 150ms ease,
+    border-color 150ms ease;
+}
+
+.crystal-btn-hero-glass:hover {
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.48);
+  transform: translateY(-1px);
+}
+
+.crystal-btn-hero-glass:active {
+  transform: scale(0.975);
 }
 
 .crystal-btn-emerald {
-  background: linear-gradient(180deg, #34D399 0%, #059669 65%, #047857 100%);
-  color: #FFFFFF;
-  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: linear-gradient(180deg, #22c98a 0%, #0ea66c 52%, #078a58 100%);
+  color: #ffffff;
+  border: 1px solid rgba(7, 138, 88, 0.28);
   box-shadow:
-    0 4px 0 #065F46,
-    0 10px 22px -6px rgba(5, 150, 105, 0.45),
-    inset 0 2px 1px rgba(255, 255, 255, 0.68);
-  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1), filter 130ms ease, box-shadow 130ms ease;
+    0 9px 20px -7px rgba(14, 166, 108, 0.46),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.42);
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 150ms ease,
+    box-shadow 150ms ease;
 }
 
 .crystal-btn-emerald:hover {
-  filter: brightness(1.06);
-  transform: translateY(-1px);
-}
-
-.crystal-btn-emerald:active {
-  transform: translateY(2px);
-  box-shadow:
-    0 1px 0 #065F46,
-    0 4px 10px -4px rgba(5, 150, 105, 0.42),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.6);
-}
-
-.crystal-btn-rose {
-  background: linear-gradient(180deg, #FB7185 0%, #E11D48 65%, #BE123C 100%);
-  color: #FFFFFF;
-  border: 1px solid rgba(255, 255, 255, 0.52);
-  box-shadow:
-    0 4px 0 #9F1239,
-    0 10px 22px -6px rgba(225, 29, 72, 0.42),
-    inset 0 2px 1px rgba(255, 255, 255, 0.62);
-  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1), filter 130ms ease, box-shadow 130ms ease;
-}
-
-.crystal-btn-rose:hover {
-  filter: brightness(1.06);
-  transform: translateY(-1px);
-}
-
-.crystal-btn-rose:active {
-  transform: translateY(2px);
-  box-shadow:
-    0 1px 0 #9F1239,
-    0 4px 10px -4px rgba(225, 29, 72, 0.4);
-}
-
-.crystal-btn-amber {
-  background: linear-gradient(180deg, #FCD34D 0%, #F59E0B 55%, #D97706 100%);
-  color: #1E293B;
-  border: 1px solid rgba(255, 255, 255, 0.65);
-  box-shadow:
-    0 4px 0 #B45309,
-    0 10px 22px -6px rgba(217, 119, 6, 0.38),
-    inset 0 2px 1px rgba(255, 255, 255, 0.78);
-  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1), filter 130ms ease, box-shadow 130ms ease;
-}
-
-.crystal-btn-amber:hover {
   filter: brightness(1.05);
   transform: translateY(-1px);
 }
 
+.crystal-btn-emerald:active {
+  transform: scale(0.975);
+}
+
+.crystal-btn-rose {
+  background: linear-gradient(180deg, #ff5e78 0%, #ed2849 52%, #d41737 100%);
+  color: #ffffff;
+  border: 1px solid rgba(212, 23, 55, 0.28);
+  box-shadow:
+    0 9px 20px -7px rgba(237, 40, 73, 0.46),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.42);
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.crystal-btn-rose:hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+
+.crystal-btn-rose:active {
+  transform: scale(0.975);
+}
+
+.crystal-btn-amber {
+  background: linear-gradient(180deg, #ffbd36 0%, #f5940c 52%, #d97706 100%);
+  color: #ffffff;
+  border: 1px solid rgba(217, 119, 6, 0.28);
+  box-shadow:
+    0 9px 20px -7px rgba(245, 148, 12, 0.46),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.46);
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.crystal-btn-amber:hover {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+}
+
 .crystal-btn-amber:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #B45309;
+  transform: scale(0.975);
 }
 
 .crystal-btn-violet {
-  background: linear-gradient(180deg, #A78BFA 0%, #7C3AED 60%, #5B21B6 100%);
-  color: #FFFFFF;
-  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: linear-gradient(180deg, #8b74ff 0%, #6d4aff 52%, #5733e6 100%);
+  color: #ffffff;
+  border: 1px solid rgba(87, 51, 230, 0.28);
   box-shadow:
-    0 4px 0 #4C1D95,
-    0 10px 22px -6px rgba(124, 58, 237, 0.42),
-    inset 0 2px 1px rgba(255, 255, 255, 0.68);
-  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1), filter 130ms ease, box-shadow 130ms ease;
+    0 9px 20px -7px rgba(109, 74, 255, 0.46),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.42);
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 150ms ease,
+    box-shadow 150ms ease;
 }
 
 .crystal-btn-violet:hover {
-  filter: brightness(1.06);
+  filter: brightness(1.05);
   transform: translateY(-1px);
 }
 
 .crystal-btn-violet:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #4C1D95;
+  transform: scale(0.975);
 }
 
+/* Tactile Porcelain Ceramic Secondary Button */
 .crystal-btn-ice {
-  background: linear-gradient(180deg, #FFFFFF 0%, #E6F2FF 100%);
-  color: #0F172A;
-  border: 1.5px solid rgba(166, 206, 252, 0.92);
+  background: linear-gradient(180deg, #ffffff 0%, #f3f7fd 100%);
+  color: #0f172a;
+  border: 1px solid #d7e2f1;
   box-shadow:
-    0 3px 0 rgba(147, 197, 253, 0.68),
-    0 8px 18px -6px rgba(14, 116, 204, 0.16),
-    inset 0 2px 0 rgba(255, 255, 255, 1);
-  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1), background 130ms ease, box-shadow 130ms ease;
+    0 4px 12px -4px rgba(15, 35, 75, 0.08),
+    0 1px 2px rgba(15, 35, 75, 0.04),
+    inset 0 1px 0 #ffffff;
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    background 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    color 150ms ease;
 }
 
 .crystal-btn-ice:hover {
-  background: linear-gradient(180deg, #FFFFFF 0%, #D7EBFF 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #eaf2ff 100%);
+  border-color: #93c5fd;
+  color: #0b66ff;
   transform: translateY(-1px);
+  box-shadow:
+    0 8px 18px -6px rgba(22, 119, 255, 0.18),
+    inset 0 1px 0 #ffffff;
 }
 
 .crystal-btn-ice:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 rgba(147, 197, 253, 0.68);
+  transform: scale(0.975);
 }
 
-/* 3D Sculpted Non-Capsule Squircle Status Chips */
+/* ==================== GLOSSY 3D AIRDROID FEATURE ICON BADGES ==================== */
+
+.airdroid-badge-sky {
+  background: linear-gradient(145deg, #4ba6ff 0%, #1677ff 56%, #0057e0 100%);
+  color: #ffffff;
+  box-shadow:
+    0 8px 18px -5px rgba(22, 119, 255, 0.48),
+    inset 0 1px 1px rgba(255, 255, 255, 0.55);
+}
+
+.airdroid-badge-emerald {
+  background: linear-gradient(145deg, #34d399 0%, #0ea66c 56%, #058353 100%);
+  color: #ffffff;
+  box-shadow:
+    0 8px 18px -5px rgba(14, 166, 108, 0.44),
+    inset 0 1px 1px rgba(255, 255, 255, 0.55);
+}
+
+.airdroid-badge-rose {
+  background: linear-gradient(145deg, #ff7088 0%, #f02d4f 56%, #cf1536 100%);
+  color: #ffffff;
+  box-shadow:
+    0 8px 18px -5px rgba(240, 45, 79, 0.44),
+    inset 0 1px 1px rgba(255, 255, 255, 0.55);
+}
+
+.airdroid-badge-amber {
+  background: linear-gradient(145deg, #ffc444 0%, #f5940c 56%, #d97706 100%);
+  color: #ffffff;
+  box-shadow:
+    0 8px 18px -5px rgba(245, 148, 12, 0.44),
+    inset 0 1px 1px rgba(255, 255, 255, 0.55);
+}
+
+.airdroid-badge-violet {
+  background: linear-gradient(145deg, #9b84ff 0%, #6d4aff 56%, #532ee0 100%);
+  color: #ffffff;
+  box-shadow:
+    0 8px 18px -5px rgba(109, 74, 255, 0.44),
+    inset 0 1px 1px rgba(255, 255, 255, 0.55);
+}
+
+.airdroid-badge-indigo {
+  background: linear-gradient(145deg, #6382ff 0%, #3b5bff 56%, #2440db 100%);
+  color: #ffffff;
+  box-shadow:
+    0 8px 18px -5px rgba(59, 91, 255, 0.44),
+    inset 0 1px 1px rgba(255, 255, 255, 0.55);
+}
+
+/* ==================== SEMANTIC TINTED PORCELAIN SURFACES ==================== */
+
 .crystal-chip-emerald {
-  background: linear-gradient(180deg, #ECFDF5 0%, #D1FAE5 100%);
-  color: #065F46;
-  border: 1px solid #6EE7B7;
-  box-shadow: 0 2.5px 0 #34D399, inset 0 1.5px 0 #FFFFFF;
+  background: linear-gradient(180deg, #effdf6 0%, #e1faee 100%);
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 .crystal-chip-rose {
-  background: linear-gradient(180deg, #FFF1F2 0%, #FFE4E6 100%);
-  color: #9F1239;
-  border: 1px solid #FDA4AF;
-  box-shadow: 0 2.5px 0 #FB7185, inset 0 1.5px 0 #FFFFFF;
+  background: linear-gradient(180deg, #fff2f4 0%, #ffe4e8 100%);
+  color: #9f1239;
+  border: 1px solid #fecdd3;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 .crystal-chip-amber {
-  background: linear-gradient(180deg, #FFFBEB 0%, #FEF3C7 100%);
-  color: #92400E;
-  border: 1px solid #FCD34D;
-  box-shadow: 0 2.5px 0 #F59E0B, inset 0 1.5px 0 #FFFFFF;
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  color: #92400e;
+  border: 1px solid #fde68a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 .crystal-chip-sky {
-  background: linear-gradient(180deg, #F0F9FF 0%, #E0F2FE 100%);
+  background: linear-gradient(180deg, #eff7ff 0%, #e0efff 100%);
   color: #075985;
-  border: 1px solid #7DD3FC;
-  box-shadow: 0 2.5px 0 #38BDF8, inset 0 1.5px 0 #FFFFFF;
+  border: 1px solid #bae6fd;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 .crystal-chip-violet {
-  background: linear-gradient(180deg, #F5F3FF 0%, #EDE9FE 100%);
-  color: #5B21B6;
-  border: 1px solid #C4B5FD;
-  box-shadow: 0 2.5px 0 #8B5CF6, inset 0 1.5px 0 #FFFFFF;
+  background: linear-gradient(180deg, #f5f3ff 0%, #ede9fe 100%);
+  color: #5b21b6;
+  border: 1px solid #ddd6fe;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
+/* Precision Ceramic Smartphone Frame */
 .crystal-phone-shell {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.97) 0%, rgba(226, 240, 255, 0.94) 100%);
-  border: 6px solid rgba(214, 232, 254, 0.98);
+  background: linear-gradient(180deg, #ffffff 0%, #f6f9fe 100%);
+  border: 2px solid #d5e0f0;
   box-shadow:
-    0 30px 60px -18px rgba(14, 116, 204, 0.26),
-    0 8px 20px -6px rgba(15, 23, 42, 0.08),
-    inset 0 2px 0 rgba(255, 255, 255, 1);
+    0 24px 54px -18px rgba(15, 35, 75, 0.16),
+    0 4px 12px -4px rgba(15, 35, 75, 0.06),
+    inset 0 1.5px 0 #ffffff;
+}
+
+/* Porcelain Form Input */
+.crystal-input {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #d5e0ee;
+  box-shadow: inset 0 1px 2px rgba(15, 35, 75, 0.04);
+  transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+}
+
+.crystal-input::placeholder {
+  color: #94a3b8;
+}
+
+.crystal-input:focus {
+  background: #ffffff;
+  border-color: #1677ff;
+  box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.16);
+  outline: none;
+}
+
+/* iOS / AirDroid Segmented Control Recessed Track */
+.crystal-track {
+  background: #eaf0f8;
+  border: 1px solid #dce5f2;
+  box-shadow: inset 0 1px 2px rgba(15, 35, 75, 0.06);
 }
 
 /* 360-Degree 3D Perspective Icon Polish for Social App Cubes */
@@ -246,16 +454,25 @@
 
 .icon-3d-cube {
   transform-style: preserve-3d;
-  transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1), filter 200ms ease;
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1), filter 200ms ease;
 }
 
 .group:hover .icon-3d-cube,
 .icon-3d-cube:hover {
-  transform: rotateY(360deg) rotateX(10deg) scale(1.06);
+  transform: rotateY(360deg) rotateX(8deg) scale(1.05);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .icon-3d-cube {
+  .icon-3d-cube,
+  .crystal-tile,
+  .crystal-btn-primary,
+  .crystal-btn-hero-white,
+  .crystal-btn-hero-glass,
+  .crystal-btn-emerald,
+  .crystal-btn-rose,
+  .crystal-btn-amber,
+  .crystal-btn-violet,
+  .crystal-btn-ice {
     transition: none;
   }
   .group:hover .icon-3d-cube,
@@ -264,51 +481,51 @@
   }
 }
 
-/* Custom Light Scrollbar */
+/* Custom Clean AirDroid Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(226, 238, 252, 0.6);
+  background: #edf2f9;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(56, 189, 248, 0.45);
+  background: #c2d3ea;
   border-radius: 6px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(2, 132, 199, 0.7);
+  background: #8cb2e8;
 }
 
-/* Daylight Crystal Leaflet & MarkerCluster Styling */
+/* Clean Bright AirDroid Leaflet & MarkerCluster Styling */
 .leaflet-container {
-  background: #E8F3FF;
+  background: #e9f1fb;
   font-family: 'DM Sans', system-ui, sans-serif;
 }
 
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
-  background: rgba(255, 255, 255, 0.96);
-  color: #0F172A;
-  border: 1px solid rgba(186, 218, 255, 0.9);
-  box-shadow: 0 18px 38px -12px rgba(14, 116, 204, 0.28);
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #d5e2f2;
+  box-shadow: 0 14px 32px -10px rgba(15, 35, 75, 0.18);
 }
 
 .marker-cluster-small,
 .marker-cluster-medium,
 .marker-cluster-large {
-  background-color: rgba(56, 189, 248, 0.32);
+  background-color: rgba(22, 119, 255, 0.22);
 }
 
 .marker-cluster-small div,
 .marker-cluster-medium div,
 .marker-cluster-large div {
-  background: linear-gradient(180deg, #38BDF8 0%, #0284C7 100%);
-  color: #FFFFFF;
+  background: linear-gradient(180deg, #3b9bff 0%, #1677ff 100%);
+  color: #ffffff;
   font-weight: 700;
   font-family: 'JetBrains Mono', monospace;
-  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.4);
+  box-shadow: 0 4px 14px rgba(22, 119, 255, 0.44);
 }

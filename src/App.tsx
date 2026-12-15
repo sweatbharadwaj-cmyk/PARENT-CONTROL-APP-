@@ -4,17 +4,14 @@ import {
   ChevronDown,
   Clock,
   Code2,
+  HardDrive,
   Home,
-  LayoutDashboard,
   LogOut,
   Map as MapIcon,
   Menu,
   MonitorPlay,
-  PanelLeftClose,
-  PanelLeftOpen,
   PhoneCall,
   Plus,
-  RotateCcw,
   Search,
   ShieldCheck,
   Smartphone,
@@ -35,33 +32,19 @@ import { QuadScreenCastView } from './components/QuadScreenCastView';
 import { StandaloneChildApp } from './components/StandaloneChildApp';
 import { useGuardianSocket } from './hooks/useGuardianSocket';
 
-type NavSection = 'dual' | 'fleet' | 'map' | 'mirror' | 'apps' | 'contacts' | 'kotlin';
+type NavSection = 'dual' | 'contacts' | 'map' | 'mirror' | 'apps' | 'fleet' | 'kotlin';
 
-const NAV_ITEMS: Array<{
-  id: NavSection;
-  label: string;
-  shortLabel: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { id: 'dual', label: 'Dual AirDroid', shortLabel: 'Home', icon: LayoutDashboard },
-  { id: 'fleet', label: 'Fleet (120+)', shortLabel: 'Fleet', icon: Users },
-  { id: 'map', label: 'Exact GPS Map', shortLabel: 'GPS', icon: MapIcon },
-  { id: 'mirror', label: 'Quad Mirror', shortLabel: 'Mirror', icon: MonitorPlay },
-  { id: 'apps', label: 'Apps & Web', shortLabel: 'Apps', icon: Clock },
-  { id: 'contacts', label: 'Contacts & Calls', shortLabel: 'Calls', icon: PhoneCall },
-  { id: 'kotlin', label: 'Android Source', shortLabel: 'Android', icon: Smartphone },
-];
-
-const MOBILE_BOTTOM_TABS: Array<{
+// Exact user-requested order: Home -> Calls -> GPS -> Mirror -> Apps
+const PRIMARY_DOCK_TABS: Array<{
   id: NavSection;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: 'dual', label: 'Home', icon: Home },
+  { id: 'contacts', label: 'Calls', icon: PhoneCall },
   { id: 'map', label: 'GPS', icon: MapIcon },
   { id: 'mirror', label: 'Mirror', icon: MonitorPlay },
   { id: 'apps', label: 'Apps', icon: Clock },
-  { id: 'contacts', label: 'Calls', icon: PhoneCall },
 ];
 
 export default function App() {
@@ -70,91 +53,139 @@ export default function App() {
 
   const [roleMode, setRoleMode] = useState<'parent' | 'child'>(initialMode);
   const [activeNav, setActiveNav] = useState<NavSection>('dual');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [selectedDeviceId, setSelectedDeviceId] = useState('DEV-001');
+  const [selectedDeviceId, setSelectedDeviceId] = useState('');
   const [activeChildId, setActiveChildId] = useState(() => {
-    return localStorage.getItem('guardianshield_child_device_id') || 'DEV-001';
+    return localStorage.getItem('guardianshield_child_device_id') || '';
   });
   const [showAddChildModal, setShowAddChildModal] = useState(false);
-  const [mobileSheet, setMobileSheet] = useState<'none' | 'alerts' | 'children' | 'menu'>('none');
-  const [mobileChildSearch, setMobileChildSearch] = useState('');
+  const [drawer, setDrawer] = useState<'none' | 'alerts' | 'children' | 'menu'>('none');
+  const [childSearch, setChildSearch] = useState('');
 
   const {
+    isCheckingAuth,
+    needsAuth,
+    authNotice,
     user,
+    cloudConnected,
+    cloudSyncLoaded,
     fleet,
-    loading,
-    socketConnected,
     mirrorFrames,
     toasts,
     dismissToast,
-    loginWithEmail,
-    registerWithEmail,
-    loginWithGoogleOrDemo,
+    signInWithGoogle,
+    signInWithGoogleCloudOnly,
+    signInWithGoogleRedirect,
+    connectGoogleDrive,
     logout,
+    driveConnected,
+    driveFiles,
+    driveFolderUrl,
+    driveLoading,
+    driveSyncing,
+    driveError,
+    driveAutoSyncEnabled,
+    lastDriveSyncAt,
+    refreshDriveBackups,
+    setDriveAutoSync,
+    backupDeviceToDriveNow,
+    deleteDriveBackup,
     sendCommandWithAck,
     emitTelemetry,
     emitMirrorFrame,
     pairDevice,
     bulkAction,
+    applyPreset,
+    updateDevicePolicy,
     toggleAppRule,
+    updateRestrictions,
+    adjustCredits,
     updateWebFilter,
     updateContactTrust,
     addContactRecord,
     syncDeviceMetadata,
     addGeofence,
+    toggleGeofence,
     deleteGeofence,
+    addCustomKeyword,
+    removeCustomKeyword,
     ackAlert,
+    triggerSosAlert,
     ingestAlert,
     syncWhatsAppAudit,
     downloadWhatsAppAuditDb,
     updateQuadSlots,
     saveSnapshot,
-    resetFleet,
+    deleteSnapshot,
   } = useGuardianSocket(roleMode, activeChildId);
 
+  const devices = fleet.devices;
+  const groups = fleet.groups;
+  const geofences = fleet.geofences;
+  const alerts = fleet.alerts;
+  const snapshots = fleet.snapshots;
+  const quadSlots = fleet.quadSlots;
+  const customKeywords = fleet.customKeywords || [];
+
   const selectedDevice = useMemo(
-    () => fleet?.devices.find((d) => d.id === selectedDeviceId) || fleet?.devices[0],
-    [fleet, selectedDeviceId]
+    () => devices.find((d) => d.id === selectedDeviceId) || devices[0],
+    [devices, selectedDeviceId]
   );
 
-  const filteredMobileChildren = useMemo(() => {
-    const allDevices = fleet?.devices || [];
-    const q = mobileChildSearch.trim().toLowerCase();
-    if (!q) return allDevices.slice(0, 30);
-    return allDevices
+  const effectiveSelectedId = selectedDevice?.id || '';
+
+  const filteredChildren = useMemo(() => {
+    const q = childSearch.trim().toLowerCase();
+    if (!q) return devices.slice(0, 35);
+    return devices
       .filter(
         (d) =>
           d.childName.toLowerCase().includes(q) ||
           d.id.toLowerCase().includes(q) ||
           d.phone.toLowerCase().includes(q)
       )
-      .slice(0, 30);
-  }, [fleet, mobileChildSearch]);
+      .slice(0, 35);
+  }, [devices, childSearch]);
 
   const handleJumpToLiveScreen = (deviceId: string) => {
     setSelectedDeviceId(deviceId);
     setRoleMode('parent');
     setActiveNav('mirror');
-    sendCommandWithAck(deviceId, 'START_CAST');
+    void sendCommandWithAck(deviceId, 'START_CAST');
   };
 
-  if (loading && !fleet) {
+  // Strict Signed-Out UX: wait for auth check first, then require real Google Sign-In before exposing ANY workspace!
+  if (isCheckingAuth) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-slate-700">
-        <div className="crystal-panel rounded-2xl px-6 py-4 text-sm font-semibold">
-          Connecting to GuardianShield Command Server...
+      <div className="flex min-h-screen items-center justify-center px-4 text-slate-900">
+        <div className="crystal-panel flex items-center gap-3 rounded-3xl px-6 py-5 text-sm font-bold text-slate-800">
+          <div className="h-5 w-5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
+          Checking Google Account &amp; Cloud Sync...
         </div>
       </div>
     );
   }
 
-  // Dedicated Standalone Child App Mode (?mode=child or switched to Child App)
+  if (needsAuth || !user) {
+    return (
+      <AuthGate
+        modeContext={roleMode}
+        authNotice={authNotice}
+        onGoogleSignIn={signInWithGoogle}
+        onGoogleSignInCloudOnly={signInWithGoogleCloudOnly}
+        onGoogleSignInRedirect={signInWithGoogleRedirect}
+        onSwitchRoleMode={() => setRoleMode((m) => (m === 'child' ? 'parent' : 'child'))}
+      />
+    );
+  }
+
+  // Dedicated Child App Mode (signed in with the exact same Google email!)
   if (roleMode === 'child') {
     return (
       <>
         <StandaloneChildApp
-          devices={fleet?.devices || []}
-          activeChildId={activeChildId}
+          parentEmail={user.email}
+          devices={devices}
+          activeChildId={activeChildId || effectiveSelectedId}
           onSelectChildId={(id) => {
             setActiveChildId(id);
             localStorage.setItem('guardianshield_child_device_id', id);
@@ -164,6 +195,7 @@ export default function App() {
           onEmitMirrorFrame={emitMirrorFrame}
           onSyncMetadata={syncDeviceMetadata}
           onIngestAlert={ingestAlert}
+          onTriggerSos={triggerSosAlert}
           onStopAlarmSelf={(id) => sendCommandWithAck(id, 'STOP_ALARM')}
           onReturnToParentConsole={() => setRoleMode('parent')}
         />
@@ -172,88 +204,107 @@ export default function App() {
     );
   }
 
-  if (!user) {
-    return (
-      <AuthGate
-        onLoginEmail={loginWithEmail}
-        onRegisterEmail={registerWithEmail}
-        onGoogleOrDemo={loginWithGoogleOrDemo}
-        onSwitchToChildMode={() => setRoleMode('child')}
-      />
-    );
-  }
-
-  const devices = fleet?.devices || [];
-  const groups = fleet?.groups || [];
-  const geofences = fleet?.geofences || [];
-  const alerts = fleet?.alerts || [];
-  const snapshots = fleet?.snapshots || [];
-  const quadSlots = fleet?.quadSlots || ['DEV-001', 'DEV-002', 'DEV-004', 'DEV-008'];
-
   const openAlertsCount = alerts.filter((a) => !a.acknowledged).length;
 
+  const renderNoChildPrompt = (tabTitle: string) => (
+    <section className="crystal-panel rounded-[2rem] p-6 text-center">
+      <div className="airdroid-badge-sky mx-auto flex h-12 w-12 items-center justify-center rounded-2xl">
+        <Smartphone className="h-6 w-6 text-white" />
+      </div>
+      <h2 className="mt-3 font-display text-base font-extrabold text-slate-900">
+        No Children Linked to {user.email} Yet
+      </h2>
+      <p className="mx-auto mt-1.5 max-w-sm text-xs leading-relaxed text-slate-600">
+        Add your first child device to unlock live {tabTitle} synced across Google Cloud Firestore
+        and Google Drive.
+      </p>
+      <button
+        type="button"
+        onClick={() => setShowAddChildModal(true)}
+        className="crystal-btn-primary mt-4 inline-flex h-11 items-center gap-2 rounded-2xl px-5 text-xs font-extrabold"
+      >
+        <Plus className="h-4 w-4" />
+        Add Your First Child
+      </button>
+    </section>
+  );
+
   return (
-    <div className="min-h-screen pb-20 text-slate-900 md:pb-0">
-      {/* Compact Sticky Mobile Top App Bar (< md, h-14 = 56px) */}
-      <header className="sticky top-0 z-30 border-b border-white/85 bg-white/90 backdrop-blur-xl shadow-sm md:hidden">
-        <div className="flex h-14 items-center justify-between gap-2 px-3">
+    <div className="min-h-screen pb-28 text-slate-900">
+      {/* Flagship AirDroid Frosted Porcelain Top Bar */}
+      <header className="crystal-nav-bar sticky top-0 z-30">
+        <div className="mx-auto flex h-16 w-full max-w-[680px] items-center justify-between gap-1.5 px-3 sm:gap-2 sm:px-5">
+          {/* Left: Brand Badge + Active Child Switcher */}
           <button
             type="button"
-            onClick={() => setMobileSheet('children')}
+            onClick={() => setDrawer('children')}
             aria-label="Switch active child"
-            className="flex min-w-0 items-center gap-2 rounded-xl py-1 pr-2 text-left active:scale-[0.98]"
+            className="flex min-w-0 items-center gap-2 rounded-2xl py-1 pr-1 text-left transition hover:opacity-90 active:scale-[0.98] sm:gap-2.5 sm:pr-2"
           >
-            <div className="crystal-btn-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
-              <ShieldCheck className="h-4 w-4 text-white" />
+            <div className="airdroid-badge-sky flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl sm:h-10 sm:w-10">
+              <ShieldCheck className="h-4 w-4 text-white sm:h-5 sm:w-5" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1">
-                <span className="truncate font-display text-sm font-extrabold text-slate-900">
+                <span className="truncate font-display text-[13px] font-extrabold text-slate-900 sm:text-[15px]">
                   {selectedDevice ? selectedDevice.childName : 'GuardianShield'}
                 </span>
-                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-blue-600" />
               </div>
               <div className="font-mono-num flex items-center gap-1.5 text-[10px] font-semibold text-slate-500">
                 <span
-                  className={`inline-block h-1.5 w-1.5 rounded-sm ${
-                    socketConnected ? 'bg-emerald-500' : 'bg-amber-500'
+                  className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${
+                    cloudConnected ? 'bg-emerald-500' : 'bg-amber-500'
                   }`}
                 />
-                <span>
-                  {selectedDevice
-                    ? `${selectedDevice.battery}% · ±${selectedDevice.accuracy}m`
-                    : `${devices.length} profiles`}
+                <span className="truncate">
+                  {selectedDevice ? (
+                    <>
+                      <span className="hidden sm:inline">Cloud Live · </span>
+                      {selectedDevice.battery}% · ±{selectedDevice.accuracy}m
+                    </>
+                  ) : (
+                    user.email
+                  )}
                 </span>
               </div>
             </div>
           </button>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setRoleMode('child')}
-              aria-label="Open Child App"
-              className="crystal-btn-emerald inline-flex h-10 items-center gap-1 rounded-xl px-2.5 text-[11px] font-bold"
-            >
-              <Smartphone className="h-3.5 w-3.5 shrink-0" />
-              <span>Child</span>
-            </button>
+          {/* Right: Polished Parent / Child Switcher + Alerts + Menu */}
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <div className="crystal-track flex items-center rounded-2xl p-0.5">
+              <button
+                type="button"
+                onClick={() => setRoleMode('parent')}
+                className="crystal-btn-primary rounded-[14px] px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap sm:px-3"
+              >
+                Parent<span className="hidden sm:inline"> App</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setRoleMode('child')}
+                className="rounded-[14px] px-2.5 py-1.5 text-[11px] font-bold text-slate-600 transition hover:text-blue-600 whitespace-nowrap sm:px-3"
+              >
+                Child<span className="hidden sm:inline"> App</span>
+              </button>
+            </div>
 
             <button
               type="button"
-              onClick={() => setMobileSheet('alerts')}
+              onClick={() => setDrawer('alerts')}
               aria-label="Open live safety alerts"
-              className="crystal-btn-ice relative inline-flex h-10 items-center gap-1 rounded-xl px-2.5 text-xs font-bold text-slate-800"
+              className="crystal-btn-ice relative inline-flex h-9 items-center gap-1 rounded-2xl px-2.5 text-xs font-bold sm:h-10 sm:gap-1.5"
             >
-              <Bell className="h-4 w-4 text-rose-600" />
+              <Bell className="h-3.5 w-3.5 text-rose-500 sm:h-4 sm:w-4" />
               <span className="font-mono-num text-rose-600">{openAlertsCount}</span>
             </button>
 
             <button
               type="button"
-              onClick={() => setMobileSheet('menu')}
-              aria-label="Open mobile menu"
-              className="crystal-btn-ice inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-800"
+              onClick={() => setDrawer('menu')}
+              aria-label="Open command menu"
+              className="crystal-btn-ice inline-flex h-9 w-9 items-center justify-center rounded-2xl text-slate-700 sm:h-10 sm:w-10"
             >
               <Menu className="h-4 w-4" />
             </button>
@@ -261,291 +312,154 @@ export default function App() {
         </div>
       </header>
 
-      {/* Desktop Top Crystal Command Bar (md+) */}
-      <header className="sticky top-0 z-30 hidden border-b border-white/85 bg-white/85 backdrop-blur-xl shadow-sm md:block">
-        <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-2 px-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setSidebarCollapsed((c) => !c)}
-              aria-label="Toggle sidebar"
-              className="crystal-btn-ice inline-flex h-9 w-9 items-center justify-center rounded-xl"
-            >
-              {sidebarCollapsed ? (
-                <PanelLeftOpen className="h-4 w-4 text-sky-700" />
-              ) : (
-                <PanelLeftClose className="h-4 w-4 text-sky-700" />
-              )}
-            </button>
+      {/* Centered Vertical Flagship AirDroid App Workspace */}
+      <main className="mx-auto w-full max-w-[680px] px-3.5 pt-4 sm:px-5 sm:pt-5">
+        {activeNav === 'dual' && (
+          <DualAirDroidHub
+            parentName={user.name}
+            parentEmail={user.email}
+            cloudSyncLoaded={cloudSyncLoaded}
+            devices={devices}
+            alerts={alerts}
+            selectedDeviceId={effectiveSelectedId}
+            driveConnected={driveConnected}
+            driveFiles={driveFiles}
+            driveFolderUrl={driveFolderUrl}
+            driveLoading={driveLoading}
+            driveSyncing={driveSyncing}
+            driveError={driveError}
+            driveAutoSyncEnabled={driveAutoSyncEnabled}
+            lastDriveSyncAt={lastDriveSyncAt}
+            onConnectDrive={connectGoogleDrive}
+            onRefreshDrive={refreshDriveBackups}
+            onToggleDriveAutoSync={setDriveAutoSync}
+            onBackupDeviceToDrive={backupDeviceToDriveNow}
+            onDeleteDriveBackup={deleteDriveBackup}
+            onSelectDevice={(id) => {
+              setSelectedDeviceId(id);
+              setActiveChildId(id);
+            }}
+            onNavigate={(section) => setActiveNav(section)}
+            onJumpToMirror={handleJumpToLiveScreen}
+            onSendCommand={sendCommandWithAck}
+            onApplyPreset={applyPreset}
+            onTriggerSos={triggerSosAlert}
+            onEmitTelemetry={emitTelemetry}
+            onIngestAlert={ingestAlert}
+            onToggleAppRule={toggleAppRule}
+            onAckAlert={ackAlert}
+            onOpenAlertsSheet={() => setDrawer('alerts')}
+            onOpenChildPickerSheet={() => setDrawer('children')}
+            onOpenAddChild={() => setShowAddChildModal(true)}
+            onOpenStandaloneChild={() => setRoleMode('child')}
+            onDownloadWhatsAppDb={downloadWhatsAppAuditDb}
+          />
+        )}
 
-            <div className="flex min-w-0 items-center gap-2">
-              <div className="crystal-btn-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
-                <ShieldCheck className="h-5 w-5 text-white" />
-              </div>
-              <div className="min-w-0">
-                <div className="font-display truncate text-sm font-extrabold tracking-tight text-slate-900">
-                  GuardianShield
-                </div>
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 whitespace-nowrap">
-                  <span
-                    className={`inline-block h-2 w-2 shrink-0 rounded-sm ${
-                      socketConnected ? 'bg-emerald-500' : 'bg-amber-500'
-                    }`}
-                  />
-                  <span>Parent Console · {devices.length} profiles</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowAddChildModal(true)}
-              className="crystal-btn-emerald hidden h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold whitespace-nowrap shrink-0 lg:inline-flex"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Add Child
-            </button>
-
-            <div className="flex rounded-xl border border-sky-200/80 bg-white/90 p-0.5 shadow-sm">
-              <button
-                type="button"
-                onClick={() => setRoleMode('parent')}
-                className="crystal-btn-primary rounded-lg px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap shrink-0"
-              >
-                Parent App
-              </button>
-              <button
-                type="button"
-                onClick={() => setRoleMode('child')}
-                className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:text-emerald-700 whitespace-nowrap shrink-0"
-              >
-                Child App
-              </button>
-            </div>
-
-            <PWAInstallButton />
-
-            <button
-              type="button"
-              onClick={resetFleet}
-              title="Reset 120-device demo fleet"
-              aria-label="Reset fleet data"
-              className="crystal-btn-ice inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold"
-            >
-              <RotateCcw className="h-3.5 w-3.5 text-sky-700" />
-              <span className="hidden lg:inline">Reset</span>
-            </button>
-
-            {user && (
-              <div className="crystal-btn-ice flex items-center gap-2 rounded-xl py-1 pl-1.5 pr-2">
-                <img
-                  src={user.avatarUrl}
-                  alt={user.name}
-                  className="h-7 w-7 shrink-0 rounded-lg object-cover"
-                />
-                <span className="hidden max-w-[110px] truncate text-xs font-bold text-slate-900 md:inline">
-                  {user.name}
-                </span>
-                <button
-                  type="button"
-                  onClick={logout}
-                  aria-label="Sign out"
-                  className="rounded-lg p-1 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </header>
-
-      {/* Main Parent Workspace */}
-      <div className="mx-auto flex max-w-[1600px] gap-4 px-3 py-3 md:px-4 md:py-5">
-        {/* Desktop Sidebar */}
-        <aside
-          className={`hidden shrink-0 flex-col gap-2 md:flex ${
-            sidebarCollapsed ? 'w-[68px]' : 'w-56'
-          }`}
-        >
-          <div className="crystal-panel rounded-3xl p-2">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeNav === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveNav(item.id)}
-                  title={item.label}
-                  className={`mb-1.5 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-semibold transition whitespace-nowrap ${
-                    isActive
-                      ? 'crystal-btn-primary'
-                      : 'text-slate-700 hover:bg-sky-50 hover:text-sky-900'
-                  }`}
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  {!sidebarCollapsed && <span>{item.label}</span>}
-                </button>
-              );
-            })}
-          </div>
-
-          {!sidebarCollapsed && selectedDevice && (
-            <div className="crystal-panel rounded-3xl p-3.5">
-              <div className="text-[11px] font-semibold text-slate-500">Active Child</div>
-              <div className="mt-1 truncate font-display text-sm font-extrabold text-slate-900">
-                {selectedDevice.childName}
-              </div>
-              <div className="font-mono-num text-[11px] font-semibold text-sky-700">
-                {selectedDevice.id} · {selectedDevice.battery}% · ±{selectedDevice.accuracy}m
-              </div>
-              <div className="mt-1.5 text-[11px] text-slate-500">
-                {selectedDevice.locationLabel}
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAddChildModal(true)}
-                className="crystal-btn-emerald mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl py-1.5 text-[11px] font-semibold"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Add / Pair Child
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveNav('kotlin')}
-                className="crystal-btn-ice mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl py-1.5 text-[11px] font-semibold"
-              >
-                <Code2 className="h-3.5 w-3.5 text-sky-600" />
-                /child-android APK
-              </button>
-            </div>
-          )}
-        </aside>
-
-        {/* Primary View Content */}
-        <main className="min-w-0 flex-1">
-          {activeNav === 'dual' && (
-            <DualAirDroidHub
+        {activeNav === 'contacts' &&
+          (devices.length === 0 ? (
+            renderNoChildPrompt('Calls & SMS Logs')
+          ) : (
+            <ContactsCallsView
               devices={devices}
               alerts={alerts}
-              selectedDeviceId={selectedDeviceId}
-              onSelectDevice={(id) => {
-                setSelectedDeviceId(id);
-                setActiveChildId(id);
-              }}
-              onNavigate={(section) => setActiveNav(section)}
-              onJumpToMirror={handleJumpToLiveScreen}
-              onSendCommand={sendCommandWithAck}
-              onEmitTelemetry={emitTelemetry}
-              onIngestAlert={ingestAlert}
-              onToggleAppRule={toggleAppRule}
-              onAckAlert={ackAlert}
-              onOpenAlertsSheet={() => setMobileSheet('alerts')}
-              onOpenChildPickerSheet={() => setMobileSheet('children')}
-              onOpenAddChild={() => setShowAddChildModal(true)}
-              onOpenStandaloneChild={() => setRoleMode('child')}
+              customKeywords={customKeywords}
+              selectedDeviceId={effectiveSelectedId}
+              onSelectDevice={setSelectedDeviceId}
+              onUpdateContactTrust={updateContactTrust}
+              onAddContactRecord={addContactRecord}
+              onAddCustomKeyword={addCustomKeyword}
+              onRemoveCustomKeyword={removeCustomKeyword}
+              onSyncWhatsAppAudit={syncWhatsAppAudit}
               onDownloadWhatsAppDb={downloadWhatsAppAuditDb}
             />
-          )}
+          ))}
 
-          {activeNav === 'fleet' && (
-            <FleetCommandView
-              devices={devices}
-              groups={groups}
-              alerts={alerts}
-              selectedDeviceId={selectedDeviceId}
-              onSelectDevice={setSelectedDeviceId}
-              onJumpToMirror={handleJumpToLiveScreen}
-              onSendCommand={sendCommandWithAck}
-              onBulkAction={bulkAction}
-              onPairDevice={pairDevice}
-            />
-          )}
-
-          {activeNav === 'map' && (
+        {activeNav === 'map' &&
+          (devices.length === 0 ? (
+            renderNoChildPrompt('Exact GPS & Geofences')
+          ) : (
             <FleetMapView
               devices={devices}
               geofences={geofences}
-              selectedDeviceId={selectedDeviceId}
+              selectedDeviceId={effectiveSelectedId}
               onSelectDevice={setSelectedDeviceId}
               onJumpToMirror={handleJumpToLiveScreen}
               onSendCommand={sendCommandWithAck}
               onAddGeofence={addGeofence}
+              onToggleGeofence={toggleGeofence}
               onDeleteGeofence={deleteGeofence}
             />
-          )}
+          ))}
 
-          {activeNav === 'mirror' && (
+        {activeNav === 'mirror' &&
+          (devices.length === 0 ? (
+            renderNoChildPrompt('Live Screen Mirroring')
+          ) : (
             <QuadScreenCastView
               devices={devices}
               quadSlots={quadSlots}
-              selectedDeviceId={selectedDeviceId}
+              selectedDeviceId={effectiveSelectedId}
               snapshots={snapshots}
               mirrorFrames={mirrorFrames}
               onSelectDevice={setSelectedDeviceId}
               onUpdateQuadSlots={updateQuadSlots}
               onSendCommand={sendCommandWithAck}
               onSaveSnapshot={saveSnapshot}
+              onDeleteSnapshot={deleteSnapshot}
             />
-          )}
+          ))}
 
-          {activeNav === 'apps' && (
+        {activeNav === 'apps' &&
+          (devices.length === 0 ? (
+            renderNoChildPrompt('OwnDroid, Acutis DNS & CST Controls')
+          ) : (
             <AppScreenTimeView
               devices={devices}
-              selectedDeviceId={selectedDeviceId}
+              selectedDeviceId={effectiveSelectedId}
               onSelectDevice={setSelectedDeviceId}
               onToggleAppRule={toggleAppRule}
+              onUpdateDevicePolicy={updateDevicePolicy}
+              onUpdateRestrictions={updateRestrictions}
+              onAdjustCredits={adjustCredits}
               onUpdateWebFilter={updateWebFilter}
             />
-          )}
+          ))}
 
-          {activeNav === 'contacts' && (
-            <ContactsCallsView
-              devices={devices}
-              alerts={alerts}
-              selectedDeviceId={selectedDeviceId}
-              onSelectDevice={setSelectedDeviceId}
-              onUpdateContactTrust={updateContactTrust}
-              onAddContactRecord={addContactRecord}
-              onSyncWhatsAppAudit={syncWhatsAppAudit}
-              onDownloadWhatsAppDb={downloadWhatsAppAuditDb}
-            />
-          )}
-
-          {activeNav === 'kotlin' && (
-            <ChildClientSimulator
-              devices={devices}
-              activeChildId={activeChildId}
-              onSelectChildId={setActiveChildId}
-              onEmitTelemetry={emitTelemetry}
-              onEmitMirrorFrame={emitMirrorFrame}
-              onIngestAlert={ingestAlert}
-              onStopAlarmSelf={(id) => sendCommandWithAck(id, 'STOP_ALARM')}
-              onOpenStandaloneChild={() => setRoleMode('child')}
-            />
-          )}
-        </main>
-
-        {/* Right Live Safety Alert Feed Sidebar */}
-        {activeNav !== 'kotlin' && (
-          <div className="hidden w-80 shrink-0 xl:block">
-            <div className="sticky top-20 h-[calc(100vh-6.5rem)]">
-              <AlertFeedSidebar
-                alerts={alerts}
-                onAckAlert={ackAlert}
-                onJumpToLiveScreen={handleJumpToLiveScreen}
-              />
-            </div>
-          </div>
+        {activeNav === 'fleet' && (
+          <FleetCommandView
+            devices={devices}
+            groups={groups}
+            alerts={alerts}
+            selectedDeviceId={effectiveSelectedId}
+            onSelectDevice={setSelectedDeviceId}
+            onJumpToMirror={handleJumpToLiveScreen}
+            onSendCommand={sendCommandWithAck}
+            onBulkAction={bulkAction}
+            onPairDevice={pairDevice}
+          />
         )}
-      </div>
 
-      {/* Mobile Bottom Thumb Navigation Bar (5 evenly distributed destinations) */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-5 items-center border-t border-sky-200/80 bg-white/95 px-1.5 backdrop-blur-xl md:hidden">
-        {MOBILE_BOTTOM_TABS.map((item) => {
+        {activeNav === 'kotlin' && (
+          <ChildClientSimulator
+            devices={devices}
+            activeChildId={activeChildId || effectiveSelectedId}
+            onSelectChildId={setActiveChildId}
+            onEmitTelemetry={emitTelemetry}
+            onEmitMirrorFrame={emitMirrorFrame}
+            onIngestAlert={ingestAlert}
+            onStopAlarmSelf={(id) => sendCommandWithAck(id, 'STOP_ALARM')}
+            onOpenStandaloneChild={() => setRoleMode('child')}
+          />
+        )}
+      </main>
+
+      {/* Floating AirDroid Frosted Porcelain Bottom Dock — Exact Order: Home -> Calls -> GPS -> Mirror -> Apps */}
+      <nav
+        aria-label="Primary navigation"
+        className="crystal-dock fixed bottom-3.5 left-1/2 z-40 grid w-[calc(100%-1.5rem)] max-w-[520px] -translate-x-1/2 grid-cols-5 items-center gap-1 rounded-[26px] p-1.5"
+      >
+        {PRIMARY_DOCK_TABS.map((item) => {
           const Icon = item.icon;
           const isActive = activeNav === item.id;
           return (
@@ -553,123 +467,154 @@ export default function App() {
               key={item.id}
               type="button"
               onClick={() => setActiveNav(item.id)}
-              className={`mx-auto flex min-h-[44px] w-full max-w-[68px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-bold transition whitespace-nowrap ${
-                isActive ? 'crystal-btn-primary' : 'text-slate-600'
+              className={`flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-[20px] px-1.5 py-1.5 text-[11px] font-bold tracking-tight transition whitespace-nowrap ${
+                isActive
+                  ? 'crystal-dock-active text-blue-600'
+                  : 'border border-transparent text-slate-500 hover:bg-slate-100/80 hover:text-slate-900'
               }`}
             >
-              <Icon className="h-4 w-4 shrink-0" />
+              <Icon
+                className={`h-[19px] w-[19px] shrink-0 transition ${
+                  isActive ? 'text-blue-600' : 'text-slate-500'
+                }`}
+              />
               <span>{item.label}</span>
             </button>
           );
         })}
       </nav>
 
-      {/* Mobile Bottom Sheet: Child Switcher / Alerts Feed / App Menu */}
-      {mobileSheet !== 'none' && (
+      {/* Unified AirDroid Porcelain Sheet: Child Switcher / Live Alerts / Command Menu */}
+      {drawer !== 'none' && (
         <div
-          className="fixed inset-0 z-50 flex items-end bg-slate-900/40 backdrop-blur-sm md:hidden"
-          onClick={() => setMobileSheet('none')}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => setDrawer('none')}
         >
           <div
-            className="max-h-[84vh] w-full overflow-y-auto rounded-t-3xl border-t border-white bg-gradient-to-b from-white to-sky-50/95 p-4 shadow-2xl"
+            className="crystal-panel max-h-[86vh] w-full max-w-[520px] overflow-y-auto rounded-t-[2rem] p-5 sm:rounded-[2rem]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-sky-200" />
+            <div className="mx-auto mb-3.5 h-1.5 w-10 rounded-full bg-slate-200 sm:hidden" />
 
-            {mobileSheet === 'children' && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-display text-base font-extrabold text-slate-900">
-                    Select Child ({devices.length})
-                  </h3>
+            {drawer === 'children' && (
+              <div className="space-y-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-display text-base font-extrabold text-slate-900">
+                      Children on {user.email} ({devices.length})
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Every child added here syncs live to your Google account
+                    </p>
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
-                      setMobileSheet('none');
+                      setDrawer('none');
                       setShowAddChildModal(true);
                     }}
-                    className="crystal-btn-emerald inline-flex h-9 items-center gap-1 rounded-xl px-3 text-xs font-bold"
+                    className="crystal-btn-emerald inline-flex h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Add Child
                   </button>
                 </div>
 
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-sky-600" />
-                  <input
-                    type="text"
-                    value={mobileChildSearch}
-                    onChange={(e) => setMobileChildSearch(e.target.value)}
-                    placeholder="Search child name, ID, or phone..."
-                    className="h-10 w-full rounded-xl border border-sky-200 bg-white pl-9 pr-3 text-xs text-slate-900 focus:border-sky-500 focus:outline-none"
-                  />
-                </div>
+                {devices.length > 0 && (
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-blue-600" />
+                    <input
+                      type="text"
+                      value={childSearch}
+                      onChange={(e) => setChildSearch(e.target.value)}
+                      placeholder="Search child name, ID, or phone..."
+                      className="crystal-input h-10 w-full rounded-2xl pl-10 pr-3 text-xs"
+                    />
+                  </div>
+                )}
 
-                <div className="max-h-[52vh] space-y-2 overflow-y-auto">
-                  {filteredMobileChildren.map((child) => (
-                    <button
-                      key={child.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedDeviceId(child.id);
-                        setActiveChildId(child.id);
-                        setMobileSheet('none');
-                      }}
-                      className={`flex min-h-[56px] w-full items-center justify-between gap-3 rounded-2xl border p-3 text-left ${
-                        child.id === selectedDeviceId ? 'crystal-chip-sky' : 'crystal-tile'
-                      }`}
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <img
-                          src={child.avatarUrl}
-                          alt={child.childName}
-                          className="h-9 w-9 shrink-0 rounded-xl object-cover"
-                        />
-                        <div className="min-w-0">
-                          <div className="truncate text-xs font-extrabold text-slate-900">
-                            {child.childName}
-                          </div>
-                          <div className="font-mono-num truncate text-[11px] text-slate-500">
-                            {child.id} · {child.locationLabel}
+                <div className="max-h-[54vh] space-y-2 overflow-y-auto pr-1">
+                  {filteredChildren.length === 0 ? (
+                    <div className="crystal-tile rounded-2xl p-5 text-center text-xs text-slate-600">
+                      No children registered under <strong>{user.email}</strong> yet. Tap{' '}
+                      <strong>Add Child</strong> above to link your first child phone.
+                    </div>
+                  ) : (
+                    filteredChildren.map((child) => (
+                      <button
+                        key={child.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedDeviceId(child.id);
+                          setActiveChildId(child.id);
+                          setDrawer('none');
+                        }}
+                        className={`flex min-h-[60px] w-full items-center justify-between gap-3 rounded-2xl p-3 text-left transition ${
+                          child.id === effectiveSelectedId ? 'crystal-chip-sky' : 'crystal-tile'
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <img
+                            src={child.avatarUrl}
+                            alt={child.childName}
+                            className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 object-cover"
+                          />
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-extrabold text-slate-900">
+                              {child.childName}
+                            </div>
+                            <div className="font-mono-num truncate text-[11px] text-slate-500">
+                              {child.id} · {child.locationLabel}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      <span className="font-mono-num shrink-0 text-xs font-bold text-sky-700">
-                        {child.battery}%
-                      </span>
-                    </button>
-                  ))}
+                        <span className="font-mono-num shrink-0 text-xs font-bold text-blue-600">
+                          {child.battery}%
+                        </span>
+                      </button>
+                    ))
+                  )}
                 </div>
               </div>
             )}
 
-            {mobileSheet === 'alerts' && (
-              <div className="h-[68vh]">
+            {drawer === 'alerts' && (
+              <div className="h-[70vh]">
                 <AlertFeedSidebar
                   alerts={alerts}
                   onAckAlert={ackAlert}
                   onJumpToLiveScreen={(id) => {
-                    setMobileSheet('none');
+                    setDrawer('none');
                     handleJumpToLiveScreen(id);
                   }}
                 />
               </div>
             )}
 
-            {mobileSheet === 'menu' && (
-              <div className="space-y-2.5 pb-3">
-                <div className="flex items-center justify-between border-b border-sky-200/70 pb-3">
-                  <div>
-                    <div className="font-display text-sm font-extrabold text-slate-900">
-                      {user?.name}
+            {drawer === 'menu' && (
+              <div className="space-y-3 pb-2">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <img
+                      src={user.avatarUrl}
+                      alt={user.name}
+                      referrerPolicy="no-referrer"
+                      className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 object-cover"
+                    />
+                    <div className="min-w-0">
+                      <div className="truncate font-display text-sm font-extrabold text-slate-900">
+                        {user.name}
+                      </div>
+                      <div className="truncate text-[11px] font-semibold text-blue-600">
+                        {user.email}
+                      </div>
                     </div>
-                    <div className="text-[11px] text-slate-500">GuardianShield Parent App</div>
                   </div>
                   <button
                     type="button"
-                    onClick={() => setMobileSheet('none')}
-                    className="crystal-btn-ice flex h-9 w-9 items-center justify-center rounded-xl"
+                    onClick={() => setDrawer('none')}
+                    aria-label="Close menu"
+                    className="crystal-btn-ice flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -678,73 +623,77 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => {
-                    setMobileSheet('none');
+                    setDrawer('none');
                     setShowAddChildModal(true);
                   }}
                   className="crystal-btn-emerald flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl text-xs font-bold"
                 >
                   <Plus className="h-4 w-4" />
-                  Add New Child &amp; Pairing Link
+                  Add Child to {user.email}
                 </button>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => {
-                      setMobileSheet('none');
+                      setDrawer('none');
                       setRoleMode('child');
                     }}
                     className="crystal-btn-primary flex min-h-[48px] items-center justify-center gap-1.5 rounded-2xl text-xs font-bold"
                   >
                     <Smartphone className="h-4 w-4" />
-                    Child Phone App
+                    Open Child App
                   </button>
                   <button
                     type="button"
                     onClick={() => {
-                      setMobileSheet('none');
+                      setDrawer('none');
                       setActiveNav('fleet');
                     }}
                     className="crystal-btn-ice flex min-h-[48px] items-center justify-center gap-1.5 rounded-2xl text-xs font-bold"
                   >
-                    <Users className="h-4 w-4 text-sky-600" />
-                    All {devices.length} Fleet
+                    <Users className="h-4 w-4 text-blue-600" />
+                    All Children ({devices.length})
                   </button>
                   <button
                     type="button"
                     onClick={() => {
-                      setMobileSheet('none');
+                      setDrawer('none');
                       setActiveNav('kotlin');
                     }}
                     className="crystal-btn-ice flex min-h-[48px] items-center justify-center gap-1.5 rounded-2xl text-xs font-bold"
                   >
-                    <Code2 className="h-4 w-4 text-sky-600" />
-                    Android Source
+                    <Code2 className="h-4 w-4 text-emerald-600" />
+                    Android APK Code
                   </button>
                   <button
                     type="button"
                     onClick={() => {
-                      setMobileSheet('none');
-                      resetFleet();
+                      setDrawer('none');
+                      setActiveNav('dual');
+                      void refreshDriveBackups();
                     }}
                     className="crystal-btn-ice flex min-h-[48px] items-center justify-center gap-1.5 rounded-2xl text-xs font-bold"
                   >
-                    <RotateCcw className="h-4 w-4 text-amber-600" />
-                    Reset Demo Data
+                    <HardDrive className="h-4 w-4 text-blue-600" />
+                    Sync Drive Vault
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileSheet('none');
-                    logout();
-                  }}
-                  className="crystal-btn-rose flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl text-xs font-bold"
-                >
-                  <LogOut className="h-4 w-4" />
-                  Sign Out
-                </button>
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <PWAInstallButton label="Install Parent PWA" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawer('none');
+                      void logout();
+                    }}
+                    className="crystal-btn-rose flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-2xl text-xs font-bold"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Sign Out
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -754,6 +703,7 @@ export default function App() {
       {/* Add Child & Child App Setup Wizard */}
       <AddChildWizardModal
         isOpen={showAddChildModal}
+        parentEmail={user.email}
         onClose={() => setShowAddChildModal(false)}
         onPairDevice={pairDevice}
         onOpenStandaloneChild={(newId) => {
@@ -763,12 +713,12 @@ export default function App() {
         }}
       />
 
-      {/* Crystal Toast Stack */}
+      {/* Clean AirDroid Toast Stack */}
       <div className="fixed top-20 right-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2">
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`flex items-start justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs font-semibold shadow-xl backdrop-blur-xl ${
+            className={`flex items-start justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-xs font-bold shadow-lg ${
               toast.tone === 'danger'
                 ? 'crystal-chip-rose'
                 : toast.tone === 'warning'
@@ -783,7 +733,7 @@ export default function App() {
               type="button"
               onClick={() => dismissToast(toast.id)}
               aria-label="Dismiss notification"
-              className="shrink-0 text-slate-500 hover:text-slate-900"
+              className="shrink-0 opacity-70 hover:opacity-100"
             >
               <X className="h-3.5 w-3.5" />
             </button>

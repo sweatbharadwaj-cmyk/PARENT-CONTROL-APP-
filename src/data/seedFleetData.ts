@@ -9,7 +9,9 @@ import type {
   LocationPoint,
   NetworkType,
   NotificationAlert,
+  SmsLogRecord,
 } from '../shared/types.ts';
+import { createDefaultSystemRestrictions } from '../shared/safetyRules.ts';
 
 const CHILD_AVATAR_URL = '/src/assets/images/avatar_child_profile_1797312684108.jpg';
 
@@ -324,6 +326,64 @@ function buildCallLogs(seedIndex: number, isHighRisk: boolean, now: number): Cal
   return logs;
 }
 
+function buildSmsLogs(seedIndex: number, isHighRisk: boolean, now: number): SmsLogRecord[] {
+  const unknownNum = `+91 97${String(100000 + seedIndex * 317).slice(0, 8)}`;
+  return [
+    {
+      id: `sms-1-${seedIndex}`,
+      sender: 'Mom (Primary Guardian)',
+      phone: '+91 98100 11001',
+      direction: 'INCOMING',
+      body: 'Beta, reach home directly after school bus drop. Call me once at gate.',
+      timestamp: now - 18 * 60_000,
+      flagged: false,
+      isUnsaved: false,
+    },
+    {
+      id: `sms-2-${seedIndex}`,
+      sender: isHighRisk ? 'Unsaved Burner #1' : 'Tuition Sir (Math)',
+      phone: isHighRisk ? unknownNum : '+91 98114 22109',
+      direction: 'INCOMING',
+      body: isHighRisk
+        ? 'Meet near the drop point after 4pm with the package — cash only, do not tell parents.'
+        : 'Tomorrow algebra test moved to 5:00 PM. Bring graph notebook.',
+      timestamp: now - 42 * 60_000,
+      flagged: isHighRisk,
+      isUnsaved: isHighRisk,
+    },
+    {
+      id: `sms-3-${seedIndex}`,
+      sender: 'Dad (Guardian)',
+      phone: '+91 98100 11002',
+      direction: 'OUTGOING',
+      body: 'Okay Dad, finished science lab. Leaving campus in 10 mins.',
+      timestamp: now - 95 * 60_000,
+      flagged: false,
+      isUnsaved: false,
+    },
+    {
+      id: `sms-4-${seedIndex}`,
+      sender: 'VM-DELSCH',
+      phone: 'VM-DELSCH',
+      direction: 'INCOMING',
+      body: 'School attendance update: Student checked in at 08:04 AM.',
+      timestamp: now - 210 * 60_000,
+      flagged: false,
+      isUnsaved: false,
+    },
+    {
+      id: `sms-5-${seedIndex}`,
+      sender: 'Unknown Promo / Link',
+      phone: `+91 93${String(540000 + seedIndex * 193).slice(0, 8)}`,
+      direction: 'INCOMING',
+      body: 'Win free UC & diamonds! Click fast and share your OTP code now.',
+      timestamp: now - 315 * 60_000,
+      flagged: true,
+      isUnsaved: true,
+    },
+  ];
+}
+
 function buildRouteHistory(baseLat: number, baseLng: number, label: string, now: number): LocationPoint[] {
   return [
     {
@@ -423,14 +483,37 @@ export function createInitialFleetState(totalDevices = 120): FleetStatePayload {
       screenLocked: i === 22,
       alarmRinging: false,
       castActive: i === 0 || i === 1,
+      ambientAudioActive: false,
+      activePreset: i === 22 ? 'LOCKDOWN' : 'FREE_PLAY',
+      schedules: {
+        schoolMode: {
+          enabled: true,
+          startTime: '08:00',
+          endTime: '14:30',
+          label: 'School Study Hours',
+        },
+        bedtime: {
+          enabled: true,
+          startTime: '22:00',
+          endTime: '06:30',
+          label: 'Night Bedtime Lock',
+        },
+      },
       dailyScreenTimeLimitMin: 180,
       screenTimeUsedMin: 65 + (i % 115),
+      creditBalanceMin: 90 + (i % 6) * 15,
+      restrictions: {
+        ...createDefaultSystemRestrictions(),
+        dnsBlockedQueriesCount: 124 + ((i * 29) % 340),
+      },
       apps: buildAppRules(i, isHighRisk),
       contacts: buildContacts(i, isHighRisk, now),
       callLogs: buildCallLogs(i, isHighRisk, now),
+      smsLogs: buildSmsLogs(i, isHighRisk, now),
       webFilter: {
         safeSearchEnabled: true,
         blockedDomains: ['dark-proxy.net', 'anon-drop.org', 'unfiltered-chat.io'],
+        blockedCategories: ['Adult', 'Gambling', 'Malware', 'Proxy / VPN'],
       },
       riskScore: isHighRisk ? 84 : nearRestricted ? 76 : 12 + (i % 28),
       unreadAlerts: isHighRisk ? 1 : 0,
@@ -465,6 +548,7 @@ export function createInitialFleetState(totalDevices = 120): FleetStatePayload {
     alerts,
     snapshots: [],
     quadSlots: ['DEV-001', 'DEV-002', 'DEV-004', 'DEV-008'],
+    customKeywords: ['bunk class', 'otp share', 'meet alone', 'secret meetup'],
     serverTime: now,
   };
 }
