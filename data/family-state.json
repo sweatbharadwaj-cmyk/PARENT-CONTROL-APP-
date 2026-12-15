@@ -1,0 +1,293 @@
+{
+  "familyName": "Sharma Family Guard",
+  "pairingCode": "482-910",
+  "parentProfile": {
+    "name": "Rajesh Sharma",
+    "email": "parent@safenest.family",
+    "avatarUrl": "/src/assets/images/avatar_parent_profile_1797312684526.jpg"
+  },
+  "childProfile": {
+    "name": "Aarav Sharma",
+    "age": 14,
+    "schoolName": "St. Xavier's High School",
+    "deviceName": "Redmi Note 13 Pro (Android)",
+    "androidVersion": "Android 14",
+    "avatarUrl": "/src/assets/images/avatar_child_profile_1797312684108.jpg",
+    "batteryPercent": 76,
+    "networkType": "5G / School Wi-Fi",
+    "isOnline": true,
+    "lastHeartbeat": "05:36 am"
+  },
+  "deviceControl": {
+    "isLocked": false,
+    "lockMessage": "Device paused by Parent for study and safety check-in.",
+    "bedtimeEnabled": true,
+    "bedtimeWindow": "22:00 – 06:30"
+  },
+  "mirror": {
+    "status": "idle",
+    "mode": "simulated-canvas",
+    "activeChildScreenApp": "Snapchat",
+    "latestFrameUrl": "",
+    "latestFrameAt": "05:36 am",
+    "fps": 2
+  },
+  "snapshots": [
+    {
+      "id": "snap-seed-1",
+      "timestamp": "13:42",
+      "activeApp": "Snapchat",
+      "imageDataUrl": "",
+      "caption": "Vanish-mode chat prompt flagged near school break"
+    },
+    {
+      "id": "snap-seed-2",
+      "timestamp": "12:15",
+      "activeApp": "Google Maps",
+      "imageDataUrl": "",
+      "caption": "School gate check-in verified within 120m radius"
+    }
+  ],
+  "zones": [
+    {
+      "id": "zone-school",
+      "name": "St. Xavier's High School",
+      "kind": "school",
+      "lat": 28.6139,
+      "lng": 77.209,
+      "radiusMeters": 350,
+      "notifyOnEntry": true,
+      "notifyOnExit": true
+    },
+    {
+      "id": "zone-home",
+      "name": "Sharma Home Residence",
+      "kind": "home",
+      "lat": 28.6285,
+      "lng": 77.2195,
+      "radiusMeters": 250,
+      "notifyOnEntry": true,
+      "notifyOnExit": false
+    },
+    {
+      "id": "zone-restricted",
+      "name": "Bypass Freight Yard (Restricted)",
+      "kind": "restricted",
+      "lat": 28.6042,
+      "lng": 77.2315,
+      "radiusMeters": 320,
+      "notifyOnEntry": true,
+      "notifyOnExit": true
+    }
+  ],
+  "currentLocation": {
+    "lat": 28.6141,
+    "lng": 77.2092,
+    "label": "St. Xavier's Campus — Block B",
+    "timestamp": "05:36 am",
+    "zoneId": "zone-school",
+    "zoneName": "St. Xavier's High School",
+    "zoneStatus": "inside_school"
+  },
+  "locationHistory": [
+    {
+      "lat": 28.6285,
+      "lng": 77.2195,
+      "label": "Departed Sharma Home Residence",
+      "timestamp": "07:45",
+      "zoneId": "zone-home",
+      "zoneName": "Sharma Home Residence",
+      "zoneStatus": "inside_home"
+    },
+    {
+      "lat": 28.621,
+      "lng": 77.214,
+      "label": "School Bus Route Corridor",
+      "timestamp": "08:08",
+      "zoneId": null,
+      "zoneName": "Outside Safe Zones",
+      "zoneStatus": "outside_safe"
+    },
+    {
+      "lat": 28.6141,
+      "lng": 77.2092,
+      "label": "Arrived at St. Xavier's High School",
+      "timestamp": "08:22",
+      "zoneId": "zone-school",
+      "zoneName": "St. Xavier's High School",
+      "zoneStatus": "inside_school"
+    }
+  ],
+  "contacts": [
+    {
+      "id": "cnt-1",
+      "name": "Unknown Senior (+91 98114)",
+      "phone": "+91 98114 55209",
+      "relation": "Unverified Contact",
+      "trustStatus": "watch",
+      "callsToday": 4,
+      "messagesToday": 16,
+      "lastContactAt": "14:05",
+      "isUnknownNumber": true,
+      "riskNote": "Frequent short calls near school dispersal; not in parent directory"
+    },
+    {
+      "id": "cnt-2",
+      "name": "Vikram Depot",
+      "phone": "+91 97170 88412",
+      "relation": "Peer Acquaintance",
+      "trustStatus": "watch",
+      "callsToday": 2,
+      "messagesToday": 11,
+      "lastContactAt": "13:18",
+      "isUnknownNumber": true,
+      "riskNote": "Mentioned highway bypass gate pickup on WhatsApp"
+    },
+    {
+      "id": "cnt-3",
+      "name": "Rohan Classmate",
+      "phone": "+91 98992 31044",
+      "relation": "School Classmate",
+      "trustStatus": "trusted",
+      "callsToday": 1,
+      "messagesToday": 4,
+      "lastContactAt": "11:30",
+      "isUnknownNumber": false,
+      "riskNote": "Verified classmate from Section 9-B"
+    },
+    {
+      "id": "cnt-4",
+      "name": "Mom (Sunita Sharma)",
+      "phone": "+91 98101 22410",
+      "relation": "Parent",
+      "trustStatus": "trusted",
+      "callsToday": 2,
+      "messagesToday": 3,
+      "lastContactAt": "12:50",
+      "isUnknownNumber": false,
+      "riskNote": "Family emergency contact"
+    },
+    {
+      "id": "cnt-5",
+      "name": "School Bus Route #4",
+      "phone": "+91 98180 44190",
+      "relation": "School Transport",
+      "trustStatus": "trusted",
+      "callsToday": 0,
+      "messagesToday": 1,
+      "lastContactAt": "08:10",
+      "isUnknownNumber": false,
+      "riskNote": "Official school bus conductor"
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-snapchat",
+      "name": "Snapchat",
+      "packageName": "com.snapchat.android",
+      "category": "social",
+      "usedMinutesToday": 48,
+      "dailyLimitMinutes": 30,
+      "blocked": false,
+      "lastOpenedAt": "14:02",
+      "flaggedEventsCount": 2
+    },
+    {
+      "id": "app-whatsapp",
+      "name": "WhatsApp",
+      "packageName": "com.whatsapp",
+      "category": "messaging",
+      "usedMinutesToday": 34,
+      "dailyLimitMinutes": 60,
+      "blocked": false,
+      "lastOpenedAt": "13:55",
+      "flaggedEventsCount": 1
+    },
+    {
+      "id": "app-instagram",
+      "name": "Instagram",
+      "packageName": "com.instagram.android",
+      "category": "social",
+      "usedMinutesToday": 22,
+      "dailyLimitMinutes": 30,
+      "blocked": false,
+      "lastOpenedAt": "12:40",
+      "flaggedEventsCount": 0
+    },
+    {
+      "id": "app-telegram",
+      "name": "Telegram",
+      "packageName": "org.telegram.messenger",
+      "category": "messaging",
+      "usedMinutesToday": 15,
+      "dailyLimitMinutes": 15,
+      "blocked": true,
+      "lastOpenedAt": "Yesterday",
+      "flaggedEventsCount": 1
+    },
+    {
+      "id": "app-youtube",
+      "name": "YouTube",
+      "packageName": "com.google.android.youtube",
+      "category": "video",
+      "usedMinutesToday": 28,
+      "dailyLimitMinutes": 60,
+      "blocked": false,
+      "lastOpenedAt": "11:45",
+      "flaggedEventsCount": 0
+    },
+    {
+      "id": "app-khan",
+      "name": "Khan Academy",
+      "packageName": "org.khanacademy.android",
+      "category": "education",
+      "usedMinutesToday": 40,
+      "dailyLimitMinutes": 180,
+      "blocked": false,
+      "lastOpenedAt": "10:30",
+      "flaggedEventsCount": 0
+    }
+  ],
+  "alerts": [
+    {
+      "id": "alt-1",
+      "category": "social",
+      "riskLevel": "critical",
+      "title": "Flagged Snapchat peer message",
+      "detail": "Detected secrecy & handoff cue: \"Meet behind gate ke bahar with the packet, delete chat right after\"",
+      "sourceAppOrZone": "Snapchat",
+      "matchedTags": [
+        "contraband-slang",
+        "secrecy-evasion"
+      ],
+      "timestamp": "14:02",
+      "acknowledged": false
+    },
+    {
+      "id": "alt-2",
+      "category": "contact",
+      "riskLevel": "warning",
+      "title": "Unapproved contact high frequency",
+      "detail": "Unknown Senior (+91 98114 55209) exchanged 16 messages and 4 calls today",
+      "sourceAppOrZone": "Contacts Watch",
+      "matchedTags": [
+        "unknown-number"
+      ],
+      "timestamp": "13:48",
+      "acknowledged": false
+    },
+    {
+      "id": "alt-3",
+      "category": "geofence",
+      "riskLevel": "safe",
+      "title": "School arrival confirmed",
+      "detail": "Aarav entered St. Xavier's High School safe zone at 08:22",
+      "sourceAppOrZone": "St. Xavier's High School",
+      "matchedTags": [
+        "school-entry"
+      ],
+      "timestamp": "08:22",
+      "acknowledged": true
+    }
+  ]
+}

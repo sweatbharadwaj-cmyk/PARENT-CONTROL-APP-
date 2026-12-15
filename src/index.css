@@ -1,0 +1,314 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+@import "leaflet.markercluster/dist/MarkerCluster.Default.css";
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+    background:
+      radial-gradient(circle at 10% 8%, rgba(56, 189, 248, 0.24), transparent 40%),
+      radial-gradient(circle at 90% 10%, rgba(16, 185, 129, 0.16), transparent 38%),
+      radial-gradient(circle at 50% 95%, rgba(99, 102, 241, 0.14), transparent 45%),
+      linear-gradient(155deg, #F4FAFF 0%, #FFFFFF 52%, #E8F3FF 100%);
+    background-attachment: fixed;
+    color: #0F172A;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Water-Crystal Glass Surfaces & 3D Sculpted Non-Capsule Controls */
+.crystal-panel {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.94) 0%, rgba(238, 247, 255, 0.82) 100%);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1.5px solid rgba(255, 255, 255, 0.98);
+  box-shadow:
+    0 22px 44px -16px rgba(14, 116, 204, 0.16),
+    0 4px 12px -2px rgba(15, 23, 42, 0.05),
+    inset 0 2px 0 rgba(255, 255, 255, 1);
+}
+
+.crystal-tile {
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.97) 0%, rgba(229, 242, 255, 0.86) 100%);
+  backdrop-filter: blur(16px);
+  border: 1.5px solid rgba(186, 218, 255, 0.92);
+  box-shadow:
+    0 4px 0 rgba(148, 197, 247, 0.42),
+    0 12px 24px -10px rgba(37, 99, 235, 0.16),
+    inset 0 2px 0 rgba(255, 255, 255, 1);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.crystal-tile:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 6px 0 rgba(125, 186, 247, 0.5),
+    0 16px 30px -10px rgba(2, 132, 199, 0.24),
+    inset 0 2px 0 rgba(255, 255, 255, 1);
+}
+
+/* 3D Extruded Squircle Buttons (Zero Flat Capsule Pills) */
+.crystal-btn-primary {
+  background: linear-gradient(180deg, #38BDF8 0%, #0284C7 55%, #1D4ED8 100%);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow:
+    0 4px 0 #1E40AF,
+    0 10px 22px -6px rgba(2, 132, 199, 0.48),
+    inset 0 2px 1px rgba(255, 255, 255, 0.72);
+  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1), filter 130ms ease, box-shadow 130ms ease;
+}
+
+.crystal-btn-primary:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.crystal-btn-primary:active {
+  transform: translateY(2px);
+  box-shadow:
+    0 1px 0 #1E40AF,
+    0 4px 10px -4px rgba(2, 132, 199, 0.45),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.6);
+}
+
+.crystal-btn-emerald {
+  background: linear-gradient(180deg, #34D399 0%, #059669 65%, #047857 100%);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow:
+    0 4px 0 #065F46,
+    0 10px 22px -6px rgba(5, 150, 105, 0.45),
+    inset 0 2px 1px rgba(255, 255, 255, 0.68);
+  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1), filter 130ms ease, box-shadow 130ms ease;
+}
+
+.crystal-btn-emerald:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.crystal-btn-emerald:active {
+  transform: translateY(2px);
+  box-shadow:
+    0 1px 0 #065F46,
+    0 4px 10px -4px rgba(5, 150, 105, 0.42),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.6);
+}
+
+.crystal-btn-rose {
+  background: linear-gradient(180deg, #FB7185 0%, #E11D48 65%, #BE123C 100%);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.52);
+  box-shadow:
+    0 4px 0 #9F1239,
+    0 10px 22px -6px rgba(225, 29, 72, 0.42),
+    inset 0 2px 1px rgba(255, 255, 255, 0.62);
+  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1), filter 130ms ease, box-shadow 130ms ease;
+}
+
+.crystal-btn-rose:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.crystal-btn-rose:active {
+  transform: translateY(2px);
+  box-shadow:
+    0 1px 0 #9F1239,
+    0 4px 10px -4px rgba(225, 29, 72, 0.4);
+}
+
+.crystal-btn-amber {
+  background: linear-gradient(180deg, #FCD34D 0%, #F59E0B 55%, #D97706 100%);
+  color: #1E293B;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    0 4px 0 #B45309,
+    0 10px 22px -6px rgba(217, 119, 6, 0.38),
+    inset 0 2px 1px rgba(255, 255, 255, 0.78);
+  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1), filter 130ms ease, box-shadow 130ms ease;
+}
+
+.crystal-btn-amber:hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+
+.crystal-btn-amber:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #B45309;
+}
+
+.crystal-btn-violet {
+  background: linear-gradient(180deg, #A78BFA 0%, #7C3AED 60%, #5B21B6 100%);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow:
+    0 4px 0 #4C1D95,
+    0 10px 22px -6px rgba(124, 58, 237, 0.42),
+    inset 0 2px 1px rgba(255, 255, 255, 0.68);
+  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1), filter 130ms ease, box-shadow 130ms ease;
+}
+
+.crystal-btn-violet:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.crystal-btn-violet:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #4C1D95;
+}
+
+.crystal-btn-ice {
+  background: linear-gradient(180deg, #FFFFFF 0%, #E6F2FF 100%);
+  color: #0F172A;
+  border: 1.5px solid rgba(166, 206, 252, 0.92);
+  box-shadow:
+    0 3px 0 rgba(147, 197, 253, 0.68),
+    0 8px 18px -6px rgba(14, 116, 204, 0.16),
+    inset 0 2px 0 rgba(255, 255, 255, 1);
+  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1), background 130ms ease, box-shadow 130ms ease;
+}
+
+.crystal-btn-ice:hover {
+  background: linear-gradient(180deg, #FFFFFF 0%, #D7EBFF 100%);
+  transform: translateY(-1px);
+}
+
+.crystal-btn-ice:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(147, 197, 253, 0.68);
+}
+
+/* 3D Sculpted Non-Capsule Squircle Status Chips */
+.crystal-chip-emerald {
+  background: linear-gradient(180deg, #ECFDF5 0%, #D1FAE5 100%);
+  color: #065F46;
+  border: 1px solid #6EE7B7;
+  box-shadow: 0 2.5px 0 #34D399, inset 0 1.5px 0 #FFFFFF;
+}
+
+.crystal-chip-rose {
+  background: linear-gradient(180deg, #FFF1F2 0%, #FFE4E6 100%);
+  color: #9F1239;
+  border: 1px solid #FDA4AF;
+  box-shadow: 0 2.5px 0 #FB7185, inset 0 1.5px 0 #FFFFFF;
+}
+
+.crystal-chip-amber {
+  background: linear-gradient(180deg, #FFFBEB 0%, #FEF3C7 100%);
+  color: #92400E;
+  border: 1px solid #FCD34D;
+  box-shadow: 0 2.5px 0 #F59E0B, inset 0 1.5px 0 #FFFFFF;
+}
+
+.crystal-chip-sky {
+  background: linear-gradient(180deg, #F0F9FF 0%, #E0F2FE 100%);
+  color: #075985;
+  border: 1px solid #7DD3FC;
+  box-shadow: 0 2.5px 0 #38BDF8, inset 0 1.5px 0 #FFFFFF;
+}
+
+.crystal-chip-violet {
+  background: linear-gradient(180deg, #F5F3FF 0%, #EDE9FE 100%);
+  color: #5B21B6;
+  border: 1px solid #C4B5FD;
+  box-shadow: 0 2.5px 0 #8B5CF6, inset 0 1.5px 0 #FFFFFF;
+}
+
+.crystal-phone-shell {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.97) 0%, rgba(226, 240, 255, 0.94) 100%);
+  border: 6px solid rgba(214, 232, 254, 0.98);
+  box-shadow:
+    0 30px 60px -18px rgba(14, 116, 204, 0.26),
+    0 8px 20px -6px rgba(15, 23, 42, 0.08),
+    inset 0 2px 0 rgba(255, 255, 255, 1);
+}
+
+/* 360-Degree 3D Perspective Icon Polish for Social App Cubes */
+.icon-3d-stage {
+  perspective: 520px;
+}
+
+.icon-3d-cube {
+  transform-style: preserve-3d;
+  transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1), filter 200ms ease;
+}
+
+.group:hover .icon-3d-cube,
+.icon-3d-cube:hover {
+  transform: rotateY(360deg) rotateX(10deg) scale(1.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-3d-cube {
+    transition: none;
+  }
+  .group:hover .icon-3d-cube,
+  .icon-3d-cube:hover {
+    transform: none;
+  }
+}
+
+/* Custom Light Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(226, 238, 252, 0.6);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.45);
+  border-radius: 6px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(2, 132, 199, 0.7);
+}
+
+/* Daylight Crystal Leaflet & MarkerCluster Styling */
+.leaflet-container {
+  background: #E8F3FF;
+  font-family: 'DM Sans', system-ui, sans-serif;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: rgba(255, 255, 255, 0.96);
+  color: #0F172A;
+  border: 1px solid rgba(186, 218, 255, 0.9);
+  box-shadow: 0 18px 38px -12px rgba(14, 116, 204, 0.28);
+}
+
+.marker-cluster-small,
+.marker-cluster-medium,
+.marker-cluster-large {
+  background-color: rgba(56, 189, 248, 0.32);
+}
+
+.marker-cluster-small div,
+.marker-cluster-medium div,
+.marker-cluster-large div {
+  background: linear-gradient(180deg, #38BDF8 0%, #0284C7 100%);
+  color: #FFFFFF;
+  font-weight: 700;
+  font-family: 'JetBrains Mono', monospace;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.4);
+}
