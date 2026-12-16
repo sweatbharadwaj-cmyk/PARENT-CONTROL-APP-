@@ -23,6 +23,7 @@ import {
   computeFleetSummary,
   computeSafetyScore,
   filterFleetDevices,
+  validateInternationalPhone,
 } from '../shared/safetyRules';
 import type {
   ChildGroup,
@@ -31,6 +32,7 @@ import type {
   NotificationAlert,
   ParentCommandType,
 } from '../shared/types';
+import { InternationalPhoneInput } from './InternationalPhoneInput';
 
 interface FleetCommandViewProps {
   devices: FleetDevice[];
@@ -83,8 +85,10 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
 
   const [pairCode, setPairCode] = useState('GRP-FAM101');
   const [pairChildName, setPairChildName] = useState('');
-  const [pairPhone, setPairPhone] = useState('+91 98118 44012');
-  const [pairModel, setPairModel] = useState('Pixel 8a');
+  const [pairPhoneCountryIso, setPairPhoneCountryIso] = useState('IN');
+  const [pairPhoneDigits, setPairPhoneDigits] = useState('');
+  const [pairModel, setPairModel] = useState('');
+  const [pairSubmitted, setPairSubmitted] = useState(false);
   const [pairError, setPairError] = useState('');
   const [pairingBusy, setPairingBusy] = useState(false);
 
@@ -122,17 +126,34 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
 
   const handlePairSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setPairSubmitted(true);
     setPairError('');
+
+    const cleanName = pairChildName.trim();
+    if (cleanName.length < 2) {
+      setPairError('Please enter child full name (at least 2 characters).');
+      return;
+    }
+
+    const phoneCheck = validateInternationalPhone(pairPhoneDigits, pairPhoneCountryIso);
+    if (!phoneCheck.valid) {
+      setPairError(phoneCheck.error || 'Please enter a valid international mobile number.');
+      return;
+    }
+
     setPairingBusy(true);
     try {
       await onPairDevice({
         code: pairCode,
-        childName: pairChildName || 'New Child Profile',
-        phone: pairPhone,
-        deviceModel: pairModel,
+        childName: cleanName,
+        phone: phoneCheck.formatted,
+        deviceModel: pairModel.trim() || 'Android Smartphone',
       });
       setShowPairModal(false);
       setPairChildName('');
+      setPairPhoneDigits('');
+      setPairModel('');
+      setPairSubmitted(false);
     } catch (err) {
       setPairError(err instanceof Error ? err.message : 'Unable to pair device');
     } finally {
@@ -191,7 +212,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
       {/* Controls Bar */}
       <div className="crystal-panel rounded-[26px] p-4">
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative min-w-[200px] flex-1">
+          <div className="relative w-full min-w-0 sm:min-w-[200px] sm:flex-1">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-blue-600" />
             <input
               type="text"
@@ -212,7 +233,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
               setGroupId(e.target.value);
               setPage(1);
             }}
-            className="crystal-btn-ice h-9 rounded-xl pl-3 pr-8 text-xs font-semibold"
+            className="crystal-btn-ice h-9 w-full min-w-0 max-w-full rounded-xl pl-3 pr-8 text-xs font-semibold sm:w-auto"
           >
             <option value="ALL">All Groups ({devices.length})</option>
             {groups.map((grp) => (
@@ -612,8 +633,8 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
 
       {/* Pair Modal */}
       {showPairModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-          <div className="crystal-panel w-full max-w-md rounded-[28px] p-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-sm sm:p-4">
+          <div className="crystal-panel max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[28px] p-4 sm:p-6">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="font-display text-base font-extrabold text-slate-900">
                 Pair New Child Device
@@ -627,10 +648,10 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handlePairSubmit} className="mt-4 space-y-3.5">
+            <form onSubmit={handlePairSubmit} noValidate className="mt-4 space-y-3.5">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  6-Digit OTP or Master Group Code
+                  6-Digit OTP or Master Group Code <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -641,35 +662,40 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Child Name</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Child Name <span className="text-rose-500">*</span>
+                </label>
                 <input
                   type="text"
                   required
+                  minLength={2}
                   value={pairChildName}
                   onChange={(e) => setPairChildName(e.target.value)}
-                  placeholder="Kabir Malhotra"
+                  placeholder="e.g. Kabir Malhotra"
                   className="crystal-input h-10 w-full rounded-xl px-3 text-sm"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Phone</label>
-                  <input
-                    type="text"
-                    value={pairPhone}
-                    onChange={(e) => setPairPhone(e.target.value)}
-                    className="crystal-input h-10 w-full rounded-xl px-3 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Model</label>
-                  <input
-                    type="text"
-                    value={pairModel}
-                    onChange={(e) => setPairModel(e.target.value)}
-                    className="crystal-input h-10 w-full rounded-xl px-3 text-xs"
-                  />
-                </div>
+
+              <InternationalPhoneInput
+                id="fleet-pair-phone"
+                label="Child Mobile Number"
+                countryIso={pairPhoneCountryIso}
+                nationalNumber={pairPhoneDigits}
+                onCountryChange={setPairPhoneCountryIso}
+                onNumberChange={setPairPhoneDigits}
+                required
+                showValidation={pairSubmitted}
+              />
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Phone Model</label>
+                <input
+                  type="text"
+                  value={pairModel}
+                  onChange={(e) => setPairModel(e.target.value)}
+                  placeholder="e.g. Samsung Galaxy A15"
+                  className="crystal-input h-10 w-full rounded-xl px-3 text-xs"
+                />
               </div>
 
               {pairError && (

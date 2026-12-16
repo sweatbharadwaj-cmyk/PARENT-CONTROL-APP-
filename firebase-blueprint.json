@@ -2,60 +2,66 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Authenticated Control+ account profile stored privately under the owner UID.",
+      "description": "Authenticated GuardianShield parent profile stored privately under the owner UID.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string" },
-        "name": { "type": "string" },
-        "email": { "type": "string", "format": "email" },
-        "avatarUrl": { "type": "string" },
+        "uid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "avatarUrl": { "type": "string", "maxLength": 512 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "name", "email", "createdAt", "updatedAt"]
     },
-    "ManagedDeviceRecord": {
-      "title": "ManagedDeviceRecord",
-      "description": "Managed device profile with real-time movement coordinates, route history, installed app usage, contacts, call logs, and remote lock controls.",
+    "ChildDeviceRecord": {
+      "title": "ChildDeviceRecord",
+      "description": "Child smartphone telemetry, GPS coordinates, OwnDroid restrictions, Acutis DNS firewall, CST screen-time credits, and app rules.",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "ownerId": { "type": "string" },
-        "profileName": { "type": "string" },
-        "phone": { "type": "string" },
-        "deviceModel": { "type": "string" },
-        "groupId": { "type": "string" },
-        "groupName": { "type": "string" },
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "childName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "deviceModel": { "type": "string", "maxLength": 80 },
+        "groupId": { "type": "string", "maxLength": 64 },
+        "groupName": { "type": "string", "maxLength": 80 },
         "online": { "type": "boolean" },
         "battery": { "type": "number" },
         "charging": { "type": "boolean" },
         "networkType": { "type": "string", "enum": ["5G", "4G", "Wi-Fi", "Offline"] },
-        "activeApp": { "type": "string" },
+        "activeApp": { "type": "string", "maxLength": 80 },
         "screenLocked": { "type": "boolean" },
         "alarmRinging": { "type": "boolean" },
         "ambientAudioActive": { "type": "boolean" },
-        "activeMode": { "type": "string", "enum": ["NORMAL", "RESTRICTED", "LOCKDOWN"] },
+        "activePreset": { "type": "string", "enum": ["FREE_PLAY", "STUDY_MODE", "BEDTIME", "LOCKDOWN"] },
         "dailyScreenTimeLimitMin": { "type": "number" },
+        "screenTimeUsedMin": { "type": "number" },
+        "creditBalanceMin": { "type": "number" },
         "lat": { "type": "number" },
         "lng": { "type": "number" },
         "accuracy": { "type": "number" },
-        "speedKmh": { "type": "number" },
-        "locationLabel": { "type": "string" },
+        "locationLabel": { "type": "string", "maxLength": 160 },
         "insideSafeZone": { "type": "boolean" },
+        "routeHistory": { "type": "array" },
+        "restrictions": { "type": "object", "description": "OwnDroid restrictions, Acutis local VPN state, CST kiosk flags, and AirDroid-style stealthAppHidden flag." },
+        "webFilter": { "type": "object" },
+        "schedules": { "type": "object" },
         "apps": { "type": "array" },
         "contacts": { "type": "array" },
         "callLogs": { "type": "array" },
-        "routeHistory": { "type": "array" },
-        "restrictions": { "type": "object" },
-        "webFilter": { "type": "object" },
+        "smsLogs": { "type": "array" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "id", "ownerId", "profileName", "phone", "deviceModel",
-        "online", "battery", "screenLocked", "alarmRinging",
-        "activeMode", "dailyScreenTimeLimitMin",
-        "lat", "lng", "accuracy", "locationLabel", "insideSafeZone",
+        "id", "ownerId", "childName", "phone", "deviceModel",
+        "groupId", "groupName", "online", "battery", "charging",
+        "networkType", "activeApp", "screenLocked", "alarmRinging",
+        "ambientAudioActive", "activePreset", "dailyScreenTimeLimitMin",
+        "screenTimeUsedMin", "creditBalanceMin", "lat", "lng", "accuracy",
+        "locationLabel", "insideSafeZone", "routeHistory", "restrictions",
+        "webFilter", "schedules", "apps", "contacts", "callLogs", "smsLogs",
         "createdAt", "updatedAt"
       ]
     },
@@ -64,46 +70,46 @@
       "description": "Circular GPS safe or restricted geofence zone.",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "ownerId": { "type": "string" },
-        "name": { "type": "string" },
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
         "lat": { "type": "number" },
         "lng": { "type": "number" },
         "radiusMeters": { "type": "number" },
         "type": { "type": "string", "enum": ["SAFE", "RESTRICTED"] },
-        "groupId": { "type": "string" },
+        "groupId": { "type": "string", "maxLength": 64 },
         "active": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "ownerId", "name", "lat", "lng", "radiusMeters", "type", "active", "createdAt", "updatedAt"]
+      "required": ["id", "ownerId", "name", "lat", "lng", "radiusMeters", "type", "groupId", "active", "createdAt", "updatedAt"]
     },
     "SafetyAlertRecord": {
       "title": "SafetyAlertRecord",
-      "description": "Real-time geofence, contact, keyword, or SOS alert scoped to owner UID.",
+      "description": "Real-time geofence, keyword, or SOS alert scoped to owner UID.",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "ownerId": { "type": "string" },
-        "deviceId": { "type": "string" },
-        "profileName": { "type": "string" },
-        "appName": { "type": "string" },
-        "sender": { "type": "string" },
-        "snippet": { "type": "string" },
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "deviceId": { "type": "string", "maxLength": 128 },
+        "childName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "appName": { "type": "string", "maxLength": 64 },
+        "sender": { "type": "string", "maxLength": 120 },
+        "snippet": { "type": "string", "maxLength": 400 },
         "category": { "type": "string", "enum": ["KEYWORD", "GEOFENCE", "APP_BLOCK", "BATTERY", "COMMAND", "SOS"] },
         "severity": { "type": "string", "enum": ["CRITICAL", "HIGH", "MEDIUM", "INFO"] },
         "acknowledged": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "ownerId", "deviceId", "profileName", "appName", "sender", "snippet", "category", "severity", "acknowledged", "createdAt", "updatedAt"]
+      "required": ["id", "ownerId", "deviceId", "childName", "appName", "sender", "snippet", "category", "severity", "acknowledged", "createdAt", "updatedAt"]
     },
-    "ControlSettingsRecord": {
-      "title": "ControlSettingsRecord",
+    "FamilySettingsRecord": {
+      "title": "FamilySettingsRecord",
       "description": "Owner watchlist keywords and quad screen mirror slots.",
       "type": "object",
       "properties": {
-        "ownerId": { "type": "string" },
+        "ownerId": { "type": "string", "maxLength": 128 },
         "customKeywords": { "type": "array" },
         "quadSlots": { "type": "array" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -115,22 +121,22 @@
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Private Control+ user profile isolated to the authenticated owner UID."
+      "description": "Private GuardianShield parent profile isolated to the authenticated owner UID."
     },
     "/users/{userId}/devices/{deviceId}": {
-      "schema": { "$ref": "#/entities/ManagedDeviceRecord" },
-      "description": "Managed devices owned by a specific authenticated UID."
+      "schema": { "$ref": "#/entities/ChildDeviceRecord" },
+      "description": "Child devices owned by a specific authenticated parent UID."
     },
     "/users/{userId}/geofences/{zoneId}": {
       "schema": { "$ref": "#/entities/GeofenceRecord" },
-      "description": "Circular safe and restricted GPS geofence zones owned by the authenticated UID."
+      "description": "Circular safe and restricted GPS geofence zones owned by the authenticated parent UID."
     },
     "/users/{userId}/alerts/{alertId}": {
       "schema": { "$ref": "#/entities/SafetyAlertRecord" },
-      "description": "Live activity, geofence, and priority alerts owned by the authenticated UID."
+      "description": "Live activity, geofence, and priority SOS alerts owned by the authenticated parent UID."
     },
     "/users/{userId}/settings/{settingId}": {
-      "schema": { "$ref": "#/entities/ControlSettingsRecord" },
+      "schema": { "$ref": "#/entities/FamilySettingsRecord" },
       "description": "Owner-level settings including watchlist keywords and quad mirror slot assignments."
     }
   }

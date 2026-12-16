@@ -109,12 +109,12 @@ export const GoogleDriveVaultCard: React.FC<GoogleDriveVaultCardProps> = ({
       <section className="crystal-panel rounded-[2rem] p-4 sm:p-5">
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3.5">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="airdroid-badge-sky flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="airdroid-badge-sky flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
               <HardDrive className="h-5 w-5 text-white" />
             </div>
-            <div className="min-w-0">
-              <h2 className="font-display text-sm font-extrabold text-slate-900">
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate font-display text-sm font-extrabold text-slate-900">
                 Google Drive Auto-Backup Vault
               </h2>
               <p className="truncate text-[11px] font-medium text-slate-500">
@@ -356,12 +356,12 @@ export const GoogleDriveVaultCard: React.FC<GoogleDriveVaultCardProps> = ({
 
       {/* Mandatory User Confirmation Dialog for all Mutating / Destructive Google Drive Operations */}
       {pendingConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-          <div className="crystal-panel w-full max-w-md rounded-[28px] p-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-sm sm:p-4">
+          <div className="crystal-panel max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[28px] p-4 sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div
-                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
                     pendingConfirm.type === 'delete_file'
                       ? 'airdroid-badge-rose'
                       : 'airdroid-badge-sky'

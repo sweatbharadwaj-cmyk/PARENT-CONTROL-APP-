@@ -28,12 +28,8 @@ import type {
 
 export const SCOPES = ['https://www.googleapis.com/auth/drive.file'];
 
-const rawConfig = firebaseConfig as typeof firebaseConfig & { firestoreDatabaseId?: string };
-const RESOLVED_DATABASE_ID =
-  rawConfig.firestoreDatabaseId || 'ai-studio-parentcontrolapp-207da412-f1fc-4526-872a-d4c1f7097eb7';
-
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, RESOLVED_DATABASE_ID);
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 
 export function createConfiguredGoogleProvider(
@@ -58,7 +54,7 @@ export function createConfiguredGoogleProvider(
 export const googleProvider = createConfiguredGoogleProvider();
 
 export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
-export const FIREBASE_DATABASE_ID = RESOLVED_DATABASE_ID;
+export const FIREBASE_DATABASE_ID = firebaseConfig.firestoreDatabaseId;
 export const GCP_OAUTH_AUDIENCE_URL = `https://console.cloud.google.com/auth/audience?project=${firebaseConfig.projectId}`;
 
 // In-memory ONLY OAuth access token cache (never written to localStorage/sessionStorage)
@@ -371,12 +367,14 @@ export function buildCompactCloudDevicePayload(ownerId: string, device: FleetDev
     ambientAudioActive: Boolean(device.ambientAudioActive),
     activePreset,
     dailyScreenTimeLimitMin: Math.round(clampNum(device.dailyScreenTimeLimitMin, 15, 720, 180)),
+    screenTimeUsedMin: Math.round(clampNum(device.screenTimeUsedMin, 0, 1440, 0)),
     creditBalanceMin: Math.round(clampNum(device.creditBalanceMin, 0, 720, 120)),
-    lat: clampNum(device.lat, -90, 90, 28.6139),
-    lng: clampNum(device.lng, -180, 180, 77.209),
-    accuracy: Math.round(clampNum(device.accuracy, 0, 10000, 5)),
-    locationLabel: clampString(device.locationLabel, 160, 'Live Location'),
+    lat: clampNum(device.lat, -90, 90, 0),
+    lng: clampNum(device.lng, -180, 180, 0),
+    accuracy: Math.round(clampNum(device.accuracy, 0, 10000, 0)),
+    locationLabel: clampString(device.locationLabel, 160, 'Awaiting live GPS ping'),
     insideSafeZone: Boolean(device.insideSafeZone),
+    routeHistory: Array.isArray(device.routeHistory) ? device.routeHistory.slice(0, 50) : [],
     restrictions: device.restrictions || {},
     webFilter: device.webFilter || {
       safeSearchEnabled: true,
@@ -385,6 +383,9 @@ export function buildCompactCloudDevicePayload(ownerId: string, device: FleetDev
     },
     schedules: device.schedules || {},
     apps: Array.isArray(device.apps) ? device.apps.slice(0, 30) : [],
+    contacts: Array.isArray(device.contacts) ? device.contacts.slice(0, 100) : [],
+    callLogs: Array.isArray(device.callLogs) ? device.callLogs.slice(0, 100) : [],
+    smsLogs: Array.isArray(device.smsLogs) ? device.smsLogs.slice(0, 50) : [],
   };
 }
 
@@ -428,7 +429,7 @@ export async function ensureParentProfileInCloud(profile: {
 export async function upsertCloudDevice(
   ownerId: string,
   device: FleetDevice,
-  actionType: 'command' | 'telemetry' | 'policy' = 'policy'
+  actionType: 'command' | 'telemetry' | 'policy' | 'contacts' = 'policy'
 ): Promise<void> {
   const uid = sanitizeFirestoreId(ownerId, 'user');
   const devId = sanitizeFirestoreId(device.id, 'DEV');
@@ -468,11 +469,21 @@ export async function upsertCloudDevice(
         accuracy: full.accuracy,
         locationLabel: full.locationLabel,
         insideSafeZone: full.insideSafeZone,
+        routeHistory: full.routeHistory,
+        screenTimeUsedMin: full.screenTimeUsedMin,
+        updatedAt: serverTimestamp(),
+      });
+    } else if (actionType === 'contacts') {
+      await updateDoc(devRef, {
+        contacts: full.contacts,
+        callLogs: full.callLogs,
+        smsLogs: full.smsLogs,
         updatedAt: serverTimestamp(),
       });
     } else {
       await updateDoc(devRef, {
         dailyScreenTimeLimitMin: full.dailyScreenTimeLimitMin,
+        screenTimeUsedMin: full.screenTimeUsedMin,
         creditBalanceMin: full.creditBalanceMin,
         restrictions: full.restrictions,
         webFilter: full.webFilter,

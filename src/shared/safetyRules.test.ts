@@ -151,6 +151,8 @@ test('filterFleetDevices and computeFleetSummary handle search, low battery, and
 test('verifyChildAdminPin, formatGpsPrecisionStatus, filterContacts, and filterCallLogs behave deterministically', async () => {
   const {
     verifyChildAdminPin,
+    isValidAdminPinFormat,
+    canAuthorizeAppUninstall,
     formatGpsPrecisionStatus,
     filterContacts,
     filterCallLogs,
@@ -159,6 +161,18 @@ test('verifyChildAdminPin, formatGpsPrecisionStatus, filterContacts, and filterC
   assert.equal(verifyChildAdminPin('2468', '2468'), true);
   assert.equal(verifyChildAdminPin('0000', '2468'), false);
   assert.equal(verifyChildAdminPin('', '2468'), false);
+
+  assert.equal(isValidAdminPinFormat('2468'), true);
+  assert.equal(isValidAdminPinFormat('908712'), true);
+  assert.equal(isValidAdminPinFormat('123'), false);
+  assert.equal(isValidAdminPinFormat('abcd'), false);
+
+  // Strict Anti-Uninstall Lock: impossible to uninstall without valid Admin PIN
+  assert.equal(canAuthorizeAppUninstall({ uninstallBlocked: true, stealthAccessCode: '2468' }, '').allowed, false);
+  assert.equal(canAuthorizeAppUninstall({ uninstallBlocked: true, stealthAccessCode: '2468' }, '9999').allowed, false);
+  assert.equal(canAuthorizeAppUninstall({ uninstallBlocked: false, stealthAccessCode: '5678' }, '2468').allowed, false);
+  assert.equal(canAuthorizeAppUninstall({ uninstallBlocked: true, stealthAccessCode: '5678' }, '5678').allowed, true);
+  assert.equal(canAuthorizeAppUninstall(undefined, '2468').allowed, true);
 
   assert.equal(formatGpsPrecisionStatus(2).tier, 'gnss');
   assert.equal(formatGpsPrecisionStatus(9).tier, 'fused');
@@ -258,13 +272,51 @@ test('createDefaultSystemRestrictions and adjustScreenTimeCredits enforce OwnDro
   assert.equal(defaults.autoPauseMedia, true);
   assert.equal(defaults.cameraDisabled, false);
   assert.equal(defaults.factoryResetDisabled, true);
-  assert.ok(defaults.dnsBlockedQueriesCount >= 100);
+  assert.equal(defaults.dnsBlockedQueriesCount, 0);
+  assert.equal(defaults.stealthAppHidden, false);
+  assert.equal(defaults.stealthAccessCode, '2468');
 
   assert.equal(adjustScreenTimeCredits(90, 15), 105);
   assert.equal(adjustScreenTimeCredits(90, -30), 60);
   assert.equal(adjustScreenTimeCredits(10, -45), 0);
   assert.equal(adjustScreenTimeCredits(470, 60), 480);
 });
+
+test('validateInternationalPhone enforces real country codes and rejects garbage inputs like 1,2,3,4,5 or ABCD', async () => {
+  const { validateInternationalPhone, isValidDomainName } = await import('./safetyRules.ts');
+
+  // Reject garbage, letters, short numbers, repeated/sequential fake numbers
+  assert.equal(validateInternationalPhone('', 'IN').valid, false);
+  assert.equal(validateInternationalPhone('ABCD', 'IN').valid, false);
+  assert.equal(validateInternationalPhone('1, 2, 3, 4, 5', 'IN').valid, false);
+  assert.equal(validateInternationalPhone('12345', 'IN').valid, false);
+  assert.equal(validateInternationalPhone('5811022001', 'IN').valid, false); // India must start 6-9
+  assert.equal(validateInternationalPhone('9999999999', 'IN').valid, false); // repeated digits
+  assert.equal(validateInternationalPhone('9876543210', 'IN').valid, false); // sequential test pattern
+
+  // Accept real Indian mobile numbers with or without +91
+  const validIn = validateInternationalPhone('9811022001', 'IN');
+  assert.equal(validIn.valid, true);
+  assert.equal(validIn.e164, '+919811022001');
+  assert.equal(validIn.formatted, '+91 98110 22001');
+
+  const validInWithCode = validateInternationalPhone('+91 98711 45210', 'IN');
+  assert.equal(validInWithCode.valid, true);
+  assert.equal(validInWithCode.e164, '+919871145210');
+
+  // Accept US, UK, UAE international numbers
+  assert.equal(validateInternationalPhone('4155552671', 'US').valid, true);
+  assert.equal(validateInternationalPhone('+44 7700900123', 'GB').valid, true);
+  assert.equal(validateInternationalPhone('501234567', 'AE').valid, true);
+  assert.equal(validateInternationalPhone('123', 'US').valid, false);
+
+  // Domain validator
+  assert.equal(isValidDomainName('betting-site.com'), true);
+  assert.equal(isValidDomainName('https://anon-chat.io/room'), true);
+  assert.equal(isValidDomainName('abcd'), false);
+  assert.equal(isValidDomainName('12345'), false);
+});
+
 
 
 

@@ -12,18 +12,24 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
+        includeAssets: ['assets/aistudio/image_0a3bee6d.png', 'icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
-          name: 'SafeNest Family Guard',
-          short_name: 'SafeNest',
-          description: 'Dual-app Android and PWA parental safety ecosystem for geofencing, contacts, social alerts, and screen mirror.',
+          name: 'Google 1',
+          short_name: 'Google 1',
+          description: 'Google 1 parental safety ecosystem for geofencing, contacts, anti-uninstall protection, social alerts, and screen mirror.',
           theme_color: '#F4F9FF',
           background_color: '#F4F9FF',
           display: 'standalone',
           start_url: '/',
           scope: '/',
           icons: [
+            {
+              src: '/assets/aistudio/image_0a3bee6d.png',
+              sizes: '182x179',
+              type: 'image/png',
+              purpose: 'any',
+            },
             {
               src: '/pwa-192x192.png',
               sizes: '192x192',

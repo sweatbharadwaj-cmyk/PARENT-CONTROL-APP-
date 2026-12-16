@@ -87,7 +87,7 @@ export const AlertFeedSidebar: React.FC<AlertFeedSidebarProps> = ({
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2.5">
                     {isSos ? (
-                      <div className="airdroid-badge-rose flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
+                      <div className="airdroid-badge-rose flex h-9 w-9 shrink-0 items-center justify-center rounded-full">
                         <Siren className="h-4 w-4" />
                       </div>
                     ) : (

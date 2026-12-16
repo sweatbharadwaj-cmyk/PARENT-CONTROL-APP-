@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -9,6 +9,8 @@ import {
   Clock,
   Code2,
   Coins,
+  Eye,
+  EyeOff,
   Globe,
   KeyRound,
   Lock,
@@ -18,18 +20,27 @@ import {
   PhoneCall,
   Play,
   Plus,
+  Radio,
   RotateCcw,
-  ShieldAlert,
   ShieldCheck,
   Siren,
   Unlock,
   Wifi,
 } from 'lucide-react';
 import { CHILD_ANDROID_DOCS } from '../data/childAndroidFiles';
-import { createDefaultSystemRestrictions, verifyChildAdminPin } from '../shared/safetyRules';
-import type { FleetDevice } from '../shared/types';
+import {
+  canAuthorizeAppUninstall,
+  createDefaultSystemRestrictions,
+  isValidAdminPinFormat,
+  validateInternationalPhone,
+  verifyChildAdminPin,
+} from '../shared/safetyRules';
+import type { DeviceSystemRestrictions, FleetDevice } from '../shared/types';
 import { AppBrand3DIcon } from './AppBrand3DIcon';
 import { CircularProgressRing } from './CircularProgressRing';
+import { Google1Logo } from './Google1Logo';
+import { InternationalPhoneInput } from './InternationalPhoneInput';
+import { StealthCalculatorDisguise } from './StealthCalculatorDisguise';
 
 interface StandaloneChildAppProps {
   parentEmail: string;
@@ -52,6 +63,7 @@ interface StandaloneChildAppProps {
     accuracy?: number;
     activeApp?: string;
     locationLabel?: string;
+    screenTimeDeltaMin?: number;
   }) => void;
   onEmitMirrorFrame: (deviceId: string, frameUrl: string, activeApp: string) => void;
   onSyncMetadata: (
@@ -76,6 +88,10 @@ interface StandaloneChildAppProps {
   }) => Promise<unknown>;
   onTriggerSos: (deviceId: string, note?: string) => Promise<unknown>;
   onStopAlarmSelf: (deviceId: string) => Promise<unknown>;
+  onUpdateRestrictions: (
+    deviceId: string,
+    patch: Partial<DeviceSystemRestrictions>
+  ) => Promise<unknown>;
   onReturnToParentConsole: () => void;
 }
 
@@ -107,6 +123,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
   onIngestAlert,
   onTriggerSos,
   onStopAlarmSelf,
+  onUpdateRestrictions,
   onReturnToParentConsole,
 }) => {
   const urlCode = new URLSearchParams(window.location.search).get('code') || '';
@@ -117,8 +134,10 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
 
   const [pairCode, setPairCode] = useState(urlCode || 'GRP-FAM101');
   const [pairName, setPairName] = useState('');
-  const [pairPhone, setPairPhone] = useState('+91 98119 55102');
-  const [pairModel, setPairModel] = useState('Redmi Note 13 Pro');
+  const [pairPhoneCountryIso, setPairPhoneCountryIso] = useState('IN');
+  const [pairPhoneDigits, setPairPhoneDigits] = useState('');
+  const [pairModel, setPairModel] = useState('');
+  const [pairSubmitted, setPairSubmitted] = useState(false);
   const [pairBusy, setPairBusy] = useState(false);
   const [pairError, setPairError] = useState('');
 
@@ -140,6 +159,23 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
   const [showKotlinDocs, setShowKotlinDocs] = useState(false);
   const [selectedDocIdx, setSelectedDocIdx] = useState(0);
   const [gpsStatusMsg, setGpsStatusMsg] = useState('GNSS High-Accuracy Standby');
+  const [syncNotice, setSyncNotice] = useState('');
+  const [showManualContactSync, setShowManualContactSync] = useState(false);
+  const [syncContactName, setSyncContactName] = useState('');
+  const [syncContactCountryIso, setSyncContactCountryIso] = useState('IN');
+  const [syncContactDigits, setSyncContactDigits] = useState('');
+  const [syncContactSubmitted, setSyncContactSubmitted] = useState(false);
+  const [syncContactError, setSyncContactError] = useState('');
+  const [stealthBusy, setStealthBusy] = useState(false);
+  const [justActivatedStealth, setJustActivatedStealth] = useState(false);
+  const [showUninstallGate, setShowUninstallGate] = useState(false);
+  const [uninstallPinInput, setUninstallPinInput] = useState('');
+  const [uninstallPinError, setUninstallPinError] = useState('');
+  const [uninstallNotice, setUninstallNotice] = useState('');
+  const [newAdminPin, setNewAdminPin] = useState('');
+  const [pinUpdateMsg, setPinUpdateMsg] = useState('');
+  const alarmIntervalRef = useRef<number | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
 
   const device = useMemo(
     () => devices.find((d) => d.id === activeChildId) || devices[0],
@@ -154,19 +190,105 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
     return () => window.clearInterval(timer);
   }, [focusRunning]);
 
+  // Real foreground app usage tracker: logs 1m every 60s when child actively keeps an unlocked app open
+  useEffect(() => {
+    if (!device || device.screenLocked) return;
+    const activeName = (device.activeApp || '').trim();
+    if (!activeName || activeName.toLowerCase() === 'home') return;
+    const matchedApp = device.apps.find((a) => a.appName.toLowerCase() === activeName.toLowerCase());
+    if (!matchedApp || matchedApp.blocked || matchedApp.suspended) return;
+
+    const timer = window.setInterval(() => {
+      onEmitTelemetry({
+        deviceId: device.id,
+        activeApp: matchedApp.appName,
+        screenTimeDeltaMin: 1,
+      });
+    }, 60000);
+    return () => window.clearInterval(timer);
+  }, [device, onEmitTelemetry]);
+
+  // Audible Web Audio Siren when Parent triggers Ring Device alarm
+  useEffect(() => {
+    const stopAudio = () => {
+      if (alarmIntervalRef.current) {
+        window.clearInterval(alarmIntervalRef.current);
+        alarmIntervalRef.current = null;
+      }
+      if (audioCtxRef.current) {
+        audioCtxRef.current.close().catch(() => {});
+        audioCtxRef.current = null;
+      }
+    };
+
+    if (!device?.alarmRinging) {
+      stopAudio();
+      return;
+    }
+
+    const playChime = () => {
+      try {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!audioCtxRef.current) {
+          audioCtxRef.current = new AudioCtx();
+        }
+        const ctx = audioCtxRef.current;
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1180, ctx.currentTime + 0.25);
+        gain.gain.setValueAtTime(0.18, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.46);
+      } catch {
+        // Browser may block autoplay before first tap
+      }
+    };
+
+    playChime();
+    alarmIntervalRef.current = window.setInterval(playChime, 950);
+    return stopAudio;
+  }, [device?.alarmRinging]);
+
   const handlePairSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setPairSubmitted(true);
     setPairError('');
+
+    const cleanName = pairName.trim();
+    if (cleanName.length < 2) {
+      setPairError('Please enter child full name (at least 2 characters).');
+      return;
+    }
+
+    const phoneCheck = validateInternationalPhone(pairPhoneDigits, pairPhoneCountryIso);
+    if (!phoneCheck.valid) {
+      setPairError(phoneCheck.error || 'Please enter a valid international mobile number.');
+      return;
+    }
+
     setPairBusy(true);
     try {
       const created = await onPairDevice({
         code: pairCode,
-        childName: pairName.trim() || 'Child Phone',
-        phone: pairPhone,
-        deviceModel: pairModel,
+        childName: cleanName,
+        phone: phoneCheck.formatted,
+        deviceModel: pairModel.trim() || 'Android Smartphone',
       });
       localStorage.setItem('guardianshield_child_device_id', created.id);
       onSelectChildId(created.id);
+      setPairName('');
+      setPairPhoneDigits('');
+      setPairModel('');
+      setPairSubmitted(false);
       setPairedMode('active');
     } catch (err) {
       setPairError(err instanceof Error ? err.message : 'Unable to pair child phone');
@@ -177,14 +299,42 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
 
   const handleVerifyAdminPin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (verifyChildAdminPin(pinInput, '2468')) {
+    const expected = (device?.restrictions?.stealthAccessCode || '2468').trim() || '2468';
+    if (verifyChildAdminPin(pinInput, expected)) {
       setAdminUnlocked(true);
       setShowPinPrompt(false);
       setPinError('');
       setPinInput('');
     } else {
-      setPinError('Incorrect Parent Admin PIN. Default PIN is 2468.');
+      setPinError(`Incorrect Parent Admin PIN. Enter the ${expected.length}-digit Admin PIN.`);
     }
+  };
+
+  const handleUninstallAttemptWithPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!device) return;
+    setUninstallPinError('');
+    setUninstallNotice('');
+    const currentRestrictions = device.restrictions || createDefaultSystemRestrictions();
+    const verdict = canAuthorizeAppUninstall(currentRestrictions, uninstallPinInput);
+    if (!verdict.allowed) {
+      setUninstallPinError(verdict.reason);
+      // Notify Parent immediately on unauthorized uninstall attempt
+      void onTriggerSos(
+        device.id,
+        `Tamper Alert: Failed Admin PIN attempt to uninstall Google 1 from ${device.childName}'s phone`
+      );
+      return;
+    }
+    await onUpdateRestrictions(device.id, {
+      uninstallBlocked: false,
+      stealthAppHidden: false,
+    });
+    setShowUninstallGate(false);
+    setUninstallPinInput('');
+    setUninstallNotice(
+      'Admin PIN verified: Google 1 uninstall lock is temporarily unlocked for authorized removal.'
+    );
   };
 
   const handleSendEmergencySos = async (customReason?: string) => {
@@ -205,82 +355,184 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
 
   const handleRealHighAccuracyGps = () => {
     if (!device) return;
-    if ('geolocation' in navigator) {
-      setGpsStatusMsg('Acquiring GNSS satellite lock...');
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const acc = Math.max(1, Math.round(pos.coords.accuracy));
-          onEmitTelemetry({
-            deviceId: device.id,
-            lat: pos.coords.latitude,
-            lng: pos.coords.longitude,
-            accuracy: acc,
-            locationLabel: `Live Device GNSS (±${acc}m)`,
-          });
-          setGpsStatusMsg(`Locked at ±${acc}m precision`);
-        },
-        () => {
-          onEmitTelemetry({
-            deviceId: device.id,
-            lat: 28.613902,
-            lng: 77.209014,
-            accuracy: 2,
-            locationLabel: 'Central Public School Gate 2 (GNSS ±2m)',
-          });
-          setGpsStatusMsg('GNSS Lock ±2m synced');
-        },
-        { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
-      );
+    if (!('geolocation' in navigator)) {
+      setGpsStatusMsg('Geolocation API is not supported in this browser.');
+      return;
+    }
+    setGpsStatusMsg('Acquiring live GNSS GPS lock...');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const acc = Math.max(1, Math.round(pos.coords.accuracy));
+        onEmitTelemetry({
+          deviceId: device.id,
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: acc,
+          locationLabel: `Live Device GNSS (±${acc}m)`,
+        });
+        setGpsStatusMsg(
+          `Locked: ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)} (±${acc}m)`
+        );
+      },
+      (geoErr) => {
+        const msg =
+          geoErr.code === 1
+            ? 'Location permission denied — allow browser GPS to sync real location.'
+            : geoErr.code === 3
+              ? 'GPS request timed out — move near a window and retry.'
+              : 'Location unavailable from device sensors.';
+        setGpsStatusMsg(msg);
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+    );
+  };
+
+  const handleRealBatteryAndNetworkSync = async () => {
+    if (!device) return;
+    setSyncNotice('');
+    let batteryLevel = device.battery;
+    let charging = device.charging;
+    try {
+      const navWithBattery = navigator as Navigator & {
+        getBattery?: () => Promise<{ level: number; charging: boolean }>;
+      };
+      if (typeof navWithBattery.getBattery === 'function') {
+        const bat = await navWithBattery.getBattery();
+        batteryLevel = Math.round(bat.level * 100);
+        charging = Boolean(bat.charging);
+      }
+    } catch {
+      // Browser does not expose battery API
+    }
+    const navConn = (navigator as Navigator & { connection?: { effectiveType?: string } }).connection;
+    const netType: FleetDevice['networkType'] = !navigator.onLine
+      ? 'Offline'
+      : navConn?.effectiveType === '4g'
+        ? '4G'
+        : 'Wi-Fi';
+    onEmitTelemetry({
+      deviceId: device.id,
+      battery: batteryLevel,
+      charging,
+      networkType: netType,
+    });
+    setSyncNotice(`Synced real battery (${batteryLevel}%) & network (${netType}) to Cloud.`);
+  };
+
+  const handleRealContactPickerSync = async () => {
+    if (!device) return;
+    setSyncNotice('');
+    const navContacts = navigator as Navigator & {
+      contacts?: {
+        select?: (
+          props: string[],
+          opts?: { multiple?: boolean }
+        ) => Promise<Array<{ name?: string[]; tel?: string[] }>>;
+      };
+    };
+
+    if (navContacts.contacts && typeof navContacts.contacts.select === 'function') {
+      try {
+        const picked = await navContacts.contacts.select(['name', 'tel'], { multiple: true });
+        const normalized = picked
+          .map((item) => {
+            const rawPhone = item.tel?.[0] || '';
+            const check = validateInternationalPhone(rawPhone, 'IN');
+            if (!check.valid) return null;
+            return {
+              name: (item.name?.[0] || '').trim() || check.formatted,
+              phone: check.formatted,
+            };
+          })
+          .filter((x): x is { name: string; phone: string } => x !== null);
+
+        if (normalized.length > 0) {
+          await onSyncMetadata(device.id, { contacts: normalized });
+          setSyncNotice(`Synced ${normalized.length} verified contact(s) from phone book.`);
+          return;
+        }
+        setSyncNotice('No valid international contacts were selected.');
+        return;
+      } catch {
+        // Fallback to real manual contact entry if cancelled or unsupported in context
+      }
+    }
+    setShowManualContactSync((v) => !v);
+  };
+
+  const handleManualContactSyncSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!device) return;
+    setSyncContactSubmitted(true);
+    setSyncContactError('');
+
+    const cleanName = syncContactName.trim();
+    if (cleanName.length < 2) {
+      setSyncContactError('Please enter contact name (at least 2 characters).');
+      return;
+    }
+
+    const phoneCheck = validateInternationalPhone(syncContactDigits, syncContactCountryIso);
+    if (!phoneCheck.valid) {
+      setSyncContactError(phoneCheck.error || 'Please enter a valid international mobile number.');
+      return;
+    }
+
+    try {
+      await onSyncMetadata(device.id, {
+        contacts: [{ name: cleanName, phone: phoneCheck.formatted }],
+      });
+      setSyncContactName('');
+      setSyncContactDigits('');
+      setSyncContactSubmitted(false);
+      setShowManualContactSync(false);
+      setSyncNotice(`Saved ${cleanName} (${phoneCheck.formatted}) to Cloud Firestore.`);
+    } catch (err) {
+      setSyncContactError(err instanceof Error ? err.message : 'Unable to sync contact.');
     }
   };
 
-  const handlePushSampleMirrorFrame = () => {
+  const handlePushRealScreenFrame = async () => {
     if (!device) return;
-    const canvas = document.createElement('canvas');
-    canvas.width = 360;
-    canvas.height = 640;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.fillStyle = '#F3F7FD';
-    ctx.fillRect(0, 0, 360, 640);
-    ctx.fillStyle = '#1677FF';
-    ctx.fillRect(16, 20, 328, 78);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 18px sans-serif';
-    ctx.fillText(`Child App: ${device.childName}`, 28, 52);
-    ctx.fillStyle = '#DCEBFF';
-    ctx.font = '12px monospace';
-    ctx.fillText(`LIVE STREAM · ${device.activeApp}`, 28, 76);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(16, 114, 328, 490);
-    ctx.strokeStyle = '#DCE6F5';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(16, 114, 328, 490);
-    ctx.fillStyle = '#0F172A';
-    ctx.font = 'bold 18px sans-serif';
-    ctx.fillText(`Active: ${device.activeApp}`, 32, 160);
-    ctx.font = '14px sans-serif';
-    ctx.fillStyle = '#475569';
-    ctx.fillText(`GPS: ${device.lat.toFixed(6)}, ${device.lng.toFixed(6)}`, 32, 198);
-    ctx.fillText(`Accuracy: ±${device.accuracy}m`, 32, 224);
-    ctx.fillStyle = '#0EA66C';
-    ctx.font = 'bold 13px sans-serif';
-    ctx.fillText('GuardianShield Child Protection Active', 32, 266);
-    onEmitMirrorFrame(device.id, canvas.toDataURL('image/png'), device.activeApp);
+    setSyncNotice('');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      setSyncNotice('Screen capture (getDisplayMedia) is not supported on this mobile browser.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const video = document.createElement('video');
+      video.srcObject = stream;
+      video.muted = true;
+      await video.play();
+      await new Promise((res) => window.setTimeout(res, 200));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.min(720, video.videoWidth || 480);
+      canvas.height = Math.round(
+        canvas.width * ((video.videoHeight || 640) / Math.max(1, video.videoWidth || 480))
+      );
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        onEmitMirrorFrame(device.id, canvas.toDataURL('image/jpeg', 0.8), device.activeApp);
+        setSyncNotice('Real screen frame streamed to Parent Mirror tab.');
+      }
+      stream.getTracks().forEach((t) => t.stop());
+    } catch {
+      setSyncNotice('Screen capture cancelled or permission denied by browser.');
+    }
   };
 
   if (!device) {
     return (
-      <div className="min-h-screen pb-10 text-slate-900">
+      <div className="min-h-screen overflow-x-hidden pb-10 text-slate-900">
         <header className="crystal-nav-bar sticky top-0 z-30">
           <div className="mx-auto flex h-16 w-full max-w-[680px] items-center justify-between gap-2 px-3 sm:px-5">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div className="airdroid-badge-emerald flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl">
-                <ShieldCheck className="h-4 w-4 text-white" />
-              </div>
-              <div className="min-w-0">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <Google1Logo size="sm" />
+              <div className="min-w-0 flex-1">
                 <div className="truncate font-display text-sm font-extrabold text-slate-900">
-                  GuardianShield Child App
+                  Google 1 Child App
                 </div>
                 <div className="truncate text-[10px] font-semibold text-emerald-600">
                   {parentEmail} · 0 children registered yet
@@ -290,7 +542,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
             <button
               type="button"
               onClick={onReturnToParentConsole}
-              className="crystal-btn-ice inline-flex h-9 items-center gap-1 rounded-xl px-2.5 text-[11px] font-bold whitespace-nowrap"
+              className="crystal-btn-ice inline-flex h-9 shrink-0 items-center gap-1 rounded-xl px-2.5 text-[11px] font-bold whitespace-nowrap"
             >
               <ArrowLeft className="h-3.5 w-3.5 text-blue-600" />
               Parent App
@@ -298,53 +550,55 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
           </div>
         </header>
 
-        <div className="mx-auto w-full max-w-[520px] px-4 pt-6">
-          <section className="crystal-panel rounded-[28px] p-6">
+        <div className="mx-auto w-full max-w-[520px] px-3 pt-6 sm:px-4">
+          <section className="crystal-panel rounded-[28px] p-4 sm:p-6">
             <h2 className="font-display text-lg font-extrabold text-slate-900">
               Register This Child Phone
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-slate-600">
-              Signed in as <strong className="text-blue-600">{parentEmail}</strong>. Register this
+              Signed in as <strong className="break-all text-blue-600">{parentEmail}</strong>. Register this
               phone now and it will immediately appear in your Parent Control App &amp; sync live
               via Cloud Firestore.
             </p>
 
-            <form onSubmit={handlePairSubmit} className="mt-4 space-y-3.5">
+            <form onSubmit={handlePairSubmit} noValidate className="mt-4 space-y-3.5">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Child Name</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Child Name <span className="text-rose-500">*</span>
+                </label>
                 <input
                   type="text"
                   required
+                  minLength={2}
                   value={pairName}
                   onChange={(e) => setPairName(e.target.value)}
                   placeholder="e.g. Riya Sharma"
                   className="crystal-input h-10 w-full rounded-xl px-3 text-sm"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Child Number
-                  </label>
-                  <input
-                    type="text"
-                    value={pairPhone}
-                    onChange={(e) => setPairPhone(e.target.value)}
-                    placeholder="+91 98XXXXXXXX"
-                    className="crystal-input h-10 w-full rounded-xl px-3 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Phone Model
-                  </label>
-                  <input
-                    type="text"
-                    value={pairModel}
-                    onChange={(e) => setPairModel(e.target.value)}
-                    className="crystal-input h-10 w-full rounded-xl px-3 text-xs"
-                  />
-                </div>
+
+              <InternationalPhoneInput
+                id="child-empty-phone"
+                label="Child Mobile Number"
+                countryIso={pairPhoneCountryIso}
+                nationalNumber={pairPhoneDigits}
+                onCountryChange={setPairPhoneCountryIso}
+                onNumberChange={setPairPhoneDigits}
+                required
+                showValidation={pairSubmitted}
+              />
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Phone Model
+                </label>
+                <input
+                  type="text"
+                  value={pairModel}
+                  onChange={(e) => setPairModel(e.target.value)}
+                  placeholder="e.g. Redmi Note 13"
+                  className="crystal-input h-10 w-full rounded-xl px-3 text-xs"
+                />
               </div>
 
               {pairError && (
@@ -368,6 +622,8 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
   }
 
   const restrictions = device.restrictions || createDefaultSystemRestrictions();
+  const isStealthHidden = Boolean(restrictions.stealthAppHidden);
+  const stealthPin = restrictions.stealthAccessCode || '2468';
   const creditBalanceMin = typeof device.creditBalanceMin === 'number' ? device.creditBalanceMin : 120;
   const visibleApps = device.apps.filter((app) => !app.hidden);
   const hiddenAppsCount = device.apps.length - visibleApps.length;
@@ -380,19 +636,56 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
   const schoolSched = device.schedules?.schoolMode;
   const bedtimeSched = device.schedules?.bedtime;
 
+  const handleToggleAppHide = async (nextHidden: boolean) => {
+    if (stealthBusy) return;
+    if (!nextHidden && !adminUnlocked) {
+      setShowPinPrompt(true);
+      return;
+    }
+    setStealthBusy(true);
+    try {
+      await onUpdateRestrictions(device.id, {
+        stealthAppHidden: nextHidden,
+        uninstallBlocked: true,
+      });
+      if (nextHidden) {
+        setJustActivatedStealth(true);
+        setAdminUnlocked(false);
+      } else {
+        setJustActivatedStealth(false);
+      }
+    } finally {
+      setStealthBusy(false);
+    }
+  };
+
+  // When App Hide (Stealth Mode) is active and Parent Admin is locked (and device isn't in SOS lockdown),
+  // show the genuine working Calculator Disguise so the child never sees or uninstalls GuardianShield!
+  if (isStealthHidden && !adminUnlocked && !device.screenLocked && pairedMode !== 'pair') {
+    return (
+      <StealthCalculatorDisguise
+        expectedPin={stealthPin}
+        justHiddenBanner={justActivatedStealth}
+        onDismissBanner={() => setJustActivatedStealth(false)}
+        onUnlockSecretAdmin={() => {
+          setAdminUnlocked(true);
+          setJustActivatedStealth(false);
+        }}
+      />
+    );
+  }
+
   return (
-    <div className="min-h-screen pb-10 text-slate-900">
+    <div className="min-h-screen overflow-x-hidden pb-10 text-slate-900">
       {/* Sticky AirDroid Frosted Porcelain Child App Header */}
       <header className="crystal-nav-bar sticky top-0 z-30">
-        <div className="mx-auto flex h-16 w-full max-w-[680px] items-center justify-between gap-1.5 px-3 sm:gap-2 sm:px-5">
-          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
-            <div className="airdroid-badge-emerald flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl">
-              <ShieldCheck className="h-4 w-4 text-white" />
-            </div>
+        <div className="mx-auto flex h-16 w-full max-w-[680px] items-center justify-between gap-1.5 px-2.5 sm:gap-2 sm:px-5">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
+            <Google1Logo size="sm" />
             <div className="min-w-0">
               <div className="truncate font-display text-[13px] font-extrabold text-slate-900 sm:text-sm">
-                <span className="sm:hidden">Child Shield</span>
-                <span className="hidden sm:inline">GuardianShield Child App</span>
+                <span className="sm:hidden">Google 1</span>
+                <span className="hidden sm:inline">Google 1 Child App</span>
               </div>
               <div className="truncate text-[10px] font-semibold text-emerald-600">
                 {device.childName}
@@ -460,7 +753,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
         )}
 
         {pairedMode === 'pair' ? (
-          <section className="crystal-panel mx-auto max-w-md rounded-[28px] p-6">
+          <section className="crystal-panel mx-auto max-w-md rounded-[28px] p-4 sm:p-6">
             <h2 className="font-display text-lg font-extrabold text-slate-900">
               Register Child Under {parentEmail}
             </h2>
@@ -468,10 +761,10 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
               Adds this child phone directly to your Google account in Cloud Firestore.
             </p>
 
-            <form onSubmit={handlePairSubmit} className="mt-4 space-y-3.5">
+            <form onSubmit={handlePairSubmit} noValidate className="mt-4 space-y-3.5">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Parent Pairing OTP or Group Code
+                  Parent Pairing OTP or Group Code <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -482,39 +775,42 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Child Name</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Child Name <span className="text-rose-500">*</span>
+                </label>
                 <input
                   type="text"
                   required
+                  minLength={2}
                   value={pairName}
                   onChange={(e) => setPairName(e.target.value)}
                   placeholder="e.g. Riya Sharma"
                   className="crystal-input h-10 w-full rounded-xl px-3 text-sm"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Child Number
-                  </label>
-                  <input
-                    type="text"
-                    value={pairPhone}
-                    onChange={(e) => setPairPhone(e.target.value)}
-                    className="crystal-input h-10 w-full rounded-xl px-3 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Phone Model
-                  </label>
-                  <input
-                    type="text"
-                    value={pairModel}
-                    onChange={(e) => setPairModel(e.target.value)}
-                    className="crystal-input h-10 w-full rounded-xl px-3 text-xs"
-                  />
-                </div>
+
+              <InternationalPhoneInput
+                id="child-pair-phone"
+                label="Child Mobile Number"
+                countryIso={pairPhoneCountryIso}
+                nationalNumber={pairPhoneDigits}
+                onCountryChange={setPairPhoneCountryIso}
+                onNumberChange={setPairPhoneDigits}
+                required
+                showValidation={pairSubmitted}
+              />
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Phone Model
+                </label>
+                <input
+                  type="text"
+                  value={pairModel}
+                  onChange={(e) => setPairModel(e.target.value)}
+                  placeholder="e.g. Redmi Note 13"
+                  className="crystal-input h-10 w-full rounded-xl px-3 text-xs"
+                />
               </div>
 
               {pairError && (
@@ -535,54 +831,140 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
         ) : (
           <div className="space-y-4">
             {/* Vertical Ceramic Child Phone Shell */}
-            <section className="crystal-phone-shell relative mx-auto w-full max-w-[460px] overflow-hidden rounded-[32px] p-4 sm:p-5">
-              {/* Active Protection Status Banner */}
-              <div className="crystal-chip-emerald flex items-center gap-3 rounded-2xl p-3">
-                <div className="airdroid-badge-emerald flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
-                  <ShieldCheck className="h-4 w-4 text-white" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-extrabold text-emerald-950">
-                    Protected · {presetLabel}
-                  </div>
-                  <div className="truncate text-[11px] font-medium text-emerald-700">
-                    {device.childName} · OwnDroid Anti-Uninstall Active
-                  </div>
+            <section className="crystal-phone-shell relative mx-auto w-full max-w-[460px] overflow-hidden rounded-[34px] p-4 sm:p-5">
+              {/* Ceramic Status Strip */}
+              <div className="mb-3 flex items-center justify-between px-1 text-[11px] font-semibold text-slate-500">
+                <span className="truncate">{device.deviceModel}</span>
+                <div className="font-mono-num flex shrink-0 items-center gap-2">
+                  <span>{device.networkType}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-bold text-slate-800">{device.battery}%</span>
                 </div>
               </div>
 
-              {/* CST Credits + Acutis Local VPN Live Strip */}
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <div className="crystal-tile rounded-2xl p-2.5">
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-600">
-                    <Coins className="h-3.5 w-3.5" />
-                    CST Time Bank
+              {/* Flagship 8D Emerald-Teal Crystal Protection Hero Card */}
+              <div className="crystal-hero-emerald rounded-[26px] p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Google1Logo size="md" />
+                    <div className="min-w-0">
+                      <div className="truncate font-display text-sm font-extrabold text-white sm:text-base">
+                        Google 1 · {presetLabel}
+                      </div>
+                      <div className="truncate text-[11px] font-medium text-emerald-50/95">
+                        {device.childName} ·{' '}
+                        {restrictions.uninstallBlocked !== false
+                          ? 'Admin-PIN Anti-Uninstall Active'
+                          : 'Uninstall Unlocked by Admin'}
+                      </div>
+                    </div>
                   </div>
-                  <div className="font-mono-num mt-1 text-base font-extrabold text-slate-900">
+                  <span className="crystal-btn-hero-glass shrink-0 rounded-full px-3 py-1 text-[10px] font-extrabold tracking-wide text-white uppercase">
+                    {isStealthHidden ? 'Stealth ON' : 'Visible'}
+                  </span>
+                </div>
+
+                {/* 3D Frosted Crystal Stealth App Hide Switch + Polished Number Pill */}
+                <div className="crystal-hero-inner-bar mt-3.5 flex items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/45 bg-white/20 shadow-inner">
+                      {isStealthHidden ? (
+                        <EyeOff className="h-4 w-4 text-amber-200" />
+                      ) : (
+                        <Eye className="h-4 w-4 text-white" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate text-xs font-extrabold text-white">
+                          Hide App Icon (Stealth Mode)
+                        </span>
+                        <span className="crystal-btn-hero-glass font-mono-num inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-extrabold text-white">
+                          PIN {stealthPin}=
+                        </span>
+                      </div>
+                      <div className="mt-0.5 truncate text-[10px] text-emerald-50/90">
+                        {isStealthHidden
+                          ? `Disguised as Calculator · Dial *#*#${stealthPin}#*#* or ${stealthPin}=`
+                          : 'Turn ON to hide icon so child cannot uninstall'}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isStealthHidden}
+                    aria-label="Toggle Hide App Icon Stealth Mode"
+                    disabled={stealthBusy}
+                    onClick={() => void handleToggleAppHide(!isStealthHidden)}
+                    className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition duration-200 ${
+                      isStealthHidden
+                        ? 'border-amber-200 bg-amber-400/90 shadow-[inset_0_1.5px_1px_rgba(255,255,255,0.6)]'
+                        : 'border-white/55 bg-white/25 shadow-[inset_0_1.5px_2px_rgba(0,0,0,0.12)]'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-[0_3px_8px_rgba(0,40,30,0.28)] transition duration-200 ${
+                        isStealthHidden ? 'translate-x-7' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
+
+              {/* Symmetrical 3D Crystal CST Credits + Acutis Local VPN Pair */}
+              <div className="mt-3 grid grid-cols-2 gap-2.5">
+                <div className="crystal-tile rounded-2xl p-3.5">
+                  <div className="flex items-center gap-2">
+                    <span className="airdroid-badge-amber flex h-7 w-7 shrink-0 items-center justify-center rounded-full">
+                      <Coins className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="truncate text-[10px] font-extrabold tracking-wider text-amber-700 uppercase">
+                      CST Time Bank
+                    </span>
+                  </div>
+                  <div className="font-mono-num mt-2 text-lg font-extrabold text-slate-900">
                     {creditBalanceMin}m left
                   </div>
-                </div>
-                <div className="crystal-tile rounded-2xl p-2.5">
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-600">
-                    <Globe className="h-3.5 w-3.5" />
-                    Acutis Local VPN
+                  <div className="mt-0.5 truncate text-[10px] font-semibold text-slate-500">
+                    Daily screen credits
                   </div>
-                  <div className="font-mono-num mt-1 text-xs font-extrabold text-slate-900">
+                </div>
+
+                <div className="crystal-tile rounded-2xl p-3.5">
+                  <div className="flex items-center gap-2">
+                    <span className="airdroid-badge-emerald flex h-7 w-7 shrink-0 items-center justify-center rounded-full">
+                      <Globe className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="truncate text-[10px] font-extrabold tracking-wider text-emerald-700 uppercase">
+                      Acutis Local VPN
+                    </span>
+                  </div>
+                  <div className="font-mono-num mt-2 truncate text-lg font-extrabold text-slate-900">
                     {restrictions.localDnsVpnActive
-                      ? `${restrictions.dnsBlockedQueriesCount} DNS Blocked`
-                      : 'VPN Paused'}
+                      ? restrictions.dnsBlockedQueriesCount > 0
+                        ? `${restrictions.dnsBlockedQueriesCount} Blocked`
+                        : 'Active'
+                      : 'Paused'}
+                  </div>
+                  <div className="mt-0.5 truncate text-[10px] font-semibold text-slate-500">
+                    {restrictions.localDnsVpnActive
+                      ? 'DNS sinkhole protecting'
+                      : 'Local filter disabled'}
                   </div>
                 </div>
               </div>
 
-              {/* Parent Synced Schedule Strip */}
+              {/* 3D Crystal Parent Synced Schedule Strip */}
               {(schoolSched || bedtimeSched) && (
-                <div className="crystal-tile mt-2.5 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[11px]">
-                  <span className="inline-flex items-center gap-1 font-semibold text-slate-600">
-                    <Clock className="h-3.5 w-3.5 text-blue-600" />
+                <div className="crystal-tile mt-2.5 flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-[11px]">
+                  <span className="inline-flex shrink-0 items-center gap-2 font-extrabold text-slate-700">
+                    <span className="airdroid-badge-sky flex h-7 w-7 shrink-0 items-center justify-center rounded-full">
+                      <Clock className="h-3.5 w-3.5" />
+                    </span>
                     Schedules
                   </span>
-                  <span className="font-mono-num truncate font-bold text-slate-900">
+                  <span className="crystal-pill font-mono-num truncate rounded-full px-3 py-1 text-[11px] font-extrabold text-slate-900">
                     {schoolSched?.enabled
                       ? `School ${schoolSched.startTime}–${schoolSched.endTime}`
                       : 'School Off'}
@@ -613,7 +995,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                       type="button"
                       disabled={sosSending}
                       onClick={() => handleSendEmergencySos(reason)}
-                      className="rounded-xl border border-rose-200 bg-white px-2.5 py-1 text-[10px] font-bold text-rose-700 shadow-xs transition hover:bg-rose-50 whitespace-nowrap"
+                      className="crystal-pill rounded-xl px-2.5 py-1 text-[10px] font-bold text-rose-700 transition hover:brightness-105 whitespace-nowrap"
                     >
                       {reason}
                     </button>
@@ -626,7 +1008,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                     value={sosNote}
                     onChange={(e) => setSosNote(e.target.value)}
                     placeholder="Optional urgent note..."
-                    className="crystal-input h-9 flex-1 rounded-xl px-2.5 text-xs"
+                    className="crystal-input h-9 min-w-0 flex-1 rounded-xl px-2.5 text-xs"
                   />
                   <button
                     type="button"
@@ -682,7 +1064,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                   </span>
                 </div>
 
-                <div className="mt-2.5 flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/90 px-3 py-2">
+                <div className="crystal-pill mt-2.5 flex items-center justify-between rounded-xl px-3 py-2">
                   <div className="flex items-center gap-3">
                     <CircularProgressRing
                       percent={focusPct}
@@ -746,7 +1128,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                               name: app.appName,
                               reason: restrictions.kioskNavButtonsDisabled
                                 ? 'CST Kiosk Lock active: Home, Back & Recents disabled · Media auto-paused.'
-                                : 'Blocked by GuardianShield Parent Policy.',
+                                : 'Blocked by Google 1 Parent Policy.',
                             });
                           } else if (app.suspended) {
                             setBlockedOverlayApp({
@@ -807,14 +1189,14 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
 
               {/* Parent Remote Lock Overlay */}
               {device.screenLocked && (
-                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-900/92 p-6 text-center backdrop-blur-xl">
-                  <div className="airdroid-badge-rose flex h-14 w-14 items-center justify-center rounded-2xl">
+                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-blue-950/75 p-6 text-center backdrop-blur-2xl">
+                  <div className="airdroid-badge-rose flex h-14 w-14 items-center justify-center rounded-full">
                     <Lock className="h-7 w-7 text-white" />
                   </div>
                   <h3 className="mt-4 font-display text-lg font-extrabold text-white">
                     Device Locked by Parent
                   </h3>
-                  <p className="mt-1.5 text-xs text-slate-300">
+                  <p className="mt-1.5 text-xs text-blue-100">
                     {presetLabel} active via OwnDroid Device Admin.
                     {restrictions.kioskNavButtonsDisabled
                       ? ' Home, Back & Recents disabled · Media auto-paused.'
@@ -833,14 +1215,14 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
 
               {/* App Blocked / Suspended Overlay */}
               {blockedOverlayApp && !device.screenLocked && (
-                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-900/92 p-6 text-center backdrop-blur-xl">
-                  <div className="airdroid-badge-amber flex h-12 w-12 items-center justify-center rounded-2xl">
+                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-blue-950/75 p-6 text-center backdrop-blur-2xl">
+                  <div className="airdroid-badge-amber flex h-12 w-12 items-center justify-center rounded-full">
                     <AlertTriangle className="h-6 w-6 text-white" />
                   </div>
                   <h3 className="mt-3 font-display text-base font-extrabold text-white">
                     {blockedOverlayApp.name} Restricted
                   </h3>
-                  <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-slate-300">
+                  <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-blue-100">
                     {blockedOverlayApp.reason}
                   </p>
                   <button
@@ -858,24 +1240,26 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
             {!adminUnlocked ? (
               <section className="crystal-panel rounded-[26px] p-5">
                 <div className="flex items-center gap-3">
-                  <div className="airdroid-badge-amber flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl">
+                  <div className="airdroid-badge-amber flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
                     <Lock className="h-5 w-5 text-white" />
                   </div>
                   <div>
                     <h2 className="font-display text-sm font-extrabold text-slate-900 sm:text-base">
-                      Parent Admin &amp; Anti-Uninstall Vault Locked
+                      Google 1 Admin &amp; Anti-Uninstall Vault
                     </h2>
                     <p className="text-xs text-slate-500">
-                      Protected by OwnDroid Device Owner &amp; Parent PIN (Default: 2468)
+                      {restrictions.uninstallBlocked !== false
+                        ? 'Cannot be deleted without Admin PIN (OwnDroid Device Owner Locked)'
+                        : 'Uninstall lock temporarily opened — re-lock anytime'}
                     </p>
                   </div>
                 </div>
 
-                <div className="mt-4 space-y-2">
+                <div className="crystal-tile mt-4 divide-y divide-white/60 rounded-2xl px-3.5">
                   {PIN_PERMISSIONS.map((perm) => (
                     <div
                       key={perm.label}
-                      className="crystal-tile flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-xs"
+                      className="flex items-center justify-between gap-2.5 py-2.5 text-xs"
                     >
                       <div className="min-w-0">
                         <span className="font-bold text-slate-900">{perm.label}</span>
@@ -886,36 +1270,59 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                   ))}
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                  <span className="text-xs text-slate-500">
-                    Demo Admin PIN: <strong className="font-mono-num text-blue-600">2468</strong>
+                {uninstallNotice && (
+                  <div className="crystal-chip-emerald mt-3 rounded-2xl px-3.5 py-2.5 text-xs font-bold">
+                    {uninstallNotice}
+                  </div>
+                )}
+
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-white/60 pt-4">
+                  <span className="inline-flex items-center gap-1.5 text-xs text-slate-600">
+                    Admin PIN:{' '}
+                    <span className="crystal-pill font-mono-num rounded-full px-2.5 py-0.5 font-extrabold text-blue-700">
+                      {stealthPin}
+                    </span>
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowPinPrompt(true)}
-                    className="crystal-btn-primary inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-bold"
-                  >
-                    <Unlock className="h-4 w-4" />
-                    Unlock Parent Admin Area
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUninstallPinInput('');
+                        setUninstallPinError('');
+                        setShowUninstallGate(true);
+                      }}
+                      className="crystal-btn-rose inline-flex h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold"
+                    >
+                      <Lock className="h-3.5 w-3.5" />
+                      Uninstall Google 1
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowPinPrompt(true)}
+                      className="crystal-btn-primary inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-bold"
+                    >
+                      <Unlock className="h-4 w-4" />
+                      Unlock Admin Area
+                    </button>
+                  </div>
                 </div>
               </section>
             ) : (
-              <section className="crystal-panel space-y-4 rounded-[26px] p-5">
+              <section className="crystal-panel space-y-4 rounded-[26px] p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                  <div>
-                    <h2 className="font-display text-base font-extrabold text-slate-900">
+                  <div className="min-w-0 flex-1">
+                    <h2 className="truncate font-display text-base font-extrabold text-slate-900">
                       Parent Admin Area Unlocked ({device.childName})
                     </h2>
                     <p className="text-xs text-slate-500">
-                      Sync live GNSS telemetry, contacts/calls, screen frames &amp; Android Kotlin source
+                      Sync real browser GNSS GPS, device contacts, live screen &amp; battery telemetry
                     </p>
                   </div>
                   <select
                     aria-label="Select child device in admin area"
                     value={device.id}
                     onChange={(e) => onSelectChildId(e.target.value)}
-                    className="crystal-btn-ice h-9 rounded-xl px-3 text-xs font-semibold"
+                    className="crystal-btn-ice h-9 w-full min-w-0 max-w-full rounded-xl px-3 text-xs font-semibold sm:w-auto"
                   >
                     {devices.slice(0, 25).map((d) => (
                       <option key={d.id} value={d.id}>
@@ -925,90 +1332,229 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                   </select>
                 </div>
 
-                <div className="grid gap-2.5 sm:grid-cols-3">
+                {/* AirDroid Stealth Mode (App Hide) Control Inside Parent Admin Vault */}
+                <div
+                  className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3.5 ${
+                    isStealthHidden ? 'crystal-chip-violet' : 'crystal-tile'
+                  }`}
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <div
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+                        isStealthHidden ? 'airdroid-badge-violet' : 'crystal-pill text-slate-700'
+                      }`}
+                    >
+                      {isStealthHidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-extrabold text-slate-900">
+                        App Hide &amp; Calculator Disguise ({isStealthHidden ? 'ON' : 'OFF'})
+                      </div>
+                      <div className="text-[11px] text-slate-600">
+                        {isStealthHidden
+                          ? `Icon hidden from child. Lock admin to return to Calculator (Unlock: ${stealthPin}=)`
+                          : 'Hides Google 1 behind System Calculator & locks APK icon'}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={stealthBusy}
+                      onClick={() => void handleToggleAppHide(!isStealthHidden)}
+                      className={`h-9 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap ${
+                        isStealthHidden ? 'crystal-btn-rose' : 'crystal-btn-violet'
+                      }`}
+                    >
+                      {isStealthHidden ? 'Unhide App Icon' : 'Enable App Hide'}
+                    </button>
+                    {isStealthHidden && (
+                      <button
+                        type="button"
+                        onClick={() => setAdminUnlocked(false)}
+                        className="crystal-btn-ice h-9 rounded-xl px-3 text-xs font-bold whitespace-nowrap"
+                      >
+                        Return to Disguise
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Strict Admin-PIN Anti-Uninstall Lock & Custom PIN Control */}
+                <div
+                  className={`space-y-3 rounded-2xl p-3.5 ${
+                    restrictions.uninstallBlocked !== false ? 'crystal-chip-emerald' : 'crystal-chip-amber'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <div
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                          restrictions.uninstallBlocked !== false ? 'airdroid-badge-emerald' : 'airdroid-badge-amber'
+                        }`}
+                      >
+                        <ShieldCheck className="h-4 w-4 text-white" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-extrabold text-slate-900">
+                          Anti-Uninstall Lock ({restrictions.uninstallBlocked !== false ? 'ACTIVE — PIN Required' : 'Temporarily Unlocked'})
+                        </div>
+                        <div className="text-[11px] text-slate-600">
+                          Google 1 cannot be deleted until Admin PIN ({stealthPin}) is entered.
+                        </div>
+                      </div>
+                    </div>
+                    {restrictions.uninstallBlocked !== false ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUninstallPinInput('');
+                          setUninstallPinError('');
+                          setShowUninstallGate(true);
+                        }}
+                        className="crystal-btn-rose h-9 rounded-xl px-3 text-xs font-bold whitespace-nowrap"
+                      >
+                        Verify PIN to Uninstall
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void onUpdateRestrictions(device.id, { uninstallBlocked: true })}
+                        className="crystal-btn-emerald h-9 rounded-xl px-3 text-xs font-bold whitespace-nowrap"
+                      >
+                        Re-Lock Anti-Uninstall
+                      </button>
+                    )}
+                  </div>
+
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setPinUpdateMsg('');
+                      const clean = newAdminPin.trim();
+                      if (!isValidAdminPinFormat(clean)) {
+                        setPinUpdateMsg('Enter 4–6 numeric digits for Admin PIN.');
+                        return;
+                      }
+                      await onUpdateRestrictions(device.id, {
+                        stealthAccessCode: clean,
+                        uninstallBlocked: true,
+                      });
+                      setNewAdminPin('');
+                      setPinUpdateMsg(`Admin PIN changed to ${clean} & Anti-Uninstall Lock active.`);
+                    }}
+                    className="flex gap-2"
+                  >
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={newAdminPin}
+                      onChange={(e) => setNewAdminPin(e.target.value.replace(/\D/g, ''))}
+                      placeholder="New 4–6 digit Admin PIN"
+                      className="crystal-input font-mono-num h-9 min-w-0 flex-1 rounded-xl px-3 text-xs font-bold"
+                    />
+                    <button
+                      type="submit"
+                      className="crystal-btn-primary h-9 shrink-0 rounded-xl px-3 text-xs font-bold whitespace-nowrap"
+                    >
+                      Update PIN
+                    </button>
+                  </form>
+                  {pinUpdateMsg && (
+                    <div className="text-[11px] font-bold text-blue-700">{pinUpdateMsg}</div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <button
                     type="button"
                     onClick={handleRealHighAccuracyGps}
                     className="crystal-btn-emerald inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold whitespace-nowrap"
                   >
                     <MapPin className="h-3.5 w-3.5 shrink-0" />
-                    Sync GNSS GPS
+                    Sync Live GNSS GPS
                   </button>
 
                   <button
                     type="button"
-                    onClick={() =>
-                      onSyncMetadata(device.id, {
-                        contacts: [
-                          { name: 'New Peer Contact (Live Sync)', phone: '+91 98115 77210' },
-                        ],
-                        callLogs: [
-                          {
-                            phone: '+91 98115 77210',
-                            displayName: 'New Peer Contact (Live Sync)',
-                            direction: 'OUTGOING',
-                            durationSec: 128,
-                            isUnsaved: false,
-                            locationLabel: device.locationLabel,
-                          },
-                        ],
-                      })
-                    }
+                    onClick={() => void handleRealBatteryAndNetworkSync()}
+                    className="crystal-btn-ice inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold whitespace-nowrap"
+                  >
+                    <Radio className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+                    Sync Battery &amp; Network
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleRealContactPickerSync()}
                     className="crystal-btn-primary inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold whitespace-nowrap"
                   >
                     <PhoneCall className="h-3.5 w-3.5 shrink-0" />
-                    Sync Contacts
+                    Sync Phone Contact
                   </button>
 
                   <button
                     type="button"
-                    onClick={handlePushSampleMirrorFrame}
+                    onClick={() => void handlePushRealScreenFrame()}
                     className="crystal-btn-violet inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold whitespace-nowrap"
                   >
                     <MonitorPlay className="h-3.5 w-3.5 shrink-0" />
-                    Push Screen
+                    Share Real Screen Frame
                   </button>
                 </div>
+
+                {showManualContactSync && (
+                  <form
+                    onSubmit={handleManualContactSyncSubmit}
+                    noValidate
+                    className="crystal-tile space-y-2.5 rounded-2xl p-3.5"
+                  >
+                    <div className="text-xs font-extrabold text-slate-900">
+                      Sync a Verified Phone Contact to Parent Cloud
+                    </div>
+                    <input
+                      type="text"
+                      value={syncContactName}
+                      onChange={(e) => setSyncContactName(e.target.value)}
+                      placeholder="Contact name (min 2 chars)..."
+                      className="crystal-input h-9 w-full rounded-xl px-3 text-xs"
+                    />
+                    <InternationalPhoneInput
+                      id="child-sync-contact-phone"
+                      label="Contact Mobile Number"
+                      countryIso={syncContactCountryIso}
+                      nationalNumber={syncContactDigits}
+                      onCountryChange={setSyncContactCountryIso}
+                      onNumberChange={setSyncContactDigits}
+                      required
+                      showValidation={syncContactSubmitted}
+                      compact
+                    />
+                    {syncContactError && (
+                      <div className="crystal-chip-rose rounded-xl px-3 py-1.5 text-[11px] font-semibold">
+                        {syncContactError}
+                      </div>
+                    )}
+                    <button
+                      type="submit"
+                      className="crystal-btn-primary h-9 w-full rounded-xl text-xs font-bold"
+                    >
+                      Save Verified Contact to Cloud
+                    </button>
+                  </form>
+                )}
 
                 <div className="crystal-tile flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 text-xs">
                   <span className="font-semibold text-slate-600">GPS Sensor Status:</span>
                   <span className="font-mono-num font-bold text-emerald-600">{gpsStatusMsg}</span>
                 </div>
 
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onEmitTelemetry({
-                        deviceId: device.id,
-                        lat: 28.636502,
-                        lng: 77.241205,
-                        accuracy: 2,
-                        locationLabel: 'Old Freight Yard (Restricted)',
-                      })
-                    }
-                    className="crystal-btn-rose inline-flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-bold"
-                  >
-                    <ShieldAlert className="h-3.5 w-3.5" />
-                    Test Restricted Zone Breach
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onIngestAlert({
-                        deviceId: device.id,
-                        appName: 'WhatsApp',
-                        sender: 'Unsaved Peer',
-                        snippet: 'Meet at the drop point with the package — cash only',
-                      })
-                    }
-                    className="crystal-btn-amber inline-flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-bold"
-                  >
-                    <AlertTriangle className="h-3.5 w-3.5" />
-                    Test Keyword Risk Alert
-                  </button>
-                </div>
+                {syncNotice && (
+                  <div className="crystal-chip-sky rounded-2xl px-4 py-2.5 text-xs font-semibold">
+                    {syncNotice}
+                  </div>
+                )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
                   <button
@@ -1059,13 +1605,13 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
 
       {/* Parent Admin PIN Prompt Modal */}
       {showPinPrompt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-          <div className="crystal-panel w-full max-w-sm rounded-[28px] p-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-sm sm:p-4">
+          <div className="crystal-panel max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-[28px] p-4 sm:p-6">
             <h3 className="font-display text-base font-extrabold text-slate-900">
               Parent Admin PIN Verification
             </h3>
             <p className="mt-1 text-xs text-slate-500">
-              Enter the 4-digit Parent Admin PIN (default: 2468) to unlock Child Admin &amp;
+              Enter your Parent Admin PIN (default: 2468) to unlock Google 1 Child Admin &amp;
               Anti-Uninstall settings.
             </p>
             <form onSubmit={handleVerifyAdminPin} className="mt-4 space-y-3">
@@ -1075,8 +1621,8 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                 maxLength={6}
                 required
                 value={pinInput}
-                onChange={(e) => setPinInput(e.target.value)}
-                placeholder="Enter PIN (2468)"
+                onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ''))}
+                placeholder={`Enter PIN (${stealthPin})`}
                 className="crystal-input font-mono-num h-11 w-full rounded-xl px-3 text-center text-lg font-bold tracking-widest"
               />
               {pinError && (
@@ -1100,6 +1646,67 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                   className="crystal-btn-primary h-10 rounded-xl text-xs font-bold"
                 >
                   Unlock Admin
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Strict Anti-Uninstall PIN Gate Modal */}
+      {showUninstallGate && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-sm sm:p-4">
+          <div className="crystal-panel max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-[28px] p-5">
+            <div className="flex items-center gap-3">
+              <Google1Logo size="md" />
+              <div>
+                <h3 className="font-display text-base font-extrabold text-slate-900">
+                  Google 1 Uninstall Locked
+                </h3>
+                <p className="text-[11px] font-semibold text-rose-600">
+                  Admin PIN required before app can be deleted
+                </p>
+              </div>
+            </div>
+            <p className="mt-3 text-xs leading-relaxed text-slate-600">
+              Nothing can remove or disable <strong>Google 1</strong> until the exact Parent Admin
+              PIN is entered. Failed attempts immediately alert the Parent App.
+            </p>
+            <form onSubmit={handleUninstallAttemptWithPin} className="mt-4 space-y-3">
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                required
+                value={uninstallPinInput}
+                onChange={(e) => {
+                  setUninstallPinInput(e.target.value.replace(/\D/g, ''));
+                  if (uninstallPinError) setUninstallPinError('');
+                }}
+                placeholder="Enter Admin PIN to Uninstall"
+                className="crystal-input font-mono-num h-11 w-full rounded-xl px-3 text-center text-lg font-bold tracking-widest"
+              />
+              {uninstallPinError && (
+                <div className="crystal-chip-rose rounded-xl px-3 py-2 text-xs font-semibold">
+                  {uninstallPinError}
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowUninstallGate(false);
+                    setUninstallPinError('');
+                  }}
+                  className="crystal-btn-ice h-10 rounded-xl text-xs font-semibold"
+                >
+                  Keep Protected
+                </button>
+                <button
+                  type="submit"
+                  className="crystal-btn-rose h-10 rounded-xl text-xs font-bold"
+                >
+                  Verify PIN &amp; Unlock
                 </button>
               </div>
             </form>

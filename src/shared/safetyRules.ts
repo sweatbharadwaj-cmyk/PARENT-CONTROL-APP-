@@ -191,10 +191,34 @@ export function computeFleetSummary(devices: FleetDevice[], alerts: Notification
   };
 }
 
+export function isValidAdminPinFormat(pin: string): boolean {
+  return /^\d{4,6}$/.test((pin || '').trim());
+}
+
 export function verifyChildAdminPin(inputPin: string, expectedPin = '2468'): boolean {
-  const cleanInput = inputPin.trim();
-  const cleanExpected = expectedPin.trim();
+  const cleanInput = (inputPin || '').trim();
+  const cleanExpected = (expectedPin || '2468').trim();
   return cleanInput.length >= 4 && cleanInput === cleanExpected;
+}
+
+export function canAuthorizeAppUninstall(
+  restrictions: { uninstallBlocked?: boolean; stealthAccessCode?: string } | undefined,
+  enteredPin: string
+): { allowed: boolean; reason: string } {
+  const expectedPin = (restrictions?.stealthAccessCode || '2468').trim() || '2468';
+  const uninstallLocked = restrictions?.uninstallBlocked !== false;
+  if (!verifyChildAdminPin(enteredPin, expectedPin)) {
+    return {
+      allowed: false,
+      reason: uninstallLocked
+        ? 'Uninstall blocked: Valid Admin PIN is required before Google 1 can be deleted or unprotected.'
+        : 'Enter valid 4–6 digit Admin PIN to authorize app removal.',
+    };
+  }
+  return {
+    allowed: true,
+    reason: 'Admin PIN verified — uninstall authorized.',
+  };
 }
 
 export function formatGpsPrecisionStatus(accuracyMeters: number): {
@@ -383,7 +407,9 @@ export function createDefaultSystemRestrictions() {
     kioskNavButtonsDisabled: true,
     autoPauseMedia: true,
     localDnsVpnActive: true,
-    dnsBlockedQueriesCount: 142,
+    dnsBlockedQueriesCount: 0,
+    stealthAppHidden: false,
+    stealthAccessCode: '2468',
   };
 }
 
@@ -392,6 +418,338 @@ export function adjustScreenTimeCredits(currentMinutes: number, deltaMinutes: nu
   const safeDelta = Number.isFinite(deltaMinutes) ? deltaMinutes : 0;
   return Math.max(0, Math.min(480, Math.round(safeCurrent + safeDelta)));
 }
+
+export interface CountryPhoneRule {
+  iso: string;
+  name: string;
+  dialCode: string;
+  minDigits: number;
+  maxDigits: number;
+  firstDigitRegex?: RegExp;
+  hint: string;
+}
+
+export const COUNTRY_PHONE_RULES: CountryPhoneRule[] = [
+  {
+    iso: 'IN',
+    name: 'India',
+    dialCode: '+91',
+    minDigits: 10,
+    maxDigits: 10,
+    firstDigitRegex: /^[6-9]/,
+    hint: '10 digits starting with 6, 7, 8, or 9 (e.g. 9811022001)',
+  },
+  {
+    iso: 'US',
+    name: 'USA / Canada',
+    dialCode: '+1',
+    minDigits: 10,
+    maxDigits: 10,
+    firstDigitRegex: /^[2-9]/,
+    hint: '10 digits starting with 2–9 (area code + number)',
+  },
+  {
+    iso: 'GB',
+    name: 'United Kingdom',
+    dialCode: '+44',
+    minDigits: 10,
+    maxDigits: 10,
+    firstDigitRegex: /^[1-9]/,
+    hint: '10 digits without leading 0 (e.g. 7700900123)',
+  },
+  {
+    iso: 'AE',
+    name: 'UAE',
+    dialCode: '+971',
+    minDigits: 9,
+    maxDigits: 9,
+    firstDigitRegex: /^5/,
+    hint: '9 digits starting with 5 (e.g. 501234567)',
+  },
+  {
+    iso: 'SA',
+    name: 'Saudi Arabia',
+    dialCode: '+966',
+    minDigits: 9,
+    maxDigits: 9,
+    firstDigitRegex: /^5/,
+    hint: '9 digits starting with 5 (e.g. 501234567)',
+  },
+  {
+    iso: 'AU',
+    name: 'Australia',
+    dialCode: '+61',
+    minDigits: 9,
+    maxDigits: 9,
+    firstDigitRegex: /^4/,
+    hint: '9 digits starting with 4 (e.g. 412345678)',
+  },
+  {
+    iso: 'SG',
+    name: 'Singapore',
+    dialCode: '+65',
+    minDigits: 8,
+    maxDigits: 8,
+    firstDigitRegex: /^[89]/,
+    hint: '8 digits starting with 8 or 9',
+  },
+  {
+    iso: 'DE',
+    name: 'Germany',
+    dialCode: '+49',
+    minDigits: 10,
+    maxDigits: 11,
+    firstDigitRegex: /^1/,
+    hint: '10–11 mobile digits starting with 1',
+  },
+  {
+    iso: 'FR',
+    name: 'France',
+    dialCode: '+33',
+    minDigits: 9,
+    maxDigits: 9,
+    firstDigitRegex: /^[67]/,
+    hint: '9 digits starting with 6 or 7',
+  },
+  {
+    iso: 'NP',
+    name: 'Nepal',
+    dialCode: '+977',
+    minDigits: 10,
+    maxDigits: 10,
+    firstDigitRegex: /^9/,
+    hint: '10 digits starting with 9',
+  },
+  {
+    iso: 'BD',
+    name: 'Bangladesh',
+    dialCode: '+880',
+    minDigits: 10,
+    maxDigits: 10,
+    firstDigitRegex: /^1/,
+    hint: '10 digits starting with 1',
+  },
+  {
+    iso: 'PK',
+    name: 'Pakistan',
+    dialCode: '+92',
+    minDigits: 10,
+    maxDigits: 10,
+    firstDigitRegex: /^3/,
+    hint: '10 digits starting with 3',
+  },
+  {
+    iso: 'MY',
+    name: 'Malaysia',
+    dialCode: '+60',
+    minDigits: 9,
+    maxDigits: 10,
+    firstDigitRegex: /^1/,
+    hint: '9–10 digits starting with 1',
+  },
+  {
+    iso: 'JP',
+    name: 'Japan',
+    dialCode: '+81',
+    minDigits: 10,
+    maxDigits: 10,
+    firstDigitRegex: /^[789]/,
+    hint: '10 mobile digits starting with 7, 8, or 9',
+  },
+  {
+    iso: 'INTL',
+    name: 'Other International',
+    dialCode: '+',
+    minDigits: 7,
+    maxDigits: 15,
+    hint: 'Full E.164 format with country code (7–15 digits)',
+  },
+];
+
+const REPEATED_DIGITS_RE = /^(\d)\1{6,}$/;
+const SEQUENTIAL_PATTERNS = new Set([
+  '0123456789',
+  '1234567890',
+  '9876543210',
+  '0987654321',
+  '12345678',
+  '123456789',
+  '87654321',
+  '987654321',
+]);
+
+export interface PhoneValidationResult {
+  valid: boolean;
+  e164: string;
+  formatted: string;
+  nationalDigits: string;
+  dialCode: string;
+  error?: string;
+}
+
+export function formatPhoneForDisplay(dialCode: string, nationalDigits: string): string {
+  if (!nationalDigits) return dialCode;
+  if (dialCode === '+91' && nationalDigits.length === 10) {
+    return `${dialCode} ${nationalDigits.slice(0, 5)} ${nationalDigits.slice(5)}`;
+  }
+  if (dialCode === '+1' && nationalDigits.length === 10) {
+    return `${dialCode} (${nationalDigits.slice(0, 3)}) ${nationalDigits.slice(3, 6)}-${nationalDigits.slice(6)}`;
+  }
+  if (dialCode === '+') {
+    return `+${nationalDigits}`;
+  }
+  return `${dialCode} ${nationalDigits}`;
+}
+
+export function validateInternationalPhone(
+  rawInput: string,
+  countryIso = 'IN'
+): PhoneValidationResult {
+  const trimmed = (rawInput || '').trim();
+  const rule =
+    COUNTRY_PHONE_RULES.find((r) => r.iso === countryIso || r.dialCode === countryIso) ||
+    COUNTRY_PHONE_RULES[0];
+
+  if (!trimmed) {
+    return {
+      valid: false,
+      e164: '',
+      formatted: '',
+      nationalDigits: '',
+      dialCode: rule.dialCode,
+      error: `Mobile number is required (${rule.name}: ${rule.hint}).`,
+    };
+  }
+
+  // Reject any alphabetic characters (e.g. ABCD) or disallowed symbols like commas
+  if (/[a-zA-Z]/.test(trimmed)) {
+    return {
+      valid: false,
+      e164: '',
+      formatted: '',
+      nationalDigits: '',
+      dialCode: rule.dialCode,
+      error: 'Letters (A-Z) are not allowed in a mobile number.',
+    };
+  }
+
+  if (/[^0-9+\s()-]/.test(trimmed)) {
+    return {
+      valid: false,
+      e164: '',
+      formatted: '',
+      nationalDigits: '',
+      dialCode: rule.dialCode,
+      error: 'Only digits and standard phone formatting (+, -, spaces) are allowed.',
+    };
+  }
+
+  // If input already includes '+', detect matching country code unless INTL is selected
+  let activeRule = rule;
+  let nationalDigits = trimmed.replace(/\D/g, '');
+
+  if (trimmed.startsWith('+')) {
+    const matchedByPrefix = [...COUNTRY_PHONE_RULES]
+      .filter((r) => r.dialCode !== '+')
+      .sort((a, b) => b.dialCode.length - a.dialCode.length)
+      .find((r) => trimmed.replace(/[\s()-]/g, '').startsWith(r.dialCode));
+
+    if (matchedByPrefix) {
+      activeRule = matchedByPrefix;
+      const dialDigits = matchedByPrefix.dialCode.slice(1);
+      if (nationalDigits.startsWith(dialDigits)) {
+        nationalDigits = nationalDigits.slice(dialDigits.length);
+      }
+    } else {
+      activeRule = COUNTRY_PHONE_RULES[COUNTRY_PHONE_RULES.length - 1];
+    }
+  } else if (
+    activeRule.dialCode !== '+' &&
+    nationalDigits.startsWith(activeRule.dialCode.slice(1)) &&
+    nationalDigits.length > activeRule.maxDigits
+  ) {
+    nationalDigits = nationalDigits.slice(activeRule.dialCode.slice(1).length);
+  }
+
+  // Strip a single trunk '0' if user pasted 09811022001 for non-INTL rules
+  if (
+    activeRule.dialCode !== '+' &&
+    nationalDigits.startsWith('0') &&
+    nationalDigits.length === activeRule.maxDigits + 1
+  ) {
+    nationalDigits = nationalDigits.slice(1);
+  }
+
+  if (nationalDigits.length < activeRule.minDigits || nationalDigits.length > activeRule.maxDigits) {
+    const reqLen =
+      activeRule.minDigits === activeRule.maxDigits
+        ? `${activeRule.minDigits} digits`
+        : `${activeRule.minDigits}–${activeRule.maxDigits} digits`;
+    return {
+      valid: false,
+      e164: '',
+      formatted: '',
+      nationalDigits,
+      dialCode: activeRule.dialCode,
+      error: `${activeRule.name} (${activeRule.dialCode}) requires ${reqLen}. Got ${nationalDigits.length}.`,
+    };
+  }
+
+  if (activeRule.firstDigitRegex && !activeRule.firstDigitRegex.test(nationalDigits)) {
+    return {
+      valid: false,
+      e164: '',
+      formatted: '',
+      nationalDigits,
+      dialCode: activeRule.dialCode,
+      error: `Invalid ${activeRule.name} mobile prefix — ${activeRule.hint}.`,
+    };
+  }
+
+  if (activeRule.dialCode === '+' && !/^[1-9]\d{6,14}$/.test(nationalDigits)) {
+    return {
+      valid: false,
+      e164: '',
+      formatted: '',
+      nationalDigits,
+      dialCode: activeRule.dialCode,
+      error: 'International number must start with country code (1–9) and have 7–15 digits.',
+    };
+  }
+
+  if (REPEATED_DIGITS_RE.test(nationalDigits) || SEQUENTIAL_PATTERNS.has(nationalDigits)) {
+    return {
+      valid: false,
+      e164: '',
+      formatted: '',
+      nationalDigits,
+      dialCode: activeRule.dialCode,
+      error: 'Please enter a genuine mobile number (repeated or sequential test patterns are not allowed).',
+    };
+  }
+
+  const e164 =
+    activeRule.dialCode === '+' ? `+${nationalDigits}` : `${activeRule.dialCode}${nationalDigits}`;
+  const formatted = formatPhoneForDisplay(activeRule.dialCode, nationalDigits);
+
+  return {
+    valid: true,
+    e164,
+    formatted,
+    nationalDigits,
+    dialCode: activeRule.dialCode,
+  };
+}
+
+export function isValidInternationalPhone(rawPhone: string, countryIso = 'IN'): boolean {
+  return validateInternationalPhone(rawPhone, countryIso).valid;
+}
+
+export function isValidDomainName(rawDomain: string): boolean {
+  const clean = (rawDomain || '').trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0];
+  return /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/.test(clean);
+}
+
 
 
 

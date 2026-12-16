@@ -18,9 +18,15 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import { filterCallLogs, filterContacts, HIGH_RISK_KEYWORDS } from '../shared/safetyRules';
+import {
+  filterCallLogs,
+  filterContacts,
+  HIGH_RISK_KEYWORDS,
+  validateInternationalPhone,
+} from '../shared/safetyRules';
 import type { ContactTrustStatus, FleetDevice, NotificationAlert } from '../shared/types';
 import { AppBrand3DIcon } from './AppBrand3DIcon';
+import { InternationalPhoneInput } from './InternationalPhoneInput';
 
 interface ContactsCallsViewProps {
   devices: FleetDevice[];
@@ -83,8 +89,11 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
   >('ALL');
   const [smsFilter, setSmsFilter] = useState<'ALL' | 'FLAGGED' | 'UNSAVED'>('ALL');
   const [newName, setNewName] = useState('');
-  const [newPhone, setNewPhone] = useState('');
+  const [newPhoneCountryIso, setNewPhoneCountryIso] = useState('IN');
+  const [newPhoneDigits, setNewPhoneDigits] = useState('');
   const [newStatus, setNewStatus] = useState<ContactTrustStatus>('watch');
+  const [contactSubmitted, setContactSubmitted] = useState(false);
+  const [contactFormError, setContactFormError] = useState('');
   const [keywordInput, setKeywordInput] = useState('');
 
   const filteredContacts = useMemo(
@@ -133,16 +142,35 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
 
   const handleAddContact = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newPhone.trim()) return;
-    await onAddContactRecord(device.id, {
-      name: newName.trim() || 'Flagged Number',
-      phone: newPhone.trim(),
-      trustStatus: newStatus,
-      category: newStatus === 'blocked' ? 'Blocked' : 'Unknown',
-      savedOnDevice: true,
-    });
-    setNewName('');
-    setNewPhone('');
+    setContactSubmitted(true);
+    setContactFormError('');
+
+    const cleanName = newName.trim();
+    if (cleanName.length < 2) {
+      setContactFormError('Please enter a contact name (at least 2 characters).');
+      return;
+    }
+
+    const phoneCheck = validateInternationalPhone(newPhoneDigits, newPhoneCountryIso);
+    if (!phoneCheck.valid) {
+      setContactFormError(phoneCheck.error || 'Please enter a valid mobile number.');
+      return;
+    }
+
+    try {
+      await onAddContactRecord(device.id, {
+        name: cleanName,
+        phone: phoneCheck.formatted,
+        trustStatus: newStatus,
+        category: newStatus === 'blocked' ? 'Blocked' : 'Family',
+        savedOnDevice: true,
+      });
+      setNewName('');
+      setNewPhoneDigits('');
+      setContactSubmitted(false);
+    } catch (err) {
+      setContactFormError(err instanceof Error ? err.message : 'Unable to save contact rule');
+    }
   };
 
   const handleAddKeyword = async (e: React.FormEvent) => {
@@ -205,15 +233,15 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
               Calls, KidSafe SMS Logs &amp; WhatsApp Audit
             </h2>
             <p className="mt-0.5 text-xs text-blue-100">
-              Monitor incoming/outgoing calls &amp; SMS, block unknown callers, export SQLite3 WhatsApp .db
+              Monitor incoming/outgoing calls &amp; SMS, block unknown callers, export JSON audit archive
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <select
               aria-label="Select child device for contacts audit"
               value={device.id}
               onChange={(e) => onSelectDevice(e.target.value)}
-              className="crystal-btn-hero-glass h-9 rounded-xl pl-3 pr-8 text-xs font-bold"
+              className="crystal-btn-hero-glass h-9 w-full min-w-0 max-w-full rounded-xl pl-3 pr-8 text-xs font-bold sm:w-auto"
             >
               {devices.slice(0, 40).map((d) => (
                 <option key={d.id} value={d.id}>
@@ -270,34 +298,34 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('calls')}
-            className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition whitespace-nowrap ${
+            className={`inline-flex min-h-[42px] min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-bold transition sm:gap-1.5 sm:px-2 sm:text-xs ${
               activeTab === 'calls' ? 'crystal-btn-primary' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <PhoneCall className="h-3.5 w-3.5 shrink-0" />
-            Call Logs ({device.callLogs.length})
+            <span className="truncate">Calls ({device.callLogs.length})</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('sms')}
-            className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition whitespace-nowrap ${
+            className={`inline-flex min-h-[42px] min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-bold transition sm:gap-1.5 sm:px-2 sm:text-xs ${
               activeTab === 'sms' ? 'crystal-btn-primary' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <MessageSquareText className="h-3.5 w-3.5 shrink-0" />
-            SMS Logs ({smsLogs.length})
+            <span className="truncate">SMS ({smsLogs.length})</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('contacts')}
-            className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition whitespace-nowrap ${
+            className={`inline-flex min-h-[42px] min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-bold transition sm:gap-1.5 sm:px-2 sm:text-xs ${
               activeTab === 'contacts'
                 ? 'crystal-btn-primary'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <UserCheck className="h-3.5 w-3.5 shrink-0" />
-            Contacts ({device.contacts.length})
+            <span className="truncate">Contacts ({device.contacts.length})</span>
           </button>
         </div>
 
@@ -644,63 +672,76 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
         <h3 className="font-display text-sm font-extrabold text-slate-900">
           Add or Block a Phone Number
         </h3>
-        <form onSubmit={handleAddContact} className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-4">
-          <input
-            type="text"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="Contact name..."
-            className="crystal-input h-10 rounded-xl px-3 text-xs"
-          />
-          <input
-            type="text"
+        <form onSubmit={handleAddContact} noValidate className="mt-3 space-y-3">
+          <InternationalPhoneInput
+            id="contact-rule-phone"
+            label="Mobile Number"
+            countryIso={newPhoneCountryIso}
+            nationalNumber={newPhoneDigits}
+            onCountryChange={setNewPhoneCountryIso}
+            onNumberChange={setNewPhoneDigits}
             required
-            value={newPhone}
-            onChange={(e) => setNewPhone(e.target.value)}
-            placeholder="+91 98..."
-            className="crystal-input font-mono-num h-10 rounded-xl px-3 text-xs"
+            showValidation={contactSubmitted}
+            compact
           />
-          <select
-            value={newStatus}
-            onChange={(e) => setNewStatus(e.target.value as ContactTrustStatus)}
-            className="crystal-btn-ice h-10 rounded-xl px-3 text-xs font-bold"
-          >
-            <option value="watch">Watch</option>
-            <option value="blocked">Block</option>
-            <option value="trusted">Trust</option>
-          </select>
-          <button
-            type="submit"
-            className="crystal-btn-emerald inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Save Rule
-          </button>
+
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <input
+              type="text"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="Contact name (min 2 chars)..."
+              className="crystal-input h-10 min-w-0 rounded-xl px-3 text-xs sm:col-span-1"
+            />
+            <select
+              aria-label="Contact trust status"
+              value={newStatus}
+              onChange={(e) => setNewStatus(e.target.value as ContactTrustStatus)}
+              className="crystal-btn-ice h-10 min-w-0 rounded-xl px-3 text-xs font-bold"
+            >
+              <option value="watch">Watch</option>
+              <option value="blocked">Block</option>
+              <option value="trusted">Trust</option>
+            </select>
+            <button
+              type="submit"
+              className="crystal-btn-emerald inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Save Rule
+            </button>
+          </div>
+
+          {contactFormError && (
+            <div className="crystal-chip-rose rounded-xl px-3 py-2 text-xs font-semibold">
+              {contactFormError}
+            </div>
+          )}
         </form>
       </section>
 
-      {/* WhatsApp Safety Audit (.db) */}
+      {/* WhatsApp & Safety Audit Archive */}
       <section className="crystal-panel rounded-[26px] p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
+          <div className="flex min-w-0 items-start gap-3">
             <AppBrand3DIcon appName="WhatsApp" size="md" />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="font-display text-sm font-extrabold text-slate-900">
-                  WhatsApp Safety Audit (.db)
+                  WhatsApp Safety Audit Archive
                 </h3>
                 <span className="font-mono-num text-[11px] font-bold text-emerald-600">
                   {waLogs.length} monitored logs
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-slate-600">
-                Exports NotificationListener audit logs, contacts &amp; calls as a real SQLite3{' '}
-                <code className="font-mono-num font-bold text-slate-900">.db</code> archive.
+                Exports cloud contacts, call/SMS history &amp; WhatsApp audit alerts as a verifiable{' '}
+                <code className="font-mono-num font-bold text-slate-900">.json</code> archive.
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 sm:flex sm:shrink-0">
+          <div className="grid grid-cols-3 gap-1.5 sm:flex sm:shrink-0 sm:gap-2">
             <button
               type="button"
               disabled={waBusy}
@@ -712,26 +753,28 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
                   setWaBusy(false);
                 }
               }}
-              className="crystal-btn-ice inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold whitespace-nowrap"
+              className="crystal-btn-ice inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-xl px-2 text-[11px] font-bold sm:px-3 sm:text-xs"
             >
-              <RefreshCw className={`h-3.5 w-3.5 text-blue-600 ${waBusy ? 'animate-spin' : ''}`} />
-              Sync
+              <RefreshCw
+                className={`h-3.5 w-3.5 shrink-0 text-blue-600 ${waBusy ? 'animate-spin' : ''}`}
+              />
+              <span className="truncate">Sync</span>
             </button>
             <button
               type="button"
               onClick={() => onDownloadWhatsAppDb(device.id, device.childName, 'download')}
-              className="crystal-btn-emerald inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold whitespace-nowrap"
+              className="crystal-btn-emerald inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-xl px-2 text-[11px] font-bold sm:px-3 sm:text-xs"
             >
               <Database className="h-3.5 w-3.5 shrink-0" />
-              .db File
+              <span className="truncate">Audit JSON</span>
             </button>
             <button
               type="button"
               onClick={() => onDownloadWhatsAppDb(device.id, device.childName, 'share')}
-              className="crystal-btn-primary inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold whitespace-nowrap"
+              className="crystal-btn-primary inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-xl px-2 text-[11px] font-bold sm:px-3 sm:text-xs"
             >
               <Send className="h-3.5 w-3.5 shrink-0" />
-              Share
+              <span className="truncate">Share</span>
             </button>
           </div>
         </div>
@@ -779,11 +822,11 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
             value={keywordInput}
             onChange={(e) => setKeywordInput(e.target.value)}
             placeholder="Add Hindi/English alert phrase (e.g. secret otp)..."
-            className="crystal-input h-10 flex-1 rounded-xl px-3 text-xs"
+            className="crystal-input h-10 min-w-0 flex-1 rounded-xl px-3 text-xs"
           />
           <button
             type="submit"
-            className="crystal-btn-amber inline-flex h-10 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap"
+            className="crystal-btn-amber inline-flex h-10 shrink-0 items-center gap-1 rounded-xl px-3 text-xs font-bold whitespace-nowrap sm:px-3.5"
           >
             <Plus className="h-3.5 w-3.5" />
             Watch

@@ -30,53 +30,15 @@ interface QuadScreenCastViewProps {
   onDeleteSnapshot: (snapshotId: string) => Promise<unknown>;
 }
 
-function renderSyntheticSnapshot(device: FleetDevice, mode: 'screen' | 'frontcam' = 'screen'): string {
+function captureVideoFrame(video: HTMLVideoElement, maxWidth = 720): string {
+  const vw = video.videoWidth || 480;
+  const vh = video.videoHeight || 640;
   const canvas = document.createElement('canvas');
-  canvas.width = 480;
-  canvas.height = 800;
+  canvas.width = Math.min(maxWidth, vw);
+  canvas.height = Math.round(canvas.width * (vh / Math.max(1, vw)));
   const ctx = canvas.getContext('2d');
   if (!ctx) return '';
-
-  const grad = ctx.createLinearGradient(0, 0, 480, 800);
-  grad.addColorStop(0, '#F3F7FD');
-  grad.addColorStop(1, '#E6EFFB');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  ctx.fillStyle = mode === 'frontcam' ? '#0EA66C' : '#1677FF';
-  ctx.fillRect(24, 32, 432, 98);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = 'bold 24px sans-serif';
-  ctx.fillText(device.childName, 44, 74);
-  ctx.fillStyle = '#E0F2FE';
-  ctx.font = '15px monospace';
-  ctx.fillText(
-    `${mode === 'frontcam' ? 'FRONT CAM AUDIT' : 'LIVE MIRROR'} · ${device.id} · ${device.battery}%`,
-    44,
-    106
-  );
-
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillRect(24, 152, 432, 460);
-  ctx.strokeStyle = 'rgba(22, 119, 255, 0.25)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(24, 152, 432, 460);
-
-  ctx.fillStyle = '#0F172A';
-  ctx.font = 'bold 20px sans-serif';
-  ctx.fillText(
-    mode === 'frontcam' ? 'Safety Camera Check Verified' : `Active App: ${device.activeApp}`,
-    44,
-    206
-  );
-  ctx.fillStyle = '#475569';
-  ctx.font = '16px sans-serif';
-  ctx.fillText(`Location: ${device.locationLabel}`, 44, 248);
-  ctx.fillText(`Coordinates: ${device.lat.toFixed(5)}, ${device.lng.toFixed(5)}`, 44, 282);
-  ctx.fillText(`Network: ${device.networkType} · GNSS ±${device.accuracy}m`, 44, 316);
-  ctx.fillText(`Perimeter: ${device.insideSafeZone ? 'Inside Safe Zone' : 'BREACH DETECTED'}`, 44, 350);
-  ctx.fillText(`Captured: ${new Date().toLocaleString()}`, 44, 396);
-
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL('image/png');
 }
 
@@ -143,10 +105,48 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
   };
 
   const handleCaptureSnap = async (device: FleetDevice, mode: 'screen' | 'frontcam' = 'screen') => {
-    const liveFrame = mode === 'screen' ? mirrorFrames[device.id]?.frameUrl : undefined;
-    const dataUrl = liveFrame || renderSyntheticSnapshot(device, mode);
-    if (!dataUrl) return;
-    await onSendCommand(device.id, mode === 'frontcam' ? 'CAPTURE_FRONT_CAM' : 'TAKE_SCREENSHOT');
+    setStreamNotice('');
+    if (mode === 'frontcam') {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setStreamNotice('Camera capture is not supported in this browser.');
+        return;
+      }
+      try {
+        const camStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user' },
+          audio: false,
+        });
+        const video = document.createElement('video');
+        video.srcObject = camStream;
+        video.muted = true;
+        await video.play();
+        await new Promise((res) => window.setTimeout(res, 250));
+        const dataUrl = captureVideoFrame(video, 640);
+        camStream.getTracks().forEach((tr) => tr.stop());
+        if (dataUrl) {
+          await onSendCommand(device.id, 'CAPTURE_FRONT_CAM');
+          await onSaveSnapshot(device.id, dataUrl);
+        }
+      } catch {
+        setStreamNotice('Camera access denied or unavailable in this browser.');
+      }
+      return;
+    }
+
+    const liveFrameUrl = mirrorFrames[device.id]?.frameUrl;
+    const localVideoUrl =
+      localStream && localVideoRef.current && localVideoRef.current.videoWidth > 0
+        ? captureVideoFrame(localVideoRef.current, 720)
+        : '';
+    const dataUrl = localVideoUrl || liveFrameUrl;
+
+    if (!dataUrl) {
+      setStreamNotice(
+        'No live screen stream frame available yet — start Share Live Screen or push a screen frame from the Child App.'
+      );
+      return;
+    }
+    await onSendCommand(device.id, 'TAKE_SCREENSHOT');
     await onSaveSnapshot(device.id, dataUrl);
   };
 
@@ -166,7 +166,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
       stream.getVideoTracks()[0]?.addEventListener('ended', () => setLocalStream(null));
       setLocalStream(stream);
     } catch {
-      setStreamNotice('Screen share prompt dismissed — using simulated live device mirror.');
+      setStreamNotice('Screen share permission cancelled or blocked by browser.');
     }
   };
 
@@ -182,7 +182,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
       {/* AirDroid Sapphire Header Controls */}
       <section className="crystal-hero rounded-[28px] p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <h2 className="font-display text-base font-extrabold text-white sm:text-lg">
               Live Screen Mirror, Ambient Audio &amp; Camera
             </h2>
@@ -200,7 +200,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
               }`}
             >
               <ScreenShare className="h-3.5 w-3.5" />
-              {localStream ? 'Stop Local Mirror' : 'Test Real Screen Share'}
+              {localStream ? 'Stop Local Mirror' : 'Share Live Screen'}
             </button>
 
             <div className="flex items-center gap-1 rounded-xl border border-white/25 bg-white/15 p-0.5 backdrop-blur-md">
@@ -252,7 +252,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
               className="crystal-panel flex flex-col rounded-[26px] p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
                   <span
                     className={`h-2.5 w-2.5 shrink-0 rounded-full ${
                       device.castActive || showLocalStreamHere ? 'bg-emerald-500' : 'bg-slate-400'
@@ -263,7 +263,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
                       aria-label={`Assign child device to Quad Slot ${idx + 1}`}
                       value={device.id}
                       onChange={(e) => handleChangeSlotDevice(idx, e.target.value)}
-                      className="crystal-btn-ice rounded-xl px-2.5 py-1.5 text-xs font-bold"
+                      className="crystal-btn-ice min-w-0 max-w-full flex-1 rounded-xl px-2.5 py-1.5 text-xs font-bold sm:flex-none"
                     >
                       {devices.slice(0, 30).map((d) => (
                         <option key={d.id} value={d.id}>
@@ -276,7 +276,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
                       aria-label="Select device for full-screen mirror"
                       value={device.id}
                       onChange={(e) => onSelectDevice(e.target.value)}
-                      className="crystal-btn-ice rounded-xl px-2.5 py-1.5 text-xs font-bold"
+                      className="crystal-btn-ice min-w-0 max-w-full flex-1 rounded-xl px-2.5 py-1.5 text-xs font-bold sm:flex-none"
                     >
                       {devices.slice(0, 30).map((d) => (
                         <option key={d.id} value={d.id}>
@@ -287,13 +287,13 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
                   )}
                 </div>
 
-                <span className="font-mono-num text-[11px] font-bold text-blue-600">
+                <span className="font-mono-num shrink-0 text-[11px] font-bold text-blue-600">
                   {showLocalStreamHere
                     ? 'LIVE BROWSER STREAM'
                     : hasRecentFrame
                       ? 'LIVE WEBSOCKET STREAM'
                       : device.castActive
-                        ? 'STREAMING LIVE · 60 FPS'
+                        ? 'AWAITING CHILD STREAM'
                         : 'CAST STANDBY'}
                 </span>
               </div>
@@ -343,7 +343,9 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
                         {device.locationLabel}
                       </div>
                       <div className="font-mono-num mt-1 text-[11px] text-slate-500">
-                        {device.lat.toFixed(4)}, {device.lng.toFixed(4)} · ±{device.accuracy}m
+                        {device.lat !== 0 || device.lng !== 0
+                          ? `${device.lat.toFixed(4)}, ${device.lng.toFixed(4)} · ±${device.accuracy}m`
+                          : 'Awaiting live GPS ping'}
                       </div>
                       <div className="mt-2 text-xs font-bold text-slate-800">
                         Screen: {device.screenLocked ? 'Locked by Parent' : 'Unlocked'}
@@ -352,8 +354,8 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
 
                     <p className="mt-3 text-center text-[11px] text-slate-500">
                       {device.castActive
-                        ? 'MediaProjection active · Push custom frames from Child App'
-                        : 'Tap Cast to open live screen stream'}
+                        ? 'Cast requested · Open Child App and tap Share Real Screen Frame'
+                        : 'Tap Cast to request live screen stream'}
                     </p>
                   </div>
                 )}

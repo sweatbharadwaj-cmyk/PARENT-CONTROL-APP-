@@ -1,6 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#1d4ed8" />
-  <path d="M256 96L128 148v104c0 88 54.6 168.4 128 196 73.4-27.6 128-108 128-196V148L256 96z" fill="#ffffff" />
-  <path d="M256 144l-84 34v74c0 60 35.6 115.6 84 136 48.4-20.4 84-76 84-136v-74l-84-34z" fill="#1d4ed8" />
-  <path d="M236 278l-34-34 18-18 16 16 48-48 18 18-66 66z" fill="#ffffff" />
+  <defs>
+    <radialGradient id="g1-bg" cx="35%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="75%" stop-color="#f1f5f9" />
+      <stop offset="100%" stop-color="#e2e8f0" />
+    </radialGradient>
+  </defs>
+  <circle cx="256" cy="256" r="246" fill="url(#g1-bg)" stroke="#cbd5e1" stroke-width="10" />
+  <path d="M244 82L134 174c-19 16-22 44-6 63s44 22 63 6l53-44V82z" fill="#fbbc04" />
+  <path d="M244 82c0-25 20-45 45-45s45 20 45 45v86l-90 76V82z" fill="#ea4335" />
+  <path d="M244 244l90-76v186l-90-64v-46z" fill="#4285f4" />
+  <path d="M244 290l90 64v76c0 25-20 45-45 45s-45-20-45-45V290z" fill="#34a853" />
 </svg>

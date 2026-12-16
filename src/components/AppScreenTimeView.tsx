@@ -25,7 +25,12 @@ import {
   Usb,
   VolumeX,
 } from 'lucide-react';
-import { createDefaultSystemRestrictions, isScheduleActiveNow } from '../shared/safetyRules';
+import {
+  canAuthorizeAppUninstall,
+  createDefaultSystemRestrictions,
+  isScheduleActiveNow,
+  isValidAdminPinFormat,
+} from '../shared/safetyRules';
 import type {
   DeviceSchedules,
   DeviceSystemRestrictions,
@@ -98,8 +103,14 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
 
   const [activeTab, setActiveTab] = useState<'apps' | 'owndroid' | 'acutis'>('apps');
   const [domainInput, setDomainInput] = useState('');
+  const [domainError, setDomainError] = useState('');
   const [draftBudget, setDraftBudget] = useState<number | null>(null);
   const [copiedAdb, setCopiedAdb] = useState(false);
+  const [showUninstallPinModal, setShowUninstallPinModal] = useState(false);
+  const [uninstallPinInput, setUninstallPinInput] = useState('');
+  const [uninstallPinError, setUninstallPinError] = useState('');
+  const [adminPinDraft, setAdminPinDraft] = useState('');
+  const [adminPinMsg, setAdminPinMsg] = useState('');
 
   if (!device) return null;
 
@@ -143,9 +154,14 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
 
   const handleAddDomain = async (e: React.FormEvent) => {
     e.preventDefault();
+    setDomainError('');
     if (!domainInput.trim()) return;
-    await onUpdateWebFilter(device.id, { addDomain: domainInput.trim() });
-    setDomainInput('');
+    try {
+      await onUpdateWebFilter(device.id, { addDomain: domainInput.trim() });
+      setDomainInput('');
+    } catch (err) {
+      setDomainError(err instanceof Error ? err.message : 'Invalid domain name');
+    }
   };
 
   const handleCommitBudget = async (minutes: number) => {
@@ -173,15 +189,21 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
   };
 
   const ownDroidToggles: Array<{
-    key: keyof Omit<DeviceSystemRestrictions, 'dnsBlockedQueriesCount'>;
+    key: keyof Omit<DeviceSystemRestrictions, 'dnsBlockedQueriesCount' | 'stealthAccessCode'>;
     label: string;
     desc: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
     {
+      key: 'stealthAppHidden',
+      label: 'Hide Child App Icon (Stealth Mode)',
+      desc: 'Disguises app as Calculator (unlock 2468=) & hides APK launcher icon (*#*#2468#*#*)',
+      icon: EyeOff,
+    },
+    {
       key: 'uninstallBlocked',
-      label: 'Block App Uninstall',
-      desc: 'Prevent child from removing GuardianShield or apps',
+      label: 'Block App Uninstall (Admin PIN Lock)',
+      desc: 'Prevent child from deleting Google 1 without Admin PIN',
       icon: ShieldCheck,
     },
     {
@@ -227,7 +249,7 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
       {/* AirDroid Sapphire Header + 3-Engine Segmented Switcher */}
       <section className="crystal-hero rounded-[28px] p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <h2 className="font-display text-base font-extrabold text-white sm:text-lg">
               Apps, OwnDroid Device Owner, Acutis VPN &amp; CST
             </h2>
@@ -243,7 +265,7 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
               setDraftBudget(null);
               onSelectDevice(e.target.value);
             }}
-            className="crystal-btn-hero-glass h-9 rounded-xl pl-3 pr-8 text-xs font-bold"
+            className="crystal-btn-hero-glass h-9 w-full min-w-0 max-w-full rounded-xl pl-3 pr-8 text-xs font-bold sm:w-auto"
           >
             {devices.slice(0, 40).map((d) => (
               <option key={d.id} value={d.id}>
@@ -258,32 +280,32 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('apps')}
-            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition whitespace-nowrap ${
+            className={`inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-bold transition sm:gap-1.5 sm:px-2 sm:text-xs ${
               activeTab === 'apps' ? 'crystal-btn-hero-white' : 'text-blue-50 hover:text-white'
             }`}
           >
             <Clock className="h-3.5 w-3.5 shrink-0" />
-            Apps &amp; CST
+            <span className="truncate">Apps &amp; CST</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('owndroid')}
-            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition whitespace-nowrap ${
+            className={`inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-bold transition sm:gap-1.5 sm:px-2 sm:text-xs ${
               activeTab === 'owndroid' ? 'crystal-btn-hero-white' : 'text-blue-50 hover:text-white'
             }`}
           >
             <Shield className="h-3.5 w-3.5 shrink-0" />
-            OwnDroid
+            <span className="truncate">OwnDroid</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('acutis')}
-            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition whitespace-nowrap ${
+            className={`inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-bold transition sm:gap-1.5 sm:px-2 sm:text-xs ${
               activeTab === 'acutis' ? 'crystal-btn-hero-white' : 'text-blue-50 hover:text-white'
             }`}
           >
             <Globe className="h-3.5 w-3.5 shrink-0" />
-            Acutis VPN
+            <span className="truncate">Acutis VPN</span>
           </button>
         </div>
       </section>
@@ -778,8 +800,8 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <div
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                          active ? 'airdroid-badge-sky' : 'bg-slate-100 text-slate-600'
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+                          active ? 'airdroid-badge-sky' : 'crystal-pill text-slate-600'
                         }`}
                       >
                         <Icon className="h-4 w-4" />
@@ -793,7 +815,15 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
                     </div>
                     <button
                       type="button"
-                      onClick={() => onUpdateRestrictions(device.id, { [item.key]: !active })}
+                      onClick={() => {
+                        if (item.key === 'uninstallBlocked' && active) {
+                          setUninstallPinInput('');
+                          setUninstallPinError('');
+                          setShowUninstallPinModal(true);
+                          return;
+                        }
+                        void onUpdateRestrictions(device.id, { [item.key]: !active });
+                      }}
                       aria-label={`Toggle ${item.label}`}
                       className={`h-9 min-w-[84px] shrink-0 rounded-xl px-3 text-xs font-bold ${
                         active ? 'crystal-btn-rose' : 'crystal-btn-ice'
@@ -804,6 +834,60 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
                   </div>
                 );
               })}
+            </div>
+
+            {/* Admin PIN Configuration for Anti-Uninstall & Stealth Access */}
+            <div className="crystal-tile mt-4 space-y-2.5 rounded-2xl p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-extrabold text-slate-900">
+                    Admin &amp; Anti-Uninstall PIN
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    Google 1 cannot be uninstalled on the child phone until this 4–6 digit PIN is entered.
+                  </div>
+                </div>
+                <span className="crystal-pill font-mono-num rounded-full px-3 py-1 text-xs font-extrabold text-blue-700">
+                  Active PIN: {restrictions.stealthAccessCode || '2468'}
+                </span>
+              </div>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setAdminPinMsg('');
+                  const next = adminPinDraft.trim();
+                  if (!isValidAdminPinFormat(next)) {
+                    setAdminPinMsg('Enter a valid 4–6 digit numeric Admin PIN.');
+                    return;
+                  }
+                  await onUpdateRestrictions(device.id, {
+                    stealthAccessCode: next,
+                    uninstallBlocked: true,
+                  });
+                  setAdminPinDraft('');
+                  setAdminPinMsg(`Admin PIN updated to ${next} · Anti-Uninstall Lock active.`);
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={adminPinDraft}
+                  onChange={(e) => setAdminPinDraft(e.target.value.replace(/\D/g, ''))}
+                  placeholder="Set new 4–6 digit Admin PIN"
+                  className="crystal-input font-mono-num h-9 min-w-0 flex-1 rounded-xl px-3 text-xs font-bold"
+                />
+                <button
+                  type="submit"
+                  className="crystal-btn-primary h-9 shrink-0 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap"
+                >
+                  Save Admin PIN
+                </button>
+              </form>
+              {adminPinMsg && (
+                <div className="text-[11px] font-bold text-blue-700">{adminPinMsg}</div>
+              )}
             </div>
           </section>
 
@@ -842,7 +926,7 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
           <section className="crystal-panel rounded-[26px] p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
               <div className="flex items-center gap-2.5">
-                <div className="airdroid-badge-emerald flex h-10 w-10 items-center justify-center rounded-2xl">
+                <div className="airdroid-badge-emerald flex h-10 w-10 items-center justify-center rounded-full">
                   <Globe className="h-5 w-5" />
                 </div>
                 <div>
@@ -949,17 +1033,25 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
                 <input
                   type="text"
                   value={domainInput}
-                  onChange={(e) => setDomainInput(e.target.value)}
+                  onChange={(e) => {
+                    setDomainInput(e.target.value);
+                    if (domainError) setDomainError('');
+                  }}
                   placeholder="e.g. anon-chat.io or betting-site.com"
-                  className="crystal-input h-10 flex-1 rounded-xl px-3 text-xs"
+                  className="crystal-input h-10 min-w-0 flex-1 rounded-xl px-3 text-xs"
                 />
                 <button
                   type="submit"
-                  className="crystal-btn-primary h-10 rounded-xl px-4 text-xs font-bold whitespace-nowrap"
+                  className="crystal-btn-primary h-10 shrink-0 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap sm:px-4"
                 >
                   Block Domain
                 </button>
               </form>
+              {domainError && (
+                <div className="crystal-chip-rose mt-2 rounded-xl px-3 py-2 text-xs font-semibold">
+                  {domainError}
+                </div>
+              )}
 
               <div className="mt-3 max-h-48 space-y-2 overflow-y-auto pr-0.5">
                 {device.webFilter.blockedDomains.map((domain) => (
@@ -983,6 +1075,79 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
               </div>
             </div>
           </section>
+        </div>
+      )}
+
+      {/* Admin PIN Gate Modal before Anti-Uninstall Lock can be disabled */}
+      {showUninstallPinModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-sm sm:p-4">
+          <div className="crystal-panel w-full max-w-sm rounded-[28px] p-5">
+            <div className="flex items-center gap-2.5">
+              <div className="airdroid-badge-rose flex h-10 w-10 shrink-0 items-center justify-center rounded-full">
+                <Lock className="h-5 w-5 text-white" />
+              </div>
+              <div>
+                <h3 className="font-display text-sm font-extrabold text-slate-900">
+                  Admin PIN Required to Unlock Uninstall
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Google 1 cannot be deleted until the Admin PIN is verified.
+                </p>
+              </div>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const check = canAuthorizeAppUninstall(restrictions, uninstallPinInput);
+                if (!check.allowed) {
+                  setUninstallPinError(check.reason);
+                  return;
+                }
+                await onUpdateRestrictions(device.id, { uninstallBlocked: false });
+                setShowUninstallPinModal(false);
+                setUninstallPinInput('');
+                setUninstallPinError('');
+              }}
+              className="mt-4 space-y-3"
+            >
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                required
+                value={uninstallPinInput}
+                onChange={(e) => {
+                  setUninstallPinInput(e.target.value.replace(/\D/g, ''));
+                  if (uninstallPinError) setUninstallPinError('');
+                }}
+                placeholder={`Enter Admin PIN (${restrictions.stealthAccessCode || '2468'})`}
+                className="crystal-input font-mono-num h-11 w-full rounded-xl px-3 text-center text-lg font-bold tracking-widest"
+              />
+              {uninstallPinError && (
+                <div className="crystal-chip-rose rounded-xl px-3 py-2 text-xs font-semibold">
+                  {uninstallPinError}
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowUninstallPinModal(false);
+                    setUninstallPinError('');
+                  }}
+                  className="crystal-btn-ice h-10 rounded-xl text-xs font-semibold"
+                >
+                  Keep Locked
+                </button>
+                <button
+                  type="submit"
+                  className="crystal-btn-rose h-10 rounded-xl text-xs font-bold"
+                >
+                  Verify &amp; Unlock
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

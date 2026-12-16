@@ -37,12 +37,12 @@ export const PWAInstallButton: React.FC<{ label?: string }> = ({ label = 'Instal
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-sm">
             <div className="crystal-panel w-full max-w-sm rounded-3xl p-6">
               <h3 className="font-display text-base font-extrabold text-slate-900">
-                Install GuardianShield on Phone
+                Install Google 1 on Phone
               </h3>
               <p className="mt-2 text-sm text-slate-600">
                 1. Tap Share in your mobile browser toolbar.
                 <br />
-                2. Choose Add to Home Screen to launch GuardianShield standalone.
+                2. Choose Add to Home Screen to launch Google 1 standalone.
               </p>
               <button
                 type="button"

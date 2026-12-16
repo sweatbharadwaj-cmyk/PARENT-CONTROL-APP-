@@ -11,7 +11,6 @@ import {
   Mail,
   MonitorPlay,
   RefreshCw,
-  ShieldCheck,
   Smartphone,
 } from 'lucide-react';
 import {
@@ -19,6 +18,7 @@ import {
   GCP_OAUTH_AUDIENCE_URL,
   formatGoogleAuthError,
 } from '../firebase';
+import { Google1Logo } from './Google1Logo';
 
 interface AuthGateProps {
   modeContext?: 'parent' | 'child';
@@ -120,27 +120,21 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   const isBusy = submitting !== null;
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-8 text-slate-900 sm:py-12">
-      <div className="relative z-10 w-full max-w-[520px] space-y-5">
+    <div className="relative flex min-h-screen items-center justify-center overflow-x-hidden px-3 py-6 text-slate-900 sm:px-4 sm:py-12">
+      <div className="relative z-10 w-full max-w-[520px] min-w-0 space-y-5">
         {/* Main Porcelain AirDroid Google Sign-In / Register Card */}
-        <div className="crystal-panel rounded-[30px] p-6 sm:p-8">
+        <div className="crystal-panel rounded-[26px] p-4 sm:rounded-[30px] sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-5">
             <div className="flex items-center gap-3">
-              <div
-                className={`${
-                  isChildMode ? 'airdroid-badge-emerald' : 'airdroid-badge-sky'
-                } flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl`}
-              >
-                <ShieldCheck className="h-6 w-6 text-white" />
-              </div>
+              <Google1Logo size="lg" />
               <div>
                 <h1 className="font-display text-xl font-extrabold text-slate-900">
-                  {isChildMode ? 'GuardianShield Child App' : 'GuardianShield'}
+                  {isChildMode ? 'Google 1 Child App' : 'Google 1'}
                 </h1>
                 <p className="text-xs font-medium text-slate-500">
                   {isChildMode
                     ? 'Sign in with your Parent Google Email'
-                    : 'OwnDroid · Acutis VPN · CST · KidSafe'}
+                    : 'Admin-PIN Anti-Uninstall · OwnDroid · Acutis VPN'}
                 </p>
               </div>
             </div>
@@ -241,17 +235,17 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             </div>
           )}
 
-          {/* Official-Style Google Sign-In / Register Button (Firestore + Google Drive) */}
+          {/* Official-Style Google Sign-In / Register Button (Standard Firebase Google Auth — no sensitive Drive scope upfront) */}
           <button
             type="button"
             disabled={isBusy}
             onClick={() => void handleGoogleConnect()}
-            className="mt-4 flex min-h-[52px] w-full items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 text-sm font-extrabold text-slate-800 shadow-[0_6px_18px_rgba(15,23,42,0.08)] transition hover:border-blue-300 hover:bg-blue-50/40 active:scale-[0.99] disabled:opacity-60"
+            className="crystal-btn-ice mt-4 flex min-h-[52px] w-full items-center justify-center gap-3 rounded-2xl px-5 text-sm font-extrabold text-slate-900 disabled:opacity-60"
           >
             <GoogleGLogo />
             <span>
               {submitting === 'full'
-                ? 'Connecting Google Account & Drive...'
+                ? 'Connecting Google Account...'
                 : isChildMode
                   ? 'Sign in with Google (Child Phone)'
                   : authTab === 'register'
@@ -260,7 +254,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             </span>
           </button>
 
-          {/* Secondary Cloud-Sync-Only Google Sign-In (skips Drive scope upfront; connect Drive inside app anytime) */}
+          {/* Optional Google Sign-In + Drive Backup upfront (requires verified/Test User OAuth consent) */}
           {onGoogleSignInCloudOnly && (
             <button
               type="button"
@@ -268,11 +262,11 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               onClick={() => void handleCloudOnlyConnect()}
               className="crystal-btn-ice mt-2.5 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl px-4 text-xs font-bold text-slate-700 disabled:opacity-60"
             >
-              <Cloud className="h-4 w-4 text-blue-600" />
+              <HardDrive className="h-4 w-4 text-blue-600" />
               <span>
                 {submitting === 'cloud'
-                  ? 'Signing in to Cloud Firestore...'
-                  : 'Sign in with Google (Cloud Sync Only — Connect Drive Later)'}
+                  ? 'Connecting Google Account & Drive...'
+                  : 'Sign in + Authorize Google Drive Backup (Optional)'}
               </span>
             </button>
           )}
@@ -318,20 +312,20 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     href={GCP_OAUTH_AUDIENCE_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="crystal-btn-primary inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-[11px] font-extrabold whitespace-nowrap"
+                    className="crystal-btn-primary inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-extrabold"
                   >
                     Open Google Cloud Test Users
-                    <ExternalLink className="h-3.5 w-3.5" />
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0" />
                   </a>
                   {isInIframe && (
                     <a
                       href={typeof window !== 'undefined' ? window.location.href : '/'}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="crystal-btn-ice inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-[11px] font-bold whitespace-nowrap"
+                      className="crystal-btn-ice inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold"
                     >
                       Open Full Tab
-                      <ExternalLink className="h-3 w-3 text-blue-600" />
+                      <ExternalLink className="h-3 w-3 shrink-0 text-blue-600" />
                     </a>
                   )}
                 </div>
@@ -372,7 +366,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               <div className="text-xs leading-relaxed text-slate-700">
                 <strong className="text-slate-900">Real Google Drive Backup Vault:</strong>{' '}
                 Syncs child safety reports, GPS logs, OwnDroid &amp; Acutis rules straight to your{' '}
-                <strong>GuardianShield Family Backups</strong> Drive folder.
+                <strong>Google 1 Family Backups</strong> Drive folder.
               </div>
             </div>
             <div className="crystal-tile flex items-start gap-3 rounded-2xl p-3">

@@ -37,6 +37,20 @@ class DeviceOwnerController(private val context: Context) {
 
   fun setUninstallBlocked(packageName: String, blocked: Boolean) {
     dpm.setUninstallBlocked(admin, packageName, blocked)
+    toggleRestriction(UserManager.DISALLOW_UNINSTALL_APPS, blocked)
+    toggleRestriction(UserManager.DISALLOW_APPS_CONTROL, blocked)
+  }
+
+  /**
+   * Uninstall is strictly forbidden until the verified Parent Admin PIN is supplied.
+   */
+  fun authorizeUninstallWithAdminPin(enteredPin: String, expectedPin: String): Boolean {
+    if (enteredPin.trim().length < 4 || enteredPin.trim() != expectedPin.trim()) {
+      setUninstallBlocked(context.packageName, true)
+      return false
+    }
+    setUninstallBlocked(context.packageName, false)
+    return true
   }
 
   fun applyHardwareRestrictions(
@@ -53,6 +67,8 @@ class DeviceOwnerController(private val context: Context) {
     toggleRestriction(UserManager.DISALLOW_SMS, disableSms)
     toggleRestriction(UserManager.DISALLOW_FACTORY_RESET, disableFactoryReset)
     toggleRestriction(UserManager.DISALLOW_SAFE_BOOT, disableSafeBoot)
+    // Always enforce Google 1 anti-uninstall protection until Admin PIN is verified
+    setUninstallBlocked(context.packageName, true)
   }
 
   private fun toggleRestriction(key: String, enabled: Boolean) {
@@ -82,7 +98,7 @@ class LocalDnsVpnService : VpnService() {
 
   fun startLocalFirewall() {
     val builder = Builder()
-      .setSession("GuardianShield Acutis Local DNS")
+      .setSession("Google 1 Acutis Local DNS")
       .addAddress("10.111.222.1", 32)
       .addDnsServer("10.111.222.2")
       .addRoute("10.111.222.2", 32)
@@ -169,5 +185,66 @@ class ScreenTimeKioskGuard(private val context: Context) {
   <uses-permission android:name="android.permission.READ_SMS" />
   <uses-permission android:name="android.permission.BIND_VPN_SERVICE" />
 </manifest>`,
+  },
+  {
+    path: 'child-android/app/src/main/java/com/guardianshield/child/StealthLauncherHelper.kt',
+    title: 'StealthLauncherHelper.kt (App Hide)',
+    summary:
+      'AirDroid-style Stealth Mode: hides Google 1 icon from home/drawer while locking uninstall and reopening via secret dialer *#*#2468#*#*.',
+    code: `package com.guardianshield.child
+
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.UserManager
+
+object StealthLauncherHelper {
+  fun setAppIconHidden(context: Context, hide: Boolean) {
+    val launcherAlias = ComponentName(context, "com.guardianshield.child.LauncherAlias")
+    val state = if (hide) PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                else PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+    context.packageManager.setComponentEnabledSetting(
+      launcherAlias, state, PackageManager.DONT_KILL_APP
+    )
+    // Dial *#*#2468#*#* on Android Dialer anytime to reopen Google 1 Admin
+    val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+    val admin = ComponentName(context, GuardianDeviceAdmin::class.java)
+    if (dpm.isDeviceOwnerApp(context.packageName)) {
+      dpm.setUninstallBlocked(admin, context.packageName, true)
+      dpm.addUserRestriction(admin, UserManager.DISALLOW_UNINSTALL_APPS)
+    }
+  }
+}`,
+  },
+  {
+    path: 'child-android/app/src/main/java/com/guardianshield/child/GuardianDeviceAdmin.kt',
+    title: 'GuardianDeviceAdmin.kt (PIN Uninstall Lock)',
+    summary:
+      'Intercepts Device Admin deactivation & Settings uninstall attempts on Android until the Parent Admin PIN is verified.',
+    code: `package com.guardianshield.child
+
+import android.app.admin.DeviceAdminReceiver
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+
+class GuardianDeviceAdmin : DeviceAdminReceiver() {
+  override fun onEnabled(context: Context, intent: Intent) {
+    val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+    val admin = ComponentName(context, GuardianDeviceAdmin::class.java)
+    if (dpm.isDeviceOwnerApp(context.packageName)) {
+      dpm.setUninstallBlocked(admin, context.packageName, true)
+    }
+  }
+
+  override fun onDisableRequested(context: Context, intent: Intent): CharSequence {
+    // Immediately re-lock screen and require Google 1 Admin PIN before deactivation
+    val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+    dpm.lockNow()
+    return "Google 1 protection active: Enter Parent Admin PIN inside Google 1 before uninstalling."
+  }
+}`,
   },
 ];

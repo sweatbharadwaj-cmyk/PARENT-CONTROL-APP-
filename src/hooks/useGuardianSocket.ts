@@ -40,7 +40,12 @@ import {
 } from '../services/googleDriveService';
 import {
   createDefaultSystemRestrictions,
+  evaluateGeofenceStatus,
+  isValidDomainName,
+  isValidIndividualOtp,
+  isValidMasterGroupCode,
   scanMessageForRisk,
+  validateInternationalPhone,
 } from '../shared/safetyRules';
 import type {
   AppRule,
@@ -191,10 +196,10 @@ function hydrateDeviceFromCloud(raw: Record<string, unknown>, existing?: FleetDe
       dailyScreenTimeLimitMin: 180,
       screenTimeUsedMin: 0,
       creditBalanceMin: 120,
-      lat: 28.6139,
-      lng: 77.209,
-      accuracy: 5,
-      locationLabel: 'Awaiting live GPS ping',
+      lat: 0,
+      lng: 0,
+      accuracy: 0,
+      locationLabel: 'Awaiting live GPS permission',
       insideSafeZone: true,
       lastSeenAt: now,
       riskScore: 0,
@@ -262,21 +267,28 @@ function hydrateDeviceFromCloud(raw: Record<string, unknown>, existing?: FleetDe
       typeof raw.dailyScreenTimeLimitMin === 'number'
         ? raw.dailyScreenTimeLimitMin
         : existing?.dailyScreenTimeLimitMin ?? 180,
+    screenTimeUsedMin:
+      typeof raw.screenTimeUsedMin === 'number'
+        ? raw.screenTimeUsedMin
+        : existing?.screenTimeUsedMin ?? 0,
     creditBalanceMin:
       typeof raw.creditBalanceMin === 'number'
         ? raw.creditBalanceMin
         : existing?.creditBalanceMin ?? 120,
-    lat: typeof raw.lat === 'number' ? raw.lat : existing?.lat ?? 28.6139,
-    lng: typeof raw.lng === 'number' ? raw.lng : existing?.lng ?? 77.209,
-    accuracy: typeof raw.accuracy === 'number' ? raw.accuracy : existing?.accuracy ?? 5,
+    lat: typeof raw.lat === 'number' ? raw.lat : existing?.lat ?? 0,
+    lng: typeof raw.lng === 'number' ? raw.lng : existing?.lng ?? 0,
+    accuracy: typeof raw.accuracy === 'number' ? raw.accuracy : existing?.accuracy ?? 0,
     locationLabel:
       typeof raw.locationLabel === 'string'
         ? raw.locationLabel
-        : existing?.locationLabel || 'Awaiting live GPS ping',
+        : existing?.locationLabel || 'Awaiting live GPS permission',
     insideSafeZone:
       typeof raw.insideSafeZone === 'boolean'
         ? raw.insideSafeZone
         : existing?.insideSafeZone ?? true,
+    routeHistory: Array.isArray(raw.routeHistory)
+      ? (raw.routeHistory as FleetDevice['routeHistory'])
+      : existing?.routeHistory || [],
     restrictions:
       raw.restrictions && typeof raw.restrictions === 'object'
         ? { ...createDefaultSystemRestrictions(), ...(raw.restrictions as Partial<DeviceSystemRestrictions>) }
@@ -297,6 +309,15 @@ function hydrateDeviceFromCloud(raw: Record<string, unknown>, existing?: FleetDe
       Array.isArray(raw.apps) && raw.apps.length > 0
         ? (raw.apps as FleetDevice['apps'])
         : existing?.apps || createStarterApps(id),
+    contacts: Array.isArray(raw.contacts)
+      ? (raw.contacts as FleetDevice['contacts'])
+      : existing?.contacts || [],
+    callLogs: Array.isArray(raw.callLogs)
+      ? (raw.callLogs as FleetDevice['callLogs'])
+      : existing?.callLogs || [],
+    smsLogs: Array.isArray(raw.smsLogs)
+      ? (raw.smsLogs as FleetDevice['smsLogs'])
+      : existing?.smsLogs || [],
   };
 }
 
@@ -458,6 +479,32 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
 
   const signInWithGoogle = useCallback(async (loginHint?: string) => {
     setAuthNotice(null);
+    const { user: fbUser } = await googleSignInCloudOnly(loginHint);
+    const parentProfile: ParentUser = {
+      id: fbUser.uid,
+      name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Parent Guardian',
+      email: fbUser.email || '',
+      provider: 'google',
+      avatarUrl:
+        fbUser.photoURL || '/src/assets/images/avatar_parent_profile_1797312684526.jpg',
+    };
+    await ensureParentProfileInCloud({
+      uid: fbUser.uid,
+      name: parentProfile.name,
+      email: parentProfile.email,
+      avatarUrl: fbUser.photoURL || undefined,
+    });
+    setUser(parentProfile);
+    setCloudProfileReady(true);
+    setDriveConnected(false);
+    setNeedsAuth(false);
+    setIsCheckingAuth(false);
+    pushToast(`Signed in as ${parentProfile.email} (Cloud Sync ready)`, 'success');
+    return parentProfile;
+  }, [pushToast]);
+
+  const signInWithGoogleCloudOnly = useCallback(async (loginHint?: string) => {
+    setAuthNotice(null);
     const { user: fbUser, accessToken } = await googleSignInWithDrive(loginHint);
     const parentProfile: ParentUser = {
       id: fbUser.uid,
@@ -483,32 +530,6 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
     return parentProfile;
   }, [pushToast, refreshDriveBackups]);
 
-  const signInWithGoogleCloudOnly = useCallback(async (loginHint?: string) => {
-    setAuthNotice(null);
-    const { user: fbUser } = await googleSignInCloudOnly(loginHint);
-    const parentProfile: ParentUser = {
-      id: fbUser.uid,
-      name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Parent Guardian',
-      email: fbUser.email || '',
-      provider: 'google',
-      avatarUrl:
-        fbUser.photoURL || '/src/assets/images/avatar_parent_profile_1797312684526.jpg',
-    };
-    await ensureParentProfileInCloud({
-      uid: fbUser.uid,
-      name: parentProfile.name,
-      email: parentProfile.email,
-      avatarUrl: fbUser.photoURL || undefined,
-    });
-    setUser(parentProfile);
-    setCloudProfileReady(true);
-    setDriveConnected(false);
-    setNeedsAuth(false);
-    setIsCheckingAuth(false);
-    pushToast(`Signed in as ${parentProfile.email} (Cloud Sync ready)`, 'success');
-    return parentProfile;
-  }, [pushToast]);
-
   const connectGoogleDrive = useCallback(async () => {
     setDriveError(null);
     const hint = userRef.current?.email || auth.currentUser?.email || undefined;
@@ -520,7 +541,7 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
 
   const signInWithGoogleRedirect = useCallback(async (loginHint?: string) => {
     setAuthNotice(null);
-    await googleSignInWithRedirect(loginHint, true);
+    await googleSignInWithRedirect(loginHint, false);
   }, []);
 
   const logout = useCallback(async () => {
@@ -865,7 +886,7 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
     async (
       deviceId: string,
       updater: (cur: FleetDevice) => FleetDevice,
-      actionType: 'command' | 'telemetry' | 'policy',
+      actionType: 'command' | 'telemetry' | 'policy' | 'contacts',
       driveReason?: string
     ): Promise<FleetDevice | null> => {
       const uid = auth.currentUser?.uid;
@@ -889,32 +910,48 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
     async (payload: { code: string; childName: string; phone: string; deviceModel: string }) => {
       const uid = auth.currentUser?.uid;
       if (!uid) throw new Error('Please sign in with Google first');
+
+      const cleanName = payload.childName.trim();
+      if (cleanName.length < 2) {
+        throw new Error('Please enter a valid child full name (at least 2 characters).');
+      }
+
+      const cleanCode = payload.code.trim().toUpperCase();
+      if (!isValidMasterGroupCode(cleanCode) && !isValidIndividualOtp(cleanCode)) {
+        throw new Error('Pairing code must be a 6-digit OTP or Group Code (e.g. GRP-FAM101).');
+      }
+
+      const phoneCheck = validateInternationalPhone(payload.phone);
+      if (!phoneCheck.valid) {
+        throw new Error(phoneCheck.error || 'Please enter a valid international mobile number.');
+      }
+
       const cleanId = sanitizeFirestoreId(
         `CH-${Date.now().toString(36).toUpperCase().slice(-5)}`,
         'CH'
       );
       const groupObj =
-        DEFAULT_GROUPS.find((g) => g.masterCode === payload.code) || DEFAULT_GROUPS[0];
+        DEFAULT_GROUPS.find((g) => g.masterCode === cleanCode) || DEFAULT_GROUPS[0];
       const newDevice: FleetDevice = {
         id: cleanId,
-        childName: payload.childName.trim() || 'Child Phone',
+        childName: cleanName,
         age: 13,
-        phone: payload.phone.trim(),
-        deviceModel: payload.deviceModel.trim() || 'Android Phone',
+        phone: phoneCheck.formatted,
+        deviceModel: payload.deviceModel.trim() || 'Android Smartphone',
         groupId: groupObj.id,
         groupName: groupObj.name,
         avatarUrl: '/src/assets/images/avatar_child_profile_1797312684108.jpg',
-        pairingCode: payload.code.trim() || groupObj.masterCode,
+        pairingCode: cleanCode || groupObj.masterCode,
         paired: true,
         online: true,
         battery: 100,
         charging: false,
         networkType: '5G',
         lastSeenAt: Date.now(),
-        lat: 28.6139,
-        lng: 77.209,
-        accuracy: 5,
-        locationLabel: 'Linked via Google Account — awaiting GPS ping',
+        lat: 0,
+        lng: 0,
+        accuracy: 0,
+        locationLabel: 'Awaiting live GPS permission from child phone',
         insideSafeZone: true,
         routeHistory: [],
         activeApp: 'Home',
@@ -960,7 +997,7 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
         devices: [newDevice, ...prev.devices.filter((d) => d.id !== newDevice.id)],
         quadSlots: prev.quadSlots.length < 4 ? [...prev.quadSlots, newDevice.id] : prev.quadSlots,
       }));
-      pushToast(`Added ${newDevice.childName} to ${userRef.current?.email || 'your Google account'}`, 'success');
+      pushToast(`Added ${newDevice.childName} (${phoneCheck.formatted}) to Cloud`, 'success');
       scheduleDriveAutoBackup(newDevice, 'New Child Linked to Google Email');
       return newDevice;
     },
@@ -1066,20 +1103,58 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       accuracy?: number;
       activeApp?: string;
       locationLabel?: string;
+      screenTimeDeltaMin?: number;
     }) => {
       socketRef.current?.emit('telemetry:update', payload);
+      const now = Date.now();
+      const applyTelemetryUpdate = (cur: FleetDevice): FleetDevice => {
+        const nextLat = typeof payload.lat === 'number' ? payload.lat : cur.lat;
+        const nextLng = typeof payload.lng === 'number' ? payload.lng : cur.lng;
+        const hasRealCoords = nextLat !== 0 || nextLng !== 0;
+        const geo = hasRealCoords
+          ? evaluateGeofenceStatus(nextLat, nextLng, cur.groupId, fleetRef.current.geofences)
+          : { insideSafeZone: true, breachedRestrictedZones: [], nearestZoneName: cur.locationLabel };
+        const nextRouteHistory =
+          typeof payload.lat === 'number' && typeof payload.lng === 'number' && hasRealCoords
+            ? [
+                ...(cur.routeHistory || []),
+                {
+                  lat: payload.lat,
+                  lng: payload.lng,
+                  accuracy: payload.accuracy ?? cur.accuracy,
+                  speedKmh: 0,
+                  timestamp: now,
+                  label: payload.locationLabel || 'Live GNSS Ping',
+                },
+              ].slice(-40)
+            : cur.routeHistory || [];
+
+        const deltaMin = typeof payload.screenTimeDeltaMin === 'number' ? Math.max(0, payload.screenTimeDeltaMin) : 0;
+        const targetApp = (payload.activeApp || cur.activeApp || '').trim().toLowerCase();
+        const nextApps =
+          deltaMin > 0 && targetApp && targetApp !== 'home'
+            ? cur.apps.map((app) =>
+                app.appName.toLowerCase() === targetApp
+                  ? { ...app, minutesUsedToday: Math.min(1440, app.minutesUsedToday + deltaMin) }
+                  : app
+              )
+            : cur.apps;
+
+        return {
+          ...cur,
+          ...payload,
+          insideSafeZone: geo.insideSafeZone,
+          routeHistory: nextRouteHistory,
+          apps: nextApps,
+          screenTimeUsedMin: Math.min(1440, (cur.screenTimeUsedMin || 0) + deltaMin),
+          online: true,
+          lastSeenAt: now,
+        };
+      };
+
       setFleet((prev) => ({
         ...prev,
-        devices: prev.devices.map((d) =>
-          d.id === payload.deviceId
-            ? {
-                ...d,
-                ...payload,
-                online: true,
-                lastSeenAt: Date.now(),
-              }
-            : d
-        ),
+        devices: prev.devices.map((d) => (d.id === payload.deviceId ? applyTelemetryUpdate(d) : d)),
       }));
 
       const uid = auth.currentUser?.uid;
@@ -1089,11 +1164,10 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       telemetryCloudTimersRef.current[payload.deviceId] = window.setTimeout(() => {
         const current = fleetRef.current.devices.find((d) => d.id === payload.deviceId);
         if (current) {
-          const merged = { ...current, ...payload, online: true, lastSeenAt: Date.now() };
-          void upsertCloudDevice(uid, merged, 'telemetry').catch(() => {});
-          scheduleDriveAutoBackup(merged, 'Live GPS & Telemetry Update');
+          void upsertCloudDevice(uid, current, 'telemetry').catch(() => {});
+          scheduleDriveAutoBackup(current, 'Live GPS & Telemetry Update');
         }
-      }, 1200);
+      }, 900);
     },
     [scheduleDriveAutoBackup]
   );
@@ -1177,7 +1251,26 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
         'policy',
         'OwnDroid / Acutis Restriction Updated'
       );
-      pushToast('Device Owner & Firewall restriction synced to Cloud', 'success');
+      if (patch.stealthAccessCode !== undefined) {
+        pushToast(`Admin & Uninstall PIN updated (${patch.stealthAccessCode}) and synced to Cloud`, 'success');
+      } else if (patch.uninstallBlocked !== undefined) {
+        pushToast(
+          patch.uninstallBlocked
+            ? 'Anti-Uninstall Lock ACTIVE: Admin PIN required before app can be deleted'
+            : 'Admin PIN verified: Uninstall protection unlocked',
+          patch.uninstallBlocked ? 'success' : 'warning'
+        );
+      } else if (patch.stealthAppHidden !== undefined) {
+        const pin = updated?.restrictions?.stealthAccessCode || '2468';
+        pushToast(
+          patch.stealthAppHidden
+            ? `App Hide ON: Google 1 disguised & launcher icon hidden (Unlock PIN: ${pin}=)`
+            : 'App Hide OFF: Google 1 icon restored to launcher',
+          patch.stealthAppHidden ? 'success' : 'info'
+        );
+      } else {
+        pushToast('Device Owner & Firewall restriction synced to Cloud', 'success');
+      }
       return { ok: Boolean(updated), device: updated };
     },
     [mutateDeviceInCloud, pushToast]
@@ -1307,6 +1400,18 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
         toggleCategory?: string;
       }
     ) => {
+      if (patch.addDomain !== undefined) {
+        const cleanDomain = patch.addDomain
+          .trim()
+          .toLowerCase()
+          .replace(/^https?:\/\//, '')
+          .split('/')[0];
+        if (!isValidDomainName(cleanDomain)) {
+          throw new Error('Please enter a valid domain name (e.g. betting-site.com).');
+        }
+        patch = { ...patch, addDomain: cleanDomain };
+      }
+
       await mutateDeviceInCloud(
         deviceId,
         (cur) => {
@@ -1318,7 +1423,7 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
               : [...prevCategories, patch.toggleCategory]
             : prevCategories;
           const nextDomains = patch.addDomain
-            ? Array.from(new Set([...prevDomains, patch.addDomain.trim().toLowerCase()]))
+            ? Array.from(new Set([...prevDomains, patch.addDomain]))
             : patch.removeDomain
               ? prevDomains.filter((d) => d !== patch.removeDomain)
               : prevDomains;
@@ -1342,22 +1447,18 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
 
   const updateContactTrust = useCallback(
     async (deviceId: string, contactId: string, trustStatus: ContactTrustStatus) => {
-      setFleet((prev) => ({
-        ...prev,
-        devices: prev.devices.map((d) =>
-          d.id === deviceId
-            ? {
-                ...d,
-                contacts: d.contacts.map((c) =>
-                  c.id === contactId ? { ...c, trustStatus } : c
-                ),
-              }
-            : d
-        ),
-      }));
-      pushToast(`Contact marked as ${trustStatus}`, 'info');
+      await mutateDeviceInCloud(
+        deviceId,
+        (cur) => ({
+          ...cur,
+          contacts: cur.contacts.map((c) => (c.id === contactId ? { ...c, trustStatus } : c)),
+        }),
+        'contacts',
+        `Contact Trust Updated: ${trustStatus}`
+      );
+      pushToast(`Contact marked as ${trustStatus} & saved to Cloud`, 'info');
     },
-    [pushToast]
+    [mutateDeviceInCloud, pushToast]
   );
 
   const addContactRecord = useCallback(
@@ -1372,10 +1473,19 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
         riskNote?: string;
       }
     ) => {
+      const cleanName = payload.name.trim();
+      if (cleanName.length < 2) {
+        throw new Error('Please enter a valid contact name (at least 2 characters).');
+      }
+      const phoneCheck = validateInternationalPhone(payload.phone);
+      if (!phoneCheck.valid) {
+        throw new Error(phoneCheck.error || 'Please enter a valid international mobile number.');
+      }
+
       const newContact = {
         id: `cnt-${Date.now().toString(36)}`,
-        name: payload.name.trim(),
-        phone: payload.phone.trim(),
+        name: cleanName,
+        phone: phoneCheck.formatted,
         trustStatus: payload.trustStatus || ('trusted' as ContactTrustStatus),
         lastContactedAt: Date.now(),
         category: (payload.category as 'Family' | 'School' | 'Friend' | 'Unknown' | 'Blocked') || 'Family',
@@ -1383,16 +1493,19 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
         callCount: 0,
         riskNote: payload.riskNote,
       };
-      setFleet((prev) => ({
-        ...prev,
-        devices: prev.devices.map((d) =>
-          d.id === deviceId ? { ...d, contacts: [newContact, ...d.contacts] } : d
-        ),
-      }));
-      pushToast(`Contact ${newContact.name} saved`, 'success');
+      await mutateDeviceInCloud(
+        deviceId,
+        (cur) => ({
+          ...cur,
+          contacts: [newContact, ...cur.contacts].slice(0, 100),
+        }),
+        'contacts',
+        `Contact Rule Added: ${newContact.name}`
+      );
+      pushToast(`Contact ${newContact.name} (${newContact.phone}) saved to Cloud`, 'success');
       return { ok: true, contact: newContact };
     },
-    [pushToast]
+    [mutateDeviceInCloud, pushToast]
   );
 
   const syncDeviceMetadata = useCallback(
@@ -1411,61 +1524,78 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       }
     ) => {
       const now = Date.now();
-      const addedContacts = (payload.contacts || []).map((c, idx) => ({
-        id: `cnt-${now}-${idx}`,
-        name: c.name,
-        phone: c.phone,
-        trustStatus: 'trusted' as ContactTrustStatus,
-        lastContactedAt: now,
-        savedOnDevice: true,
-      }));
-      const addedCalls = (payload.callLogs || []).map((c, idx) => ({
-        id: `call-${now}-${idx}`,
-        phone: c.phone,
-        displayName: c.displayName || c.phone,
-        direction: (c.direction === 'INCOMING' || c.direction === 'MISSED'
-          ? c.direction
-          : 'OUTGOING') as 'INCOMING' | 'OUTGOING' | 'MISSED',
-        durationSec: c.durationSec ?? 0,
-        timestamp: now,
-        isUnsaved: Boolean(c.isUnsaved),
-        locationLabel: c.locationLabel,
-      }));
-      setFleet((prev) => ({
-        ...prev,
-        devices: prev.devices.map((d) =>
-          d.id === deviceId
-            ? {
-                ...d,
-                contacts: [...addedContacts, ...d.contacts],
-                callLogs: [...addedCalls, ...d.callLogs],
-              }
-            : d
-        ),
-      }));
+      const addedContacts = (payload.contacts || [])
+        .map((c, idx) => {
+          const check = validateInternationalPhone(c.phone);
+          if (!check.valid || !c.name.trim()) return null;
+          return {
+            id: `cnt-${now}-${idx}`,
+            name: c.name.trim(),
+            phone: check.formatted,
+            trustStatus: 'trusted' as ContactTrustStatus,
+            lastContactedAt: now,
+            savedOnDevice: true,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+
+      const addedCalls = (payload.callLogs || [])
+        .map((c, idx) => {
+          const check = validateInternationalPhone(c.phone);
+          if (!check.valid) return null;
+          return {
+            id: `call-${now}-${idx}`,
+            phone: check.formatted,
+            displayName: (c.displayName || '').trim() || check.formatted,
+            direction: (c.direction === 'INCOMING' || c.direction === 'MISSED'
+              ? c.direction
+              : 'OUTGOING') as 'INCOMING' | 'OUTGOING' | 'MISSED',
+            durationSec: c.durationSec ?? 0,
+            timestamp: now,
+            isUnsaved: Boolean(c.isUnsaved),
+            locationLabel: c.locationLabel,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+
+      if (addedContacts.length === 0 && addedCalls.length === 0) {
+        throw new Error('No valid contacts or call records found to sync.');
+      }
+
+      await mutateDeviceInCloud(
+        deviceId,
+        (cur) => ({
+          ...cur,
+          contacts: [...addedContacts, ...cur.contacts].slice(0, 100),
+          callLogs: [...addedCalls, ...cur.callLogs].slice(0, 100),
+        }),
+        'contacts',
+        'Device Contacts & Call Logs Synced'
+      );
       pushToast(
-        `Synced ${addedContacts.length} contacts & ${addedCalls.length} calls`,
+        `Synced ${addedContacts.length} contacts & ${addedCalls.length} calls to Cloud`,
         'success'
       );
       return { ok: true, syncedContacts: addedContacts.length, syncedCalls: addedCalls.length };
     },
-    [pushToast]
+    [mutateDeviceInCloud, pushToast]
   );
 
   const syncWhatsAppAudit = useCallback(
     async (deviceId: string) => {
       const target = fleetRef.current.devices.find((d) => d.id === deviceId);
       if (target && driveAutoSyncRef.current) {
-        void performDriveUpload(target, 'WhatsApp Audit Sync', false);
+        await performDriveUpload(target, 'WhatsApp Audit Sync', false);
+      } else {
+        pushToast('Cloud Firestore audit records are up to date', 'success');
       }
-      pushToast('WhatsApp notification audit synced', 'success');
       return { ok: true, totalWhatsAppAuditRows: fleetRef.current.alerts.length };
     },
     [performDriveUpload, pushToast]
   );
 
   const downloadWhatsAppAuditDb = useCallback(
-    async (deviceId: string, childName: string) => {
+    async (deviceId: string, childName: string, mode: 'download' | 'share' = 'download') => {
       const target = fleetRef.current.devices.find((d) => d.id === deviceId);
       const exportData = {
         deviceId,
@@ -1477,11 +1607,33 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
         smsLogs: target?.smsLogs || [],
         alerts: fleetRef.current.alerts.filter((a) => a.deviceId === deviceId),
       };
-      const blob = new Blob([JSON.stringify(exportData, null, 2)], {
-        type: 'application/json',
-      });
+      const jsonText = JSON.stringify(exportData, null, 2);
       const safeName = childName.replace(/[^a-zA-Z0-9_-]+/g, '_');
       const fileName = `GuardianShield-${deviceId}-${safeName}-audit.json`;
+      const file = new File([jsonText], fileName, { type: 'application/json' });
+
+      if (mode === 'share' && typeof navigator !== 'undefined' && navigator.share) {
+        try {
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              title: `GuardianShield Audit — ${childName}`,
+              files: [file],
+            });
+            pushToast(`Shared ${fileName}`, 'success');
+            return;
+          }
+          await navigator.share({
+            title: `GuardianShield Audit — ${childName}`,
+            text: jsonText.slice(0, 2000),
+          });
+          pushToast('Shared audit summary', 'success');
+          return;
+        } catch (err) {
+          if (err instanceof Error && err.name === 'AbortError') return;
+        }
+      }
+
+      const blob = new Blob([jsonText], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;

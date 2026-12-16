@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Battery,
@@ -11,7 +11,6 @@ import {
   MapPin,
   MonitorPlay,
   Radio,
-  Send,
   Shield,
   Smartphone,
 } from 'lucide-react';
@@ -30,11 +29,12 @@ interface ChildClientSimulatorProps {
     networkType?: FleetDevice['networkType'];
     lat?: number;
     lng?: number;
+    accuracy?: number;
     activeApp?: string;
     locationLabel?: string;
   }) => void;
   onEmitMirrorFrame: (deviceId: string, frameUrl: string, activeApp: string) => void;
-  onIngestAlert: (payload: {
+  onIngestAlert?: (payload: {
     deviceId: string;
     appName: string;
     sender: string;
@@ -50,86 +50,104 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
   onSelectChildId,
   onEmitTelemetry,
   onEmitMirrorFrame,
-  onIngestAlert,
   onStopAlarmSelf,
   onOpenStandaloneChild,
 }) => {
   const [subTab, setSubTab] = useState<'kotlin' | 'companion'>('kotlin');
   const [selectedDocIdx, setSelectedDocIdx] = useState(0);
-  const [streaming, setStreaming] = useState(false);
-  const [customMsg, setCustomMsg] = useState(
-    'Meet near the drop point after 4pm with the package — cash only'
-  );
-  const [customApp, setCustomApp] = useState('Snapchat');
   const [blockedOverlayApp, setBlockedOverlayApp] = useState<string | null>(null);
   const [copiedChildUrl, setCopiedChildUrl] = useState(false);
-  const streamTimerRef = useRef<number | null>(null);
+  const [sensorStatus, setSensorStatus] = useState('');
 
   const device = useMemo(
     () => devices.find((d) => d.id === activeChildId) || devices[0],
     [devices, activeChildId]
   );
 
-  useEffect(() => {
-    return () => {
-      if (streamTimerRef.current) {
-        window.clearInterval(streamTimerRef.current);
-      }
-    };
-  }, []);
-
   if (!device) return null;
 
-  const pushSimulatedFrame = () => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 360;
-    canvas.height = 640;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    ctx.fillStyle = '#F3F7FD';
-    ctx.fillRect(0, 0, 360, 640);
-    ctx.fillStyle = '#1677FF';
-    ctx.fillRect(16, 20, 328, 72);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 18px sans-serif';
-    ctx.fillText(`Child Screen: ${device.childName}`, 28, 52);
-    ctx.fillStyle = '#DCEBFF';
-    ctx.font = '13px monospace';
-    ctx.fillText(`LIVE · ${device.activeApp} · ${new Date().toLocaleTimeString()}`, 28, 76);
-
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(16, 112, 328, 496);
-    ctx.strokeStyle = '#DCE6F5';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(16, 112, 328, 496);
-    ctx.fillStyle = '#1677FF';
-    ctx.font = 'bold 20px sans-serif';
-    ctx.fillText(device.activeApp, 32, 160);
-    ctx.fillStyle = '#334155';
-    ctx.font = '14px sans-serif';
-    ctx.fillText(`Zone: ${device.locationLabel}`, 32, 200);
-    ctx.fillText(`Battery: ${device.battery}% (${device.networkType})`, 32, 228);
-    ctx.fillStyle = device.screenLocked ? '#E11D48' : '#059669';
-    ctx.font = 'bold 14px sans-serif';
-    ctx.fillText(
-      device.screenLocked ? 'STATUS: LOCKED BY PARENT' : 'STATUS: ACTIVE & PROTECTED',
-      32,
-      268
+  const handleSyncRealGps = () => {
+    if (!('geolocation' in navigator)) {
+      setSensorStatus('Geolocation is not supported in this browser.');
+      return;
+    }
+    setSensorStatus('Reading real device GPS...');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const acc = Math.max(1, Math.round(pos.coords.accuracy));
+        onEmitTelemetry({
+          deviceId: device.id,
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: acc,
+          locationLabel: `Live Device GNSS (±${acc}m)`,
+        });
+        setSensorStatus(
+          `Synced real GPS: ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)} (±${acc}m)`
+        );
+      },
+      (err) => {
+        setSensorStatus(
+          err.code === 1
+            ? 'GPS permission denied — allow location access in browser.'
+            : 'Unable to acquire device GPS lock.'
+        );
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
     );
-
-    onEmitMirrorFrame(device.id, canvas.toDataURL('image/png'), device.activeApp);
   };
 
-  const toggleLiveStream = () => {
-    if (streaming) {
-      if (streamTimerRef.current) window.clearInterval(streamTimerRef.current);
-      streamTimerRef.current = null;
-      setStreaming(false);
-    } else {
-      pushSimulatedFrame();
-      streamTimerRef.current = window.setInterval(pushSimulatedFrame, 1500);
-      setStreaming(true);
+  const handleSyncRealBattery = async () => {
+    let batteryLevel = device.battery;
+    let charging = device.charging;
+    try {
+      const navBat = navigator as Navigator & {
+        getBattery?: () => Promise<{ level: number; charging: boolean }>;
+      };
+      if (typeof navBat.getBattery === 'function') {
+        const b = await navBat.getBattery();
+        batteryLevel = Math.round(b.level * 100);
+        charging = Boolean(b.charging);
+      }
+    } catch {
+      // ignore unsupported
+    }
+    const netType: FleetDevice['networkType'] = navigator.onLine ? 'Wi-Fi' : 'Offline';
+    onEmitTelemetry({
+      deviceId: device.id,
+      battery: batteryLevel,
+      charging,
+      networkType: netType,
+    });
+    setSensorStatus(`Synced battery (${batteryLevel}%) & network (${netType}) to Cloud.`);
+  };
+
+  const handlePushRealScreen = async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      setSensorStatus('Screen capture API is unsupported on this device/browser.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const video = document.createElement('video');
+      video.srcObject = stream;
+      video.muted = true;
+      await video.play();
+      await new Promise((res) => window.setTimeout(res, 200));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.min(720, video.videoWidth || 480);
+      canvas.height = Math.round(
+        canvas.width * ((video.videoHeight || 640) / Math.max(1, video.videoWidth || 480))
+      );
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        onEmitMirrorFrame(device.id, canvas.toDataURL('image/jpeg', 0.8), device.activeApp);
+        setSensorStatus('Streamed real screen frame to Parent Mirror.');
+      }
+      stream.getTracks().forEach((tr) => tr.stop());
+    } catch {
+      setSensorStatus('Screen capture permission cancelled or denied.');
     }
   };
 
@@ -147,13 +165,13 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
     <div className="space-y-4">
       <section className="crystal-hero rounded-[28px] p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/30 bg-white/18 shadow-sm backdrop-blur-sm">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/30 bg-white/18 shadow-sm backdrop-blur-sm">
               <Code2 className="h-5 w-5 text-white" />
             </div>
-            <div>
-              <h2 className="font-display text-base font-extrabold text-white">
-                Child Android APK Source &amp; Live Simulator
+            <div className="min-w-0">
+              <h2 className="truncate font-display text-base font-extrabold text-white">
+                Child Android APK Source &amp; Diagnostics
               </h2>
               <p className="text-xs text-blue-100">
                 OwnDroid DeviceOwner, Acutis Local VPN, CST Kiosk &amp; KidSafe Kotlin modules
@@ -161,12 +179,12 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <select
-              aria-label="Select simulated child device"
+              aria-label="Select child device"
               value={device.id}
               onChange={(e) => onSelectChildId(e.target.value)}
-              className="crystal-btn-hero-glass h-9 rounded-xl pl-3 pr-8 text-xs font-semibold"
+              className="crystal-btn-hero-glass h-9 w-full min-w-0 max-w-full rounded-xl pl-3 pr-8 text-xs font-semibold sm:w-auto"
             >
               {devices.slice(0, 20).map((d) => (
                 <option key={d.id} value={d.id}>
@@ -198,7 +216,7 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
                 }`}
               >
                 <Smartphone className="h-3.5 w-3.5" />
-                Simulator
+                Real Sensors
               </button>
             </div>
           </div>
@@ -206,7 +224,7 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
 
         {/* Clear Parent App vs Child App Map */}
         <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-white/25 bg-white/14 p-3.5 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1 text-xs text-blue-50">
+          <div className="min-w-0 space-y-1 text-xs text-blue-50">
             <div>
               <strong className="text-white">Parent App:</strong> Current console (Home · Calls · GPS
               · Mirror · Apps)
@@ -276,7 +294,9 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
           </div>
 
           <div className="crystal-tile rounded-2xl p-3.5">
-            <div className="font-mono-num text-xs font-bold text-blue-600">{activeDoc.path}</div>
+            <div className="font-mono-num break-all text-xs font-bold text-blue-600">
+              {activeDoc.path}
+            </div>
             <p className="mt-1 text-xs text-slate-600">{activeDoc.summary}</p>
           </div>
 
@@ -286,102 +306,49 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
         </section>
       ) : (
         <div className="space-y-4">
-          <div className="crystal-panel rounded-[26px] p-5">
+          <div className="crystal-panel rounded-[26px] p-4 sm:p-5">
             <h3 className="flex items-center gap-2 font-display text-sm font-extrabold text-slate-900">
               <Radio className="h-4 w-4 text-emerald-600" />
-              Live Telemetry &amp; Screen Mirror Emitter
+              Real Browser Telemetry &amp; Screen Sync
             </h3>
             <p className="mt-1 text-xs text-slate-500">
-              Emit real Socket.io telemetry updates to test Parent Map Geofencing and Live Cast
+              Reads genuine GPS coordinates, battery status, and live screen frames from this device
             </p>
 
             <div className="mt-3.5 grid gap-2.5 sm:grid-cols-3">
               <button
                 type="button"
-                onClick={() =>
-                  onEmitTelemetry({
-                    deviceId: device.id,
-                    lat: 28.6139,
-                    lng: 77.209,
-                    locationLabel: 'Central Public School Campus',
-                    battery: 82,
-                    networkType: '5G',
-                  })
-                }
+                onClick={handleSyncRealGps}
                 className="crystal-btn-emerald inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold"
               >
                 <MapPin className="h-3.5 w-3.5" />
-                School Safe Zone
+                Sync Real GPS
               </button>
 
               <button
                 type="button"
-                onClick={() =>
-                  onEmitTelemetry({
-                    deviceId: device.id,
-                    lat: 28.6365,
-                    lng: 77.2412,
-                    locationLabel: 'Old Freight Yard (Restricted)',
-                    battery: 14,
-                    networkType: '4G',
-                  })
-                }
-                className="crystal-btn-rose inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold"
+                onClick={() => void handleSyncRealBattery()}
+                className="crystal-btn-ice inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold"
               >
-                <AlertTriangle className="h-3.5 w-3.5" />
-                Restricted Breach
+                <Battery className="h-3.5 w-3.5 text-blue-600" />
+                Sync Battery
               </button>
 
               <button
                 type="button"
-                onClick={toggleLiveStream}
-                className={`${
-                  streaming ? 'crystal-btn-amber' : 'crystal-btn-primary'
-                } inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold`}
-              >
-                <MonitorPlay className="h-3.5 w-3.5" />
-                {streaming ? 'Stop Cast Feed' : 'Stream Live Screen'}
-              </button>
-            </div>
-          </div>
-
-          <div className="crystal-panel rounded-[26px] p-5">
-            <h3 className="font-display text-sm font-extrabold text-slate-900">
-              Simulate Incoming Social / SMS Alert
-            </h3>
-            <div className="mt-3 grid gap-2.5 sm:grid-cols-4">
-              <select
-                value={customApp}
-                onChange={(e) => setCustomApp(e.target.value)}
-                className="crystal-btn-ice h-10 rounded-xl px-3 text-xs font-semibold"
-              >
-                <option value="Snapchat">Snapchat</option>
-                <option value="WhatsApp">WhatsApp</option>
-                <option value="Instagram">Instagram</option>
-                <option value="Telegram">Telegram</option>
-              </select>
-              <input
-                type="text"
-                value={customMsg}
-                onChange={(e) => setCustomMsg(e.target.value)}
-                className="crystal-input h-10 rounded-xl px-3 text-xs sm:col-span-2"
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  onIngestAlert({
-                    deviceId: device.id,
-                    appName: customApp,
-                    sender: 'Unsaved Peer (+91 97...)',
-                    snippet: customMsg,
-                  })
-                }
+                onClick={() => void handlePushRealScreen()}
                 className="crystal-btn-primary inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold"
               >
-                <Send className="h-3.5 w-3.5" />
-                Send Alert
+                <MonitorPlay className="h-3.5 w-3.5" />
+                Share Screen Frame
               </button>
             </div>
+
+            {sensorStatus && (
+              <div className="crystal-chip-sky mt-3 rounded-xl px-3 py-2 text-xs font-semibold">
+                {sensorStatus}
+              </div>
+            )}
           </div>
 
           {/* Mini Phone Preview */}
@@ -389,7 +356,7 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
             <div className="crystal-chip-emerald flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-[11px]">
               <Shield className="h-4 w-4 shrink-0 text-emerald-600" />
               <div className="min-w-0">
-                <div className="font-bold text-emerald-950">Device Protected by GuardianShield</div>
+                <div className="font-bold text-emerald-950">Device Protected by Google 1</div>
                 <div className="truncate text-[10px] font-medium text-emerald-700">
                   OwnDroid + Acutis VPN + CST Kiosk active
                 </div>
@@ -397,8 +364,8 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
             </div>
 
             <div className="mt-3 flex items-center justify-between text-xs text-slate-600">
-              <span className="font-bold text-slate-900">{device.childName}</span>
-              <span className="font-mono-num flex items-center gap-1.5 font-semibold text-slate-700">
+              <span className="truncate font-bold text-slate-900">{device.childName}</span>
+              <span className="font-mono-num shrink-0 flex items-center gap-1.5 font-semibold text-slate-700">
                 <Battery className="h-3.5 w-3.5 text-emerald-600" />
                 {device.battery}% · {device.networkType}
               </span>
@@ -428,7 +395,7 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
                     key={app.id}
                     type="button"
                     onClick={() => handleLaunchApp(app.appName, app.blocked)}
-                    className={`flex items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left text-xs font-semibold ${
+                    className={`flex min-w-0 items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left text-xs font-semibold ${
                       app.blocked
                         ? 'crystal-chip-rose text-rose-950'
                         : 'crystal-tile text-slate-900'
@@ -444,13 +411,13 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
             </div>
 
             {blockedOverlayApp && (
-              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-900/92 p-6 text-center backdrop-blur-xl">
+              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-blue-950/75 p-6 text-center backdrop-blur-2xl">
                 <AlertTriangle className="h-10 w-10 text-amber-400" />
                 <h3 className="mt-3 font-display text-base font-extrabold text-white">
                   Time Limit Reached
                 </h3>
-                <p className="mt-1 text-xs text-slate-300">
-                  {blockedOverlayApp} is blocked by GuardianShield Parent Policy.
+                <p className="mt-1 text-xs text-blue-100">
+                  {blockedOverlayApp} is blocked by Google 1 Parent Policy.
                 </p>
                 <button
                   type="button"

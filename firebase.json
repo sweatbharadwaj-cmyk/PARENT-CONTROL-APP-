@@ -1,7 +1,7 @@
 {
   "firestore": [
     {
-      "database": "ai-studio-android-parentco-edb4fab1-0dff-4826-9e9c-0fc0b33f5de0",
+      "database": "ai-studio-parentcontrolapp-87761289-ef7a-4165-aad1-e03043bf89c0",
       "rules": "firestore.rules"
     }
   ],

@@ -114,11 +114,14 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
       .slice(0, 5);
   }, [devices, childQuery]);
 
+  const hasRealCoords = (dev?: FleetDevice | null): boolean =>
+    Boolean(dev && (dev.lat !== 0 || dev.lng !== 0));
+
   useEffect(() => {
     if (!selectedDevice) return;
     setIsPlayingRoute(false);
     setPlaybackIdx(Math.max(0, selectedDevice.routeHistory.length - 1));
-    if (mapRef.current) {
+    if (mapRef.current && hasRealCoords(selectedDevice)) {
       mapRef.current.flyTo([selectedDevice.lat, selectedDevice.lng], 14, {
         duration: 0.7,
       });
@@ -204,6 +207,7 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
 
     const markers: L.Marker[] = [];
     for (const dev of devices) {
+      if (!hasRealCoords(dev)) continue;
       const hasRisk = dev.unreadAlerts > 0 || !dev.insideSafeZone;
       const color = !dev.online ? '#64748B' : hasRisk ? '#ED2849' : '#0EA66C';
       const isSelected = dev.id === selectedDeviceId;
@@ -287,16 +291,25 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
     }
   }, [selectedDevice, playbackIdx]);
 
+  const [zoneError, setZoneError] = useState('');
+
   const handleFlyToChild = (dev: FleetDevice) => {
     onSelectDevice(dev.id);
-    if (mapRef.current) {
+    if (mapRef.current && hasRealCoords(dev)) {
       mapRef.current.flyTo([dev.lat, dev.lng], 15, { duration: 0.75 });
     }
   };
 
   const handleCreateZone = async (e: React.FormEvent) => {
     e.preventDefault();
+    setZoneError('');
     if (!zoneName.trim() || !selectedDevice) return;
+    if (!hasRealCoords(selectedDevice)) {
+      setZoneError(
+        'Cannot drop a geofence yet — open Child App and sync real GPS location first.'
+      );
+      return;
+    }
     await onAddGeofence({
       name: zoneName.trim(),
       lat: selectedDevice.lat,
@@ -317,16 +330,16 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
     <div className="space-y-4">
       {/* Live GNSS & Satellite Map Card */}
       <section className="crystal-panel overflow-hidden rounded-[28px]">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 px-4 py-3.5">
-          <div className="flex items-center gap-2">
-            <Navigation className="h-4 w-4 text-blue-600" />
-            <h2 className="font-display text-sm font-extrabold text-slate-900 sm:text-base">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 px-3.5 py-3.5 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <Navigation className="h-4 w-4 shrink-0 text-blue-600" />
+            <h2 className="truncate font-display text-sm font-extrabold text-slate-900 sm:text-base">
               KidSafe Live GPS &amp; Geofence Radar
             </h2>
           </div>
 
-          <div className="crystal-track flex items-center gap-1 rounded-xl p-0.5">
-            <Layers className="ml-1.5 h-3.5 w-3.5 text-blue-600" />
+          <div className="crystal-track flex max-w-full flex-wrap items-center gap-1 rounded-xl p-0.5">
+            <Layers className="ml-1.5 h-3.5 w-3.5 shrink-0 text-blue-600" />
             {(Object.keys(MAP_LAYERS) as MapLayerKey[]).map((key) => (
               <button
                 key={key}
@@ -445,7 +458,8 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
                 {selectedDevice.childName}
               </h3>
               <p className="truncate text-xs text-slate-500">
-                {selectedDevice.locationLabel} · ±{selectedDevice.accuracy}m
+                {selectedDevice.locationLabel}
+                {selectedDevice.accuracy > 0 ? ` · ±${selectedDevice.accuracy}m` : ''}
               </p>
             </div>
             <span
@@ -462,42 +476,48 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
             </span>
           </div>
 
-          <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
+          <div className="mt-3 grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2">
             <div className="crystal-tile rounded-2xl p-3">
               <div className="text-[11px] text-slate-500">Exact Coordinates</div>
-              <div className="font-mono-num mt-0.5 text-xs font-extrabold text-slate-900">
-                {selectedDevice.lat.toFixed(6)}, {selectedDevice.lng.toFixed(6)}
+              <div className="font-mono-num mt-0.5 truncate text-xs font-extrabold text-slate-900">
+                {hasRealCoords(selectedDevice)
+                  ? `${selectedDevice.lat.toFixed(6)}, ${selectedDevice.lng.toFixed(6)}`
+                  : 'Awaiting live GPS ping'}
               </div>
             </div>
             <div className="crystal-tile rounded-2xl p-3">
               <div className="text-[11px] text-slate-500">GNSS Precision</div>
-              <div className="font-mono-num mt-0.5 text-xs font-extrabold text-emerald-600">
-                {formatGpsPrecisionStatus(selectedDevice.accuracy).modeLabel}
+              <div className="font-mono-num mt-0.5 truncate text-xs font-extrabold text-emerald-600">
+                {selectedDevice.accuracy > 0
+                  ? formatGpsPrecisionStatus(selectedDevice.accuracy).modeLabel
+                  : 'Not yet locked'}
               </div>
             </div>
           </div>
 
-          <div className="mt-3 flex items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
                 handleFlyToChild(selectedDevice);
                 onSendCommand(selectedDevice.id, 'REQUEST_GPS_PING');
               }}
-              className="crystal-btn-emerald inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-bold whitespace-nowrap"
+              className="crystal-btn-emerald inline-flex h-10 min-w-[140px] flex-1 items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-bold whitespace-nowrap"
             >
               <Crosshair className="h-3.5 w-3.5 shrink-0" />
               Ping &amp; Locate
             </button>
-            <a
-              href={`https://maps.google.com/?q=${selectedDevice.lat},${selectedDevice.lng}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="crystal-btn-ice inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-2xl px-3.5 text-xs font-bold whitespace-nowrap"
-            >
-              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-blue-600" />
-              Google Maps
-            </a>
+            {hasRealCoords(selectedDevice) && (
+              <a
+                href={`https://maps.google.com/?q=${selectedDevice.lat},${selectedDevice.lng}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="crystal-btn-ice inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-2xl px-3.5 text-xs font-bold whitespace-nowrap"
+              >
+                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+                Google Maps
+              </a>
+            )}
           </div>
 
           <div className="mt-2.5 grid grid-cols-3 gap-2">
@@ -589,7 +609,7 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
             <select
               value={zoneType}
               onChange={(e) => setZoneType(e.target.value as 'SAFE' | 'RESTRICTED')}
-              className="crystal-btn-ice h-10 rounded-xl px-3 text-xs font-bold"
+              className="crystal-btn-ice h-10 min-w-0 rounded-xl px-3 text-xs font-bold"
             >
               <option value="SAFE">Safe Zone</option>
               <option value="RESTRICTED">Restricted Zone</option>
@@ -602,9 +622,14 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
               aria-label="Geofence radius in meters"
               value={zoneRadius}
               onChange={(e) => setZoneRadius(Number(e.target.value))}
-              className="crystal-input font-mono-num h-10 rounded-xl px-3 text-xs"
+              className="crystal-input font-mono-num h-10 min-w-0 rounded-xl px-3 text-xs"
             />
           </div>
+          {zoneError && (
+            <div className="crystal-chip-rose rounded-xl px-3 py-2 text-xs font-semibold">
+              {zoneError}
+            </div>
+          )}
           <button
             type="submit"
             className="crystal-btn-emerald inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl text-xs font-bold"

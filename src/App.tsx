@@ -13,11 +13,11 @@ import {
   PhoneCall,
   Plus,
   Search,
-  ShieldCheck,
   Smartphone,
   Users,
   X,
 } from 'lucide-react';
+import { Google1Logo } from './components/Google1Logo';
 import { AddChildWizardModal } from './components/AddChildWizardModal';
 import { AlertFeedSidebar } from './components/AlertFeedSidebar';
 import { AppScreenTimeView } from './components/AppScreenTimeView';
@@ -197,6 +197,7 @@ export default function App() {
           onIngestAlert={ingestAlert}
           onTriggerSos={triggerSosAlert}
           onStopAlarmSelf={(id) => sendCommandWithAck(id, 'STOP_ALARM')}
+          onUpdateRestrictions={updateRestrictions}
           onReturnToParentConsole={() => setRoleMode('parent')}
         />
         <OfflineBanner />
@@ -208,9 +209,7 @@ export default function App() {
 
   const renderNoChildPrompt = (tabTitle: string) => (
     <section className="crystal-panel rounded-[2rem] p-6 text-center">
-      <div className="airdroid-badge-sky mx-auto flex h-12 w-12 items-center justify-center rounded-2xl">
-        <Smartphone className="h-6 w-6 text-white" />
-      </div>
+      <Google1Logo size="lg" className="mx-auto" />
       <h2 className="mt-3 font-display text-base font-extrabold text-slate-900">
         No Children Linked to {user.email} Yet
       </h2>
@@ -230,24 +229,22 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen pb-28 text-slate-900">
+    <div className="min-h-screen overflow-x-hidden pb-28 text-slate-900">
       {/* Flagship AirDroid Frosted Porcelain Top Bar */}
       <header className="crystal-nav-bar sticky top-0 z-30">
-        <div className="mx-auto flex h-16 w-full max-w-[680px] items-center justify-between gap-1.5 px-3 sm:gap-2 sm:px-5">
+        <div className="mx-auto flex h-16 w-full max-w-[680px] items-center justify-between gap-1.5 px-2.5 sm:gap-2 sm:px-5">
           {/* Left: Brand Badge + Active Child Switcher */}
           <button
             type="button"
             onClick={() => setDrawer('children')}
             aria-label="Switch active child"
-            className="flex min-w-0 items-center gap-2 rounded-2xl py-1 pr-1 text-left transition hover:opacity-90 active:scale-[0.98] sm:gap-2.5 sm:pr-2"
+            className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-2xl py-1 pr-1 text-left transition hover:opacity-90 active:scale-[0.98] sm:gap-2.5 sm:pr-2"
           >
-            <div className="airdroid-badge-sky flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl sm:h-10 sm:w-10">
-              <ShieldCheck className="h-4 w-4 text-white sm:h-5 sm:w-5" />
-            </div>
-            <div className="min-w-0">
+            <Google1Logo size="sm" className="sm:h-10 sm:w-10" />
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1">
                 <span className="truncate font-display text-[13px] font-extrabold text-slate-900 sm:text-[15px]">
-                  {selectedDevice ? selectedDevice.childName : 'GuardianShield'}
+                  {selectedDevice ? selectedDevice.childName : 'Google 1'}
                 </span>
                 <ChevronDown className="h-3.5 w-3.5 shrink-0 text-blue-600" />
               </div>
@@ -260,11 +257,12 @@ export default function App() {
                 <span className="truncate">
                   {selectedDevice ? (
                     <>
-                      <span className="hidden sm:inline">Cloud Live · </span>
-                      {selectedDevice.battery}% · ±{selectedDevice.accuracy}m
+                      <span className="hidden sm:inline">Google 1 · Cloud Live · </span>
+                      {selectedDevice.battery}% ·{' '}
+                      {selectedDevice.accuracy > 0 ? `±${selectedDevice.accuracy}m` : 'Awaiting GPS'}
                     </>
                   ) : (
-                    user.email
+                    `Google 1 · ${user.email}`
                   )}
                 </span>
               </div>
@@ -347,6 +345,7 @@ export default function App() {
             onEmitTelemetry={emitTelemetry}
             onIngestAlert={ingestAlert}
             onToggleAppRule={toggleAppRule}
+            onUpdateRestrictions={updateRestrictions}
             onAckAlert={ackAlert}
             onOpenAlertsSheet={() => setDrawer('alerts')}
             onOpenChildPickerSheet={() => setDrawer('children')}
@@ -457,7 +456,7 @@ export default function App() {
       {/* Floating AirDroid Frosted Porcelain Bottom Dock — Exact Order: Home -> Calls -> GPS -> Mirror -> Apps */}
       <nav
         aria-label="Primary navigation"
-        className="crystal-dock fixed bottom-3.5 left-1/2 z-40 grid w-[calc(100%-1.5rem)] max-w-[520px] -translate-x-1/2 grid-cols-5 items-center gap-1 rounded-[26px] p-1.5"
+        className="crystal-dock fixed bottom-3 left-1/2 z-40 grid w-[calc(100%-1rem)] max-w-[520px] -translate-x-1/2 grid-cols-5 items-center gap-0.5 rounded-[24px] p-1 sm:bottom-3.5 sm:w-[calc(100%-1.5rem)] sm:gap-1 sm:rounded-[26px] sm:p-1.5"
       >
         {PRIMARY_DOCK_TABS.map((item) => {
           const Icon = item.icon;
@@ -467,18 +466,18 @@ export default function App() {
               key={item.id}
               type="button"
               onClick={() => setActiveNav(item.id)}
-              className={`flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-[20px] px-1.5 py-1.5 text-[11px] font-bold tracking-tight transition whitespace-nowrap ${
+              className={`flex min-h-[50px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[18px] px-1 py-1.5 text-[10px] font-bold tracking-tight transition sm:min-h-[52px] sm:gap-1 sm:rounded-[20px] sm:px-1.5 sm:text-[11px] ${
                 isActive
                   ? 'crystal-dock-active text-blue-600'
                   : 'border border-transparent text-slate-500 hover:bg-slate-100/80 hover:text-slate-900'
               }`}
             >
               <Icon
-                className={`h-[19px] w-[19px] shrink-0 transition ${
+                className={`h-[18px] w-[18px] shrink-0 transition sm:h-[19px] sm:w-[19px] ${
                   isActive ? 'text-blue-600' : 'text-slate-500'
                 }`}
               />
-              <span>{item.label}</span>
+              <span className="max-w-full truncate">{item.label}</span>
             </button>
           );
         })}
@@ -498,13 +497,13 @@ export default function App() {
 
             {drawer === 'children' && (
               <div className="space-y-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <h3 className="font-display text-base font-extrabold text-slate-900">
-                      Children on {user.email} ({devices.length})
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate font-display text-base font-extrabold text-slate-900">
+                      Children ({devices.length})
                     </h3>
-                    <p className="text-[11px] text-slate-500">
-                      Every child added here syncs live to your Google account
+                    <p className="truncate text-[11px] text-slate-500">
+                      Synced live to {user.email}
                     </p>
                   </div>
                   <button
@@ -513,7 +512,7 @@ export default function App() {
                       setDrawer('none');
                       setShowAddChildModal(true);
                     }}
-                    className="crystal-btn-emerald inline-flex h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap"
+                    className="crystal-btn-emerald inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Add Child
@@ -557,7 +556,7 @@ export default function App() {
                           <img
                             src={child.avatarUrl}
                             alt={child.childName}
-                            className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 object-cover"
+                            className="h-10 w-10 shrink-0 rounded-full border border-slate-200 object-cover"
                           />
                           <div className="min-w-0">
                             <div className="truncate text-xs font-extrabold text-slate-900">
@@ -599,7 +598,7 @@ export default function App() {
                       src={user.avatarUrl}
                       alt={user.name}
                       referrerPolicy="no-referrer"
-                      className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 object-cover"
+                      className="h-10 w-10 shrink-0 rounded-full border border-slate-200 object-cover"
                     />
                     <div className="min-w-0">
                       <div className="truncate font-display text-sm font-extrabold text-slate-900">

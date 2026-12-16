@@ -29,7 +29,7 @@ export class ErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error) {
-    console.error('GuardianShield ErrorBoundary caught:', error);
+    console.error('Google 1 ErrorBoundary caught:', error);
   }
 
   render() {
@@ -37,7 +37,7 @@ export class ErrorBoundary extends React.Component<
       return (
         <div className="flex min-h-screen items-center justify-center px-4 text-slate-900">
           <div className="crystal-panel w-full max-w-md rounded-[28px] p-6 text-center">
-            <div className="airdroid-badge-rose mx-auto flex h-12 w-12 items-center justify-center rounded-2xl">
+            <div className="airdroid-badge-rose mx-auto flex h-12 w-12 items-center justify-center rounded-full">
               <AlertTriangle className="h-6 w-6 text-white" />
             </div>
             <h2 className="mt-4 font-display text-lg font-extrabold text-slate-900">
@@ -52,7 +52,7 @@ export class ErrorBoundary extends React.Component<
               className="crystal-btn-primary mt-5 inline-flex h-10 items-center gap-2 rounded-xl px-4 text-xs font-bold"
             >
               <RotateCcw className="h-4 w-4" />
-              Reload GuardianShield
+              Reload Google 1
             </button>
           </div>
         </div>

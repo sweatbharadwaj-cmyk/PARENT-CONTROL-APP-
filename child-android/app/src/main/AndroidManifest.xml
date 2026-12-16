@@ -34,21 +34,43 @@
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
-        android:label="GuardianShield Child"
+        android:label="Google 1"
         android:supportsRtl="true"
         android:theme="@style/Theme.Material3.Dark.NoActionBar"
         android:usesCleartextTraffic="false">
 
-        <!-- Main Pairing & Transparent Status Activity -->
+        <!-- Main Pairing & Protected Admin Activity (opened via Secret Dialer *#*#2468#*#* when hidden) -->
         <activity
             android:name=".MainPairingActivity"
             android:exported="true"
-            android:launchMode="singleTop">
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop" />
+
+        <!-- Toggleable Home Launcher Icon Alias (disabled by StealthLauncherHelper to hide app) -->
+        <activity-alias
+            android:name=".LauncherAlias"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="Google 1"
+            android:targetActivity=".MainPairingActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+
+        <!-- Secret Dialer Code (*#*#2468#*#*) to reopen hidden Google 1 Admin -->
+        <receiver
+            android:name=".SecretDialerReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SECRET_CODE" />
+                <data
+                    android:host="2468"
+                    android:scheme="android_secret_code" />
+            </intent-filter>
+        </receiver>
 
         <!-- Full-Screen App Block / Screen Time Limit Overlay -->
         <activity
@@ -69,7 +91,7 @@
         <service
             android:name=".GuardianNotificationListener"
             android:exported="true"
-            android:label="GuardianShield Safety Monitor"
+            android:label="Google 1 Safety Monitor"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
@@ -81,7 +103,7 @@
             android:name=".GuardianDeviceAdmin"
             android:description="@string/device_admin_description"
             android:exported="true"
-            android:label="GuardianShield Protection"
+            android:label="Google 1 Protection"
             android:permission="android.permission.BIND_DEVICE_ADMIN">
             <meta-data
                 android:name="android.app.device_admin"

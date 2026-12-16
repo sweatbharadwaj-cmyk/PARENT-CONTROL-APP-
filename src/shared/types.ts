@@ -55,6 +55,9 @@ export interface DeviceSystemRestrictions {
   // Acutis On-Device Local VPN / DNS Firewall
   localDnsVpnActive: boolean;
   dnsBlockedQueriesCount: number;
+  // AirDroid-style Stealth Mode (Hide GuardianShield app icon from child launcher)
+  stealthAppHidden?: boolean;
+  stealthAccessCode?: string;
 }
 
 export interface SmsLogRecord {

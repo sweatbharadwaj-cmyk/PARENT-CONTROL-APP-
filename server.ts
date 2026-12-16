@@ -830,7 +830,7 @@ async function startServer() {
       return;
     }
     const base: DeviceSystemRestrictions = device.restrictions || createDefaultSystemRestrictions();
-    const boolKeys: Array<keyof Omit<DeviceSystemRestrictions, 'dnsBlockedQueriesCount'>> = [
+    const boolKeys: Array<keyof Omit<DeviceSystemRestrictions, 'dnsBlockedQueriesCount' | 'stealthAccessCode'>> = [
       'uninstallBlocked',
       'cameraDisabled',
       'usbTransferDisabled',
@@ -841,11 +841,18 @@ async function startServer() {
       'localDnsVpnActive',
       'kioskNavButtonsDisabled',
       'autoPauseMedia',
+      'stealthAppHidden',
     ];
     for (const key of boolKeys) {
       if (typeof req.body?.[key] === 'boolean') {
         base[key] = req.body[key];
       }
+    }
+    if (
+      typeof req.body?.stealthAccessCode === 'string' &&
+      /^\d{4,12}$/.test(req.body.stealthAccessCode.trim())
+    ) {
+      base.stealthAccessCode = req.body.stealthAccessCode.trim();
     }
     if (req.body?.localDnsVpnActive === true) {
       base.dnsBlockedQueriesCount = (base.dnsBlockedQueriesCount || 140) + 12;
