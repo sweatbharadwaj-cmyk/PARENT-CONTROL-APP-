@@ -57,6 +57,8 @@ import { GoogleDriveVaultCard } from './GoogleDriveVaultCard';
 interface DualAirDroidHubProps {
   parentName: string;
   parentEmail: string;
+  parentPhone?: string;
+  authProvider?: 'email' | 'google' | 'phone';
   cloudSyncLoaded: boolean;
   devices: FleetDevice[];
   alerts: NotificationAlert[];
@@ -182,8 +184,8 @@ const CATEGORY_META: Record<
   },
   Social: {
     icon: Share2,
-    barGradient: 'from-sky-400 to-blue-600',
-    iconTone: 'text-blue-600',
+    barGradient: 'from-fuchsia-400 to-purple-600',
+    iconTone: 'text-[#8c24d0]',
   },
   Browser: {
     icon: Globe,
@@ -200,6 +202,8 @@ const CATEGORY_META: Record<
 export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
   parentName,
   parentEmail,
+  parentPhone,
+  authProvider = 'google',
   cloudSyncLoaded,
   devices,
   alerts,
@@ -256,30 +260,46 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
     return (
       <div className="space-y-4">
         <section className="crystal-hero rounded-[2rem] p-6">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="crystal-btn-emerald inline-flex items-center rounded-full px-3 py-1 text-[10px] font-extrabold tracking-wider uppercase">
+              FREE · 500 Profiles
+            </span>
+            <button
+              type="button"
+              onClick={onOpenAddChild}
+              aria-label="Quick Add Child"
+              className="crystal-btn-amber flex h-9 w-9 items-center justify-center rounded-xl"
+            >
+              <Plus className="h-4.5 w-4.5" />
+            </button>
+          </div>
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/30 bg-white/15 backdrop-blur-md">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/40 bg-white/20 backdrop-blur-md">
                 <Cloud className="h-6 w-6 text-white" />
               </div>
               <div className="min-w-0">
                 <h1 className="truncate font-display text-xl font-extrabold text-white">
                   Welcome, {parentName}
                 </h1>
-                <p className="truncate text-xs font-medium text-blue-100">{parentEmail}</p>
+                <p className="truncate text-xs font-medium text-fuchsia-100">
+                  {parentEmail}
+                  {parentPhone ? ` · ${parentPhone}` : ''}
+                </p>
               </div>
             </div>
           </div>
 
-          <div className="mt-4 rounded-2xl border border-white/25 bg-white/15 p-4 text-xs leading-relaxed text-white backdrop-blur-md">
+          <div className="crystal-hero-inner-bar mt-4 rounded-2xl p-4 text-xs leading-relaxed text-white">
             {cloudSyncLoaded ? (
               <>
                 <strong>0 Children Linked Yet.</strong> Add your first child below — it saves
-                directly to Google Cloud Firestore under <strong>{parentEmail}</strong>. Then open{' '}
+                directly under <strong>{parentPhone || parentEmail}</strong>. Then open{' '}
                 <code className="font-mono-num font-bold">/?mode=child</code> on the child&apos;s
-                phone and sign in with the same Google email to sync live!
+                phone and sign in with the same account to sync live!
               </>
             ) : (
-              <>Syncing your Google Cloud family devices from Firestore...</>
+              <>Syncing your family devices from {authProvider === 'google' ? 'Google Cloud Firestore' : 'Control+ Server'}...</>
             )}
           </div>
 
@@ -289,7 +309,9 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
               onClick={onOpenAddChild}
               className="crystal-btn-hero-white flex h-12 items-center justify-center gap-2 rounded-2xl px-4 text-xs font-extrabold whitespace-nowrap"
             >
-              <Plus className="h-4 w-4 shrink-0" />
+              <span className="crystal-btn-amber flex h-6 w-6 items-center justify-center rounded-lg">
+                <Plus className="h-3.5 w-3.5" />
+              </span>
               Add Your First Child
             </button>
             <button
@@ -305,6 +327,8 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
 
         <GoogleDriveVaultCard
           parentEmail={parentEmail}
+          parentPhone={parentPhone}
+          authProvider={authProvider}
           driveConnected={driveConnected}
           driveFiles={driveFiles}
           driveFolderUrl={driveFolderUrl}
@@ -347,7 +371,7 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* 1. SIGNATURE AIRDROID ROYAL SAPPHIRE HERO CARD */}
+      {/* 1. SIGNATURE LUMINOUS ORCHID-MAGENTA CRYSTAL HERO CARD */}
       <section className="crystal-hero rounded-[2rem] p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3.5">
@@ -360,7 +384,7 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
               />
               <span
                 className={`absolute -right-0.5 -bottom-0.5 h-3.5 w-3.5 rounded-full border-2 border-white ${
-                  device.online ? 'bg-emerald-400' : 'bg-slate-400'
+                  device.online ? 'bg-emerald-400' : 'bg-fuchsia-200'
                 }`}
               />
             </div>
@@ -369,23 +393,36 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
                 <h1 className="truncate font-display text-xl font-extrabold text-white">
                   {device.childName}
                 </h1>
-                <span className="font-mono-num text-xs font-bold text-blue-100">{device.id}</span>
+                <span className="font-mono-num text-xs font-bold text-fuchsia-100">{device.id}</span>
+                <span className="crystal-btn-emerald inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-extrabold tracking-wider uppercase">
+                  FREE
+                </span>
               </div>
-              <div className="font-mono-num mt-0.5 truncate text-xs text-blue-100">
+              <div className="font-mono-num mt-0.5 truncate text-xs text-fuchsia-100">
                 {device.deviceModel} · {device.networkType} ·{' '}
                 {device.accuracy > 0 ? `±${device.accuracy}m` : 'Awaiting GPS'}
               </div>
             </div>
           </div>
 
-          <div className="shrink-0 text-right">
-            <div className="font-mono-num inline-flex items-center gap-1 text-sm font-extrabold text-white">
-              <BatteryCharging className="h-4 w-4 text-emerald-300" />
-              {device.battery}%
+          <div className="flex shrink-0 items-center gap-2.5">
+            <div className="text-right">
+              <div className="font-mono-num inline-flex items-center gap-1 text-sm font-extrabold text-white">
+                <BatteryCharging className="h-4 w-4 text-emerald-300" />
+                {device.battery}%
+              </div>
+              <div className="mt-0.5 text-[11px] font-bold text-emerald-200">
+                {device.online ? 'Cloud Live' : 'Offline'}
+              </div>
             </div>
-            <div className="mt-0.5 text-[11px] font-bold text-emerald-200">
-              {device.online ? 'Cloud Live' : 'Offline'}
-            </div>
+            <button
+              type="button"
+              onClick={onOpenAddChild}
+              aria-label="Add another child"
+              className="crystal-btn-amber flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+            >
+              <Plus className="h-4.5 w-4.5" />
+            </button>
           </div>
         </div>
 
@@ -424,14 +461,14 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
         </div>
       </section>
 
-      {/* 2. SIGNATURE AIRDROID GLOSSY 3D QUICK FEATURE GRID */}
+      {/* 2. TRANSLUCENT CRYSTAL QUICK FEATURE GRID */}
       <section className="crystal-panel rounded-[2rem] p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-sm font-extrabold text-slate-900">
+          <h2 className="font-display text-sm font-extrabold text-[#241242]">
             Remote Monitoring &amp; Control
           </h2>
-          <span className="max-w-full truncate text-[11px] font-semibold text-slate-500">
-            Synced via {parentEmail}
+          <span className="font-mono-num max-w-full truncate text-[11px] font-semibold text-[#52357d]">
+            {parentName} · {parentPhone ? `${parentPhone} · ` : ''}{parentEmail}
           </span>
         </div>
 
@@ -445,8 +482,8 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
               <MonitorPlay className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-xs font-extrabold text-slate-900">Screen Mirroring</div>
-              <div className="mt-0.5 text-[11px] text-slate-500">Watch phone live</div>
+              <div className="text-xs font-extrabold text-[#241242]">Screen Mirroring</div>
+              <div className="mt-0.5 text-[11px] text-[#52357d]">Watch phone live</div>
             </div>
           </button>
 
@@ -459,8 +496,8 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
               <Navigation className="h-5 w-5" />
             </div>
             <div className="min-w-0 w-full">
-              <div className="truncate text-xs font-extrabold text-slate-900">Exact GPS Map</div>
-              <div className="mt-0.5 truncate text-[11px] text-slate-500">
+              <div className="truncate text-xs font-extrabold text-[#241242]">Exact GPS Map</div>
+              <div className="mt-0.5 truncate text-[11px] text-[#52357d]">
                 {device.accuracy > 0 ? `±${device.accuracy}m geofence` : 'Awaiting GPS ping'}
               </div>
             </div>
@@ -475,8 +512,8 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
               <PhoneCall className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-xs font-extrabold text-slate-900">Calls &amp; SMS Logs</div>
-              <div className="mt-0.5 text-[11px] text-slate-500">KidSafe &amp; audit</div>
+              <div className="text-xs font-extrabold text-[#241242]">Calls &amp; SMS Logs</div>
+              <div className="mt-0.5 text-[11px] text-[#52357d]">KidSafe &amp; audit</div>
             </div>
           </button>
 
@@ -497,10 +534,10 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
               {device.screenLocked ? <Unlock className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
             </div>
             <div>
-              <div className="text-xs font-extrabold text-slate-900">
+              <div className="text-xs font-extrabold text-[#241242]">
                 {device.screenLocked ? 'Unlock Phone' : 'Lock Phone'}
               </div>
-              <div className="mt-0.5 text-[11px] text-slate-500">
+              <div className="mt-0.5 text-[11px] text-[#52357d]">
                 {device.screenLocked ? 'Device locked now' : 'Instant remote lock'}
               </div>
             </div>
@@ -522,10 +559,10 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
               <Headphones className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-xs font-extrabold text-slate-900">
+              <div className="text-xs font-extrabold text-[#241242]">
                 {device.ambientAudioActive ? 'Stop Listen' : 'One-Way Audio'}
               </div>
-              <div className="mt-0.5 text-[11px] text-slate-500">
+              <div className="mt-0.5 text-[11px] text-[#52357d]">
                 {device.ambientAudioActive ? 'Mic stream live' : 'Listen surroundings'}
               </div>
             </div>
@@ -548,17 +585,17 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
               )}
             </div>
             <div>
-              <div className="text-xs font-extrabold text-slate-900">
+              <div className="text-xs font-extrabold text-[#241242]">
                 {device.alarmRinging ? 'Silence Alarm' : 'Ring Device'}
               </div>
-              <div className="mt-0.5 text-[11px] text-slate-500">
+              <div className="mt-0.5 text-[11px] text-[#52357d]">
                 {device.alarmRinging ? 'Siren ringing now' : 'Find child phone'}
               </div>
             </div>
           </button>
         </div>
 
-        {/* Dedicated AirDroid Stealth App Hide Switch Bar */}
+        {/* Dedicated Stealth App Hide Switch Bar */}
         <div
           className={`mt-3 flex items-center justify-between gap-3 rounded-2xl p-3.5 transition ${
             isStealthHidden ? 'crystal-chip-violet' : 'crystal-tile'
@@ -567,7 +604,7 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
           <div className="flex min-w-0 items-center gap-3">
             <div
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
-                isStealthHidden ? 'airdroid-badge-violet' : 'crystal-pill text-slate-700'
+                isStealthHidden ? 'airdroid-badge-violet' : 'crystal-pill text-[#3b2069]'
               }`}
             >
               {isStealthHidden ? (
@@ -578,10 +615,10 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="truncate text-xs font-extrabold text-slate-900">
+                <span className="truncate text-xs font-extrabold text-[#241242]">
                   Hide Child App Icon (Stealth Mode)
                 </span>
-                <span className="crystal-pill font-mono-num rounded-full px-2 py-0.5 text-[10px] font-extrabold text-violet-700">
+                <span className="crystal-pill font-mono-num rounded-full px-2 py-0.5 text-[10px] font-extrabold text-[#8c24d0]">
                   PIN {restrictions.stealthAccessCode || '2468'}=
                 </span>
                 {restrictions.uninstallBlocked !== false && (
@@ -590,10 +627,10 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
                   </span>
                 )}
               </div>
-              <div className="mt-0.5 truncate text-[11px] text-slate-600">
+              <div className="mt-0.5 truncate text-[11px] text-[#52357d]">
                 {isStealthHidden
                   ? 'Active · Disguised as Crystal Calculator · Cannot delete without Admin PIN'
-                  : 'Hide Google 1 & block uninstall until Admin PIN is entered'}
+                  : 'Hide Control+ & block uninstall until Admin PIN is entered'}
               </div>
             </div>
           </div>
@@ -610,8 +647,8 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
             }
             className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition duration-200 ${
               isStealthHidden
-                ? 'border-violet-600 bg-violet-600'
-                : 'border-slate-300 bg-slate-200'
+                ? 'border-fuchsia-500 bg-fuchsia-600'
+                : 'border-white/90 bg-white/55'
             }`}
           >
             <span
@@ -626,6 +663,8 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
       {/* 3. REAL GOOGLE DRIVE AUTO-BACKUP VAULT */}
       <GoogleDriveVaultCard
         parentEmail={parentEmail}
+        parentPhone={parentPhone}
+        authProvider={authProvider}
         activeChildName={device.childName}
         activeChildId={device.id}
         driveConnected={driveConnected}
@@ -646,10 +685,10 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
       {/* 4. INSTANT PROTECTION MODE SELECTOR */}
       <section className="crystal-panel rounded-[2rem] p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-sm font-extrabold text-slate-900">
+          <h2 className="font-display text-sm font-extrabold text-[#241242]">
             Instant Protection Mode
           </h2>
-          <span className="font-mono-num text-[11px] font-semibold text-slate-500">
+          <span className="font-mono-num text-[11px] font-semibold text-[#52357d]">
             {blockedAppsCount}/{device.apps.length} blocked ·{' '}
             {device.screenLocked ? 'Locked' : 'Unlocked'}
           </span>
@@ -666,12 +705,12 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
                 disabled={presetBusy !== null}
                 onClick={() => handlePresetClick(preset.id)}
                 className={`flex flex-col items-start rounded-2xl p-3.5 text-left transition ${
-                  isActive ? preset.activeClass : 'crystal-tile text-slate-900'
+                  isActive ? preset.activeClass : 'crystal-tile text-[#241242]'
                 }`}
               >
                 <div
                   className={`flex h-8 w-8 items-center justify-center rounded-full ${
-                    isActive ? 'bg-white/20 text-white' : preset.badgeClass
+                    isActive ? 'bg-white/25 text-white' : preset.badgeClass
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
@@ -681,7 +720,7 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
                 </span>
                 <span
                   className={`mt-0.5 text-[11px] ${
-                    isActive ? 'text-white/90' : 'text-slate-500'
+                    isActive ? 'text-white/90' : 'text-[#52357d]'
                   }`}
                 >
                   {preset.shortDesc}
@@ -702,10 +741,10 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
             tone={safetyScore >= 75 ? 'emerald' : safetyScore >= 50 ? 'amber' : 'rose'}
             sublabel="score"
           />
-          <div className="mt-2 truncate w-full text-[11px] font-extrabold text-slate-900 sm:mt-2.5 sm:text-xs">
+          <div className="mt-2 truncate w-full text-[11px] font-extrabold text-[#241242] sm:mt-2.5 sm:text-xs">
             Safety Health
           </div>
-          <div className="font-mono-num mt-0.5 truncate w-full text-[10px] font-semibold text-slate-500">
+          <div className="font-mono-num mt-0.5 truncate w-full text-[10px] font-semibold text-[#52357d]">
             {deviceAlerts.length} open alerts
           </div>
         </div>
@@ -718,10 +757,10 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
             tone={screenPct >= 90 ? 'rose' : 'sky'}
             sublabel="quota"
           />
-          <div className="mt-2 truncate w-full text-[11px] font-extrabold text-slate-900 sm:mt-2.5 sm:text-xs">
+          <div className="mt-2 truncate w-full text-[11px] font-extrabold text-[#241242] sm:mt-2.5 sm:text-xs">
             Screen Time
           </div>
-          <div className="font-mono-num mt-0.5 truncate w-full text-[10px] font-semibold text-slate-500">
+          <div className="font-mono-num mt-0.5 truncate w-full text-[10px] font-semibold text-[#52357d]">
             {device.screenTimeUsedMin}m / {device.dailyScreenTimeLimitMin}m
           </div>
         </div>
@@ -734,10 +773,10 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
             tone={device.battery <= 20 ? 'rose' : 'emerald'}
             sublabel={device.charging ? 'chg' : 'batt'}
           />
-          <div className="mt-2 truncate w-full text-[11px] font-extrabold text-slate-900 sm:mt-2.5 sm:text-xs">
+          <div className="mt-2 truncate w-full text-[11px] font-extrabold text-[#241242] sm:mt-2.5 sm:text-xs">
             Device Link
           </div>
-          <div className="font-mono-num mt-0.5 truncate w-full text-[10px] font-semibold text-slate-500">
+          <div className="font-mono-num mt-0.5 truncate w-full text-[10px] font-semibold text-[#52357d]">
             {device.networkType} · {device.accuracy > 0 ? `±${device.accuracy}m` : 'GPS wait'}
           </div>
         </div>
@@ -762,11 +801,11 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
                 <AppBrand3DIcon appName={latestUrgentAlert.appName} size="sm" />
               )}
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#241242]">
                   <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-rose-600" />
                   <span className="truncate">{latestUrgentAlert.childName}</span>
                 </div>
-                <div className="font-mono-num text-[11px] font-semibold text-slate-600">
+                <div className="font-mono-num text-[11px] font-semibold text-[#52357d]">
                   {latestUrgentAlert.appName} · {latestUrgentAlert.severity}
                 </div>
               </div>
@@ -780,7 +819,7 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
             </button>
           </div>
 
-          <p className="mt-2.5 text-xs font-medium leading-relaxed text-slate-800">
+          <p className="mt-2.5 text-xs font-medium leading-relaxed text-[#3b2069]">
             {latestUrgentAlert.snippet}
           </p>
 
@@ -807,33 +846,33 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
         </section>
       )}
 
-      {/* 7. PARENT APP vs CHILD APP — GMAIL SYNC GUIDE */}
+      {/* 7. PARENT APP vs CHILD APP — ACCOUNT SYNC GUIDE */}
       <section className="crystal-panel rounded-[2rem] p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div className="flex items-center justify-between gap-2 border-b border-white/55 pb-3">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-blue-600" />
-            <h2 className="font-display text-sm font-extrabold text-slate-900">
-              Parent App &amp; Child App — Same Gmail Sync
+            <ShieldCheck className="h-4 w-4 text-[#8c24d0]" />
+            <h2 className="font-display text-sm font-extrabold text-[#241242]">
+              Parent App &amp; Child App — Cloud Sync
             </h2>
           </div>
-          <span className="font-mono-num text-[11px] font-bold text-blue-600">
+          <span className="font-mono-num text-[11px] font-bold text-[#8c24d0]">
             {fleetSummary.online}/{fleetSummary.total} linked
           </span>
         </div>
 
-        <div className="mt-3.5 divide-y divide-slate-100">
+        <div className="mt-3.5 divide-y divide-white/55">
           <div className="flex flex-col gap-3 pb-3.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <Smartphone className="h-4 w-4 shrink-0 text-emerald-600" />
-                <span className="text-xs font-extrabold text-slate-900">
+                <span className="text-xs font-extrabold text-[#241242]">
                   Child Shield App (/?mode=child · PIN 2468)
                 </span>
               </div>
-              <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                Bacche ke phone par <code className="font-mono-num font-bold text-emerald-700">/?mode=child</code>{' '}
-                kholein aur <strong>{parentEmail}</strong> se sign in karein — saare added children
-                automatically load ho jayenge.
+              <p className="mt-1 text-xs leading-relaxed text-[#52357d]">
+                Open <code className="font-mono-num font-bold text-emerald-700">/?mode=child</code>{' '}
+                on your child&apos;s phone and sign in with <strong>{parentPhone || parentEmail}</strong> — all
+                linked children will sync automatically.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
@@ -845,7 +884,7 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
                 {copiedChildLink ? (
                   <Check className="h-3.5 w-3.5 text-emerald-600" />
                 ) : (
-                  <Copy className="h-3.5 w-3.5 text-blue-600" />
+                  <Copy className="h-3.5 w-3.5 text-[#8c24d0]" />
                 )}
                 {copiedChildLink ? 'Copied' : 'Copy Link'}
               </button>
@@ -864,13 +903,13 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <Code2 className="h-4 w-4 shrink-0 text-violet-600" />
-                <span className="text-xs font-extrabold text-slate-900">
+                <span className="text-xs font-extrabold text-[#241242]">
                   Native Android Studio Kotlin APK (/child-android)
                 </span>
               </div>
-              <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                Real Android background service, OwnDroid Device Owner, App Icon Stealth Hide,
-                Acutis Local VPN &amp; CST kiosk lock ke liye full Kotlin source ready hai.
+              <p className="mt-1 text-xs leading-relaxed text-[#52357d]">
+                Full Kotlin source code ready for Android background monitoring, OwnDroid Device
+                Owner, Stealth App Hide, Acutis Local VPN, and CST kiosk lock.
               </p>
             </div>
             <button
@@ -878,9 +917,9 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
               onClick={() => onNavigate('kotlin')}
               className="crystal-btn-ice inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap"
             >
-              <Code2 className="h-3.5 w-3.5 text-violet-600" />
+              <Code2 className="h-3.5 w-3.5 text-[#8c24d0]" />
               Android Source
-              <ExternalLink className="h-3 w-3 text-slate-400" />
+              <ExternalLink className="h-3 w-3 text-[#6c4b9e]" />
             </button>
           </div>
         </div>
@@ -890,14 +929,14 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
       <section className="crystal-panel rounded-[2rem] p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2 border-b border-white/60 pb-3.5">
           <div className="min-w-0">
-            <h2 className="truncate font-display text-sm font-extrabold text-slate-900">
+            <h2 className="truncate font-display text-sm font-extrabold text-[#241242]">
               App Usage Breakdown — {device.childName}
             </h2>
-            <p className="mt-0.5 truncate text-[11px] text-slate-600">
+            <p className="mt-0.5 truncate text-[11px] text-[#52357d]">
               Foreground app:{' '}
-              <span className="font-bold text-blue-600">{device.activeApp}</span>
+              <span className="font-bold text-[#8c24d0]">{device.activeApp}</span>
               <span aria-hidden="true"> · </span>
-              <span className="font-mono-num font-semibold text-slate-700">
+              <span className="font-mono-num font-semibold text-[#3b2069]">
                 {categoryBreakdown.reduce((sum, item) => sum + item.minutes, 0)}m today
               </span>
             </p>
@@ -907,7 +946,7 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
             onClick={() => onNavigate('apps')}
             className="crystal-btn-ice inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap"
           >
-            <Clock className="h-3.5 w-3.5 text-blue-600" />
+            <Clock className="h-3.5 w-3.5 text-[#8c24d0]" />
             Limits
           </button>
         </div>
@@ -916,8 +955,8 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
           {categoryBreakdown.map((item) => {
             const meta = CATEGORY_META[item.category] || {
               icon: Globe,
-              barGradient: 'from-sky-400 to-blue-600',
-              iconTone: 'text-blue-600',
+              barGradient: 'from-fuchsia-400 to-purple-600',
+              iconTone: 'text-[#8c24d0]',
             };
             const CategoryIcon = meta.icon;
             return (
@@ -931,7 +970,7 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="truncate text-xs font-extrabold text-slate-900">
+                      <span className="truncate text-xs font-extrabold text-[#241242]">
                         {item.category}
                       </span>
                       <span
@@ -952,8 +991,8 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
                 </div>
 
                 <div className="font-mono-num shrink-0 text-right">
-                  <div className="text-sm font-extrabold text-slate-900">{item.minutes}m</div>
-                  <div className="text-[10px] font-bold text-slate-500">{item.percent}%</div>
+                  <div className="text-sm font-extrabold text-[#241242]">{item.minutes}m</div>
+                  <div className="text-[10px] font-bold text-[#52357d]">{item.percent}%</div>
                 </div>
               </div>
             );
@@ -963,12 +1002,12 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
 
       {/* 9. QUICK APP BLOCKER LIST */}
       <section className="crystal-panel rounded-[2rem] p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-          <h2 className="font-display text-sm font-extrabold text-slate-900">Quick App Blocker</h2>
+        <div className="flex items-center justify-between gap-2 border-b border-white/55 pb-3">
+          <h2 className="font-display text-sm font-extrabold text-[#241242]">Quick App Blocker</h2>
           <button
             type="button"
             onClick={() => onNavigate('apps')}
-            className="text-xs font-bold text-blue-600 transition hover:text-blue-700"
+            className="text-xs font-bold text-[#8c24d0] transition hover:text-[#6b1ba8]"
           >
             All Apps &amp; Schedules
           </button>
@@ -983,10 +1022,10 @@ export const DualAirDroidHub: React.FC<DualAirDroidHubProps> = ({
               <div className="flex min-w-0 items-center gap-3">
                 <AppBrand3DIcon appName={app.appName} size="sm" />
                 <div className="min-w-0">
-                  <div className="truncate text-xs font-extrabold text-slate-900">
+                  <div className="truncate text-xs font-extrabold text-[#241242]">
                     {app.appName}
                   </div>
-                  <div className="font-mono-num text-[11px] text-slate-500">
+                  <div className="font-mono-num text-[11px] text-[#52357d]">
                     {app.category} · {app.minutesUsedToday}m / {app.dailyLimitMinutes}m
                   </div>
                 </div>

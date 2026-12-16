@@ -126,14 +126,14 @@ export const StealthCalculatorDisguise: React.FC<StealthCalculatorDisguiseProps>
     'flex h-14 items-center justify-center rounded-full text-lg font-extrabold select-none sm:h-16';
 
   return (
-    <div className="min-h-screen overflow-x-hidden px-3.5 py-6 text-slate-900 sm:px-5 sm:py-10">
+    <div className="min-h-screen overflow-x-hidden px-3.5 py-6 text-[#241242] sm:px-5 sm:py-10">
       <div className="mx-auto w-full max-w-[390px] space-y-4">
         {justHiddenBanner && (
           <div className="crystal-chip-emerald flex items-start justify-between gap-2.5 rounded-2xl px-3.5 py-3 text-[11px]">
             <div className="leading-relaxed">
               <span className="font-extrabold text-emerald-900">Stealth Mode Active:</span> App icon
               is hidden behind this Crystal Calculator. Enter PIN{' '}
-              <span className="crystal-pill font-mono-num mx-0.5 inline-flex items-center rounded-lg px-1.5 py-0.5 font-extrabold text-blue-700">
+              <span className="crystal-pill font-mono-num mx-0.5 inline-flex items-center rounded-lg px-1.5 py-0.5 font-extrabold text-[#8c24d0]">
                 {expectedPin} =
               </span>{' '}
               anytime to reopen Parent Admin.
@@ -155,19 +155,19 @@ export const StealthCalculatorDisguise: React.FC<StealthCalculatorDisguiseProps>
           aria-label="Calculator"
           className="crystal-phone-shell rounded-[34px] p-4 sm:p-5"
         >
-          <div className="flex items-center justify-between px-1 pb-2.5 text-xs font-extrabold text-slate-600">
+          <div className="flex items-center justify-between px-1 pb-2.5 text-xs font-extrabold text-[#52357d]">
             <span>Calculator</span>
-            <span className="crystal-pill font-mono-num rounded-xl px-2.5 py-0.5 text-[10px] font-bold text-blue-700">
+            <span className="crystal-pill font-mono-num rounded-xl px-2.5 py-0.5 text-[10px] font-bold text-[#8c24d0]">
               Standard
             </span>
           </div>
 
           {/* Translucent Crystal Glass Readout Display */}
           <div className="crystal-tile mb-4 rounded-2xl px-4 py-4 text-right">
-            <div className="font-mono-num min-h-[18px] truncate text-xs font-semibold text-slate-500">
+            <div className="font-mono-num min-h-[18px] truncate text-xs font-semibold text-[#6c4b9e]">
               {expression || '\u00A0'}
             </div>
-            <div className="font-mono-num mt-1 truncate text-4xl font-extrabold tracking-tight text-slate-900">
+            <div className="font-mono-num mt-1 truncate text-4xl font-extrabold tracking-tight text-[#241242]">
               {display}
             </div>
           </div>
@@ -184,14 +184,14 @@ export const StealthCalculatorDisguise: React.FC<StealthCalculatorDisguiseProps>
             <button
               type="button"
               onClick={handleToggleSign}
-              className={`${buttonBase} crystal-btn-ice text-base text-slate-700`}
+              className={`${buttonBase} crystal-btn-ice text-base text-[#3b2069]`}
             >
               +/-
             </button>
             <button
               type="button"
               onClick={handlePercent}
-              className={`${buttonBase} crystal-btn-ice text-base text-slate-700`}
+              className={`${buttonBase} crystal-btn-ice text-base text-[#3b2069]`}
             >
               %
             </button>
@@ -210,7 +210,7 @@ export const StealthCalculatorDisguise: React.FC<StealthCalculatorDisguiseProps>
                 key={d}
                 type="button"
                 onClick={() => handleDigit(d)}
-                className={`${buttonBase} crystal-tile font-mono-num text-slate-900`}
+                className={`${buttonBase} crystal-tile font-mono-num text-[#241242]`}
               >
                 {d}
               </button>
@@ -230,7 +230,7 @@ export const StealthCalculatorDisguise: React.FC<StealthCalculatorDisguiseProps>
                 key={d}
                 type="button"
                 onClick={() => handleDigit(d)}
-                className={`${buttonBase} crystal-tile font-mono-num text-slate-900`}
+                className={`${buttonBase} crystal-tile font-mono-num text-[#241242]`}
               >
                 {d}
               </button>
@@ -250,7 +250,7 @@ export const StealthCalculatorDisguise: React.FC<StealthCalculatorDisguiseProps>
                 key={d}
                 type="button"
                 onClick={() => handleDigit(d)}
-                className={`${buttonBase} crystal-tile font-mono-num text-slate-900`}
+                className={`${buttonBase} crystal-tile font-mono-num text-[#241242]`}
               >
                 {d}
               </button>
@@ -268,14 +268,14 @@ export const StealthCalculatorDisguise: React.FC<StealthCalculatorDisguiseProps>
             <button
               type="button"
               onClick={() => handleDigit('0')}
-              className={`${buttonBase} crystal-tile font-mono-num text-slate-900`}
+              className={`${buttonBase} crystal-tile font-mono-num text-[#241242]`}
             >
               0
             </button>
             <button
               type="button"
               onClick={() => handleDigit('.')}
-              className={`${buttonBase} crystal-tile font-mono-num text-slate-900`}
+              className={`${buttonBase} crystal-tile font-mono-num text-[#241242]`}
             >
               .
             </button>
@@ -283,7 +283,7 @@ export const StealthCalculatorDisguise: React.FC<StealthCalculatorDisguiseProps>
               type="button"
               onClick={handleBackspace}
               aria-label="Backspace"
-              className={`${buttonBase} crystal-btn-ice text-slate-700`}
+              className={`${buttonBase} crystal-btn-ice text-[#3b2069]`}
             >
               <Delete className="h-5 w-5" />
             </button>

@@ -64,9 +64,8 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
     [devices, activeChildId]
   );
 
-  if (!device) return null;
-
   const handleSyncRealGps = () => {
+    if (!device) return;
     if (!('geolocation' in navigator)) {
       setSensorStatus('Geolocation is not supported in this browser.');
       return;
@@ -98,6 +97,7 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
   };
 
   const handleSyncRealBattery = async () => {
+    if (!device) return;
     let batteryLevel = device.battery;
     let charging = device.charging;
     try {
@@ -123,6 +123,7 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
   };
 
   const handlePushRealScreen = async () => {
+    if (!device) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
       setSensorStatus('Screen capture API is unsupported on this device/browser.');
       return;
@@ -152,6 +153,7 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
   };
 
   const handleLaunchApp = (appName: string, isBlocked: boolean) => {
+    if (!device) return;
     if (isBlocked) {
       setBlockedOverlayApp(appName);
     } else {
@@ -166,41 +168,43 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
       <section className="crystal-hero rounded-[28px] p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/30 bg-white/18 shadow-sm backdrop-blur-sm">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/40 bg-white/22 shadow-sm backdrop-blur-sm">
               <Code2 className="h-5 w-5 text-white" />
             </div>
             <div className="min-w-0">
               <h2 className="truncate font-display text-base font-extrabold text-white">
                 Child Android APK Source &amp; Diagnostics
               </h2>
-              <p className="text-xs text-blue-100">
+              <p className="text-xs text-fuchsia-50">
                 OwnDroid DeviceOwner, Acutis Local VPN, CST Kiosk &amp; KidSafe Kotlin modules
               </p>
             </div>
           </div>
 
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <select
-              aria-label="Select child device"
-              value={device.id}
-              onChange={(e) => onSelectChildId(e.target.value)}
-              className="crystal-btn-hero-glass h-9 w-full min-w-0 max-w-full rounded-xl pl-3 pr-8 text-xs font-semibold sm:w-auto"
-            >
-              {devices.slice(0, 20).map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.childName} ({d.id})
-                </option>
-              ))}
-            </select>
+            {device && (
+              <select
+                aria-label="Select child device"
+                value={device.id}
+                onChange={(e) => onSelectChildId(e.target.value)}
+                className="crystal-btn-hero-glass h-9 w-full min-w-0 max-w-full rounded-xl pl-3 pr-8 text-xs font-semibold sm:w-auto"
+              >
+                {devices.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.childName} ({d.id})
+                  </option>
+                ))}
+              </select>
+            )}
 
-            <div className="flex rounded-xl border border-white/25 bg-white/14 p-0.5 backdrop-blur-sm">
+            <div className="flex rounded-xl border border-white/30 bg-white/18 p-0.5 backdrop-blur-sm">
               <button
                 type="button"
                 onClick={() => setSubTab('kotlin')}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition ${
                   subTab === 'kotlin'
                     ? 'crystal-btn-hero-white'
-                    : 'text-white/85 hover:text-white'
+                    : 'text-white/90 hover:text-white'
                 }`}
               >
                 <Code2 className="h-3.5 w-3.5" />
@@ -212,7 +216,7 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition ${
                   subTab === 'companion'
                     ? 'crystal-btn-hero-white'
-                    : 'text-white/85 hover:text-white'
+                    : 'text-white/90 hover:text-white'
                 }`}
               >
                 <Smartphone className="h-3.5 w-3.5" />
@@ -223,22 +227,22 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
         </div>
 
         {/* Clear Parent App vs Child App Map */}
-        <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-white/25 bg-white/14 p-3.5 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 space-y-1 text-xs text-blue-50">
+        <div className="crystal-hero-inner-bar mt-4 flex flex-col gap-3 rounded-2xl p-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 space-y-1 text-xs text-fuchsia-50">
             <div>
               <strong className="text-white">Parent App:</strong> Current console (Home · Calls · GPS
               · Mirror · Apps)
             </div>
             <div>
               <strong className="text-emerald-200">Child Web App:</strong>{' '}
-              <code className="font-mono-num rounded bg-white/18 px-1.5 py-0.5 text-white">
+              <code className="font-mono-num rounded bg-white/20 px-1.5 py-0.5 text-white">
                 /?mode=child
               </code>{' '}
               (Admin PIN <code className="font-mono-num font-bold text-white">2468</code>)
             </div>
             <div>
-              <strong className="text-sky-100">Child Native Android APK:</strong>{' '}
-              <code className="font-mono-num rounded bg-white/18 px-1.5 py-0.5 text-white">
+              <strong className="text-amber-100">Child Native Android APK:</strong>{' '}
+              <code className="font-mono-num rounded bg-white/20 px-1.5 py-0.5 text-white">
                 /child-android/
               </code>
             </div>
@@ -294,24 +298,45 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
           </div>
 
           <div className="crystal-tile rounded-2xl p-3.5">
-            <div className="font-mono-num break-all text-xs font-bold text-blue-600">
+            <div className="font-mono-num break-all text-xs font-bold text-[#8c24d0]">
               {activeDoc.path}
             </div>
-            <p className="mt-1 text-xs text-slate-600">{activeDoc.summary}</p>
+            <p className="mt-1 text-xs text-[#52357d]">{activeDoc.summary}</p>
           </div>
 
-          <pre className="font-mono-num max-h-[420px] overflow-auto rounded-2xl border border-slate-200 bg-slate-900 p-4 text-xs leading-relaxed text-sky-200">
+          <pre className="crystal-code-surface font-mono-num max-h-[420px] overflow-auto rounded-2xl p-4 text-xs leading-relaxed">
             <code>{activeDoc.code}</code>
           </pre>
+        </section>
+      ) : !device ? (
+        <section className="crystal-panel rounded-[26px] p-6 text-center">
+          <Smartphone className="mx-auto h-8 w-8 text-[#8c24d0]" />
+          <h3 className="mt-2 font-display text-sm font-extrabold text-[#241242]">
+            No Child Device Linked Yet
+          </h3>
+          <p className="mt-1 text-xs text-[#52357d]">
+            Add a child profile first from Home or open the Standalone Child Phone App to sync live
+            GPS, battery, and screen mirror frames.
+          </p>
+          {onOpenStandaloneChild && (
+            <button
+              type="button"
+              onClick={onOpenStandaloneChild}
+              className="crystal-btn-primary mt-4 inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-bold"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              Open Child Phone App
+            </button>
+          )}
         </section>
       ) : (
         <div className="space-y-4">
           <div className="crystal-panel rounded-[26px] p-4 sm:p-5">
-            <h3 className="flex items-center gap-2 font-display text-sm font-extrabold text-slate-900">
+            <h3 className="flex items-center gap-2 font-display text-sm font-extrabold text-[#241242]">
               <Radio className="h-4 w-4 text-emerald-600" />
               Real Browser Telemetry &amp; Screen Sync
             </h3>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-[#5a3a8a]">
               Reads genuine GPS coordinates, battery status, and live screen frames from this device
             </p>
 
@@ -330,7 +355,7 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
                 onClick={() => void handleSyncRealBattery()}
                 className="crystal-btn-ice inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold"
               >
-                <Battery className="h-3.5 w-3.5 text-blue-600" />
+                <Battery className="h-3.5 w-3.5 text-[#8c24d0]" />
                 Sync Battery
               </button>
 
@@ -351,21 +376,21 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
             )}
           </div>
 
-          {/* Mini Phone Preview */}
+          {/* Mini Crystal Phone Preview */}
           <div className="crystal-phone-shell relative mx-auto w-full max-w-[380px] overflow-hidden rounded-[28px] p-4">
             <div className="crystal-chip-emerald flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-[11px]">
-              <Shield className="h-4 w-4 shrink-0 text-emerald-600" />
+              <Shield className="h-4 w-4 shrink-0 text-emerald-700" />
               <div className="min-w-0">
-                <div className="font-bold text-emerald-950">Device Protected by Google 1</div>
-                <div className="truncate text-[10px] font-medium text-emerald-700">
+                <div className="font-bold text-emerald-950">Device Protected by Control+</div>
+                <div className="truncate text-[10px] font-medium text-emerald-800">
                   OwnDroid + Acutis VPN + CST Kiosk active
                 </div>
               </div>
             </div>
 
-            <div className="mt-3 flex items-center justify-between text-xs text-slate-600">
-              <span className="truncate font-bold text-slate-900">{device.childName}</span>
-              <span className="font-mono-num shrink-0 flex items-center gap-1.5 font-semibold text-slate-700">
+            <div className="mt-3 flex items-center justify-between text-xs text-[#52357d]">
+              <span className="truncate font-bold text-[#241242]">{device.childName}</span>
+              <span className="font-mono-num flex shrink-0 items-center gap-1.5 font-semibold text-[#3f2269]">
                 <Battery className="h-3.5 w-3.5 text-emerald-600" />
                 {device.battery}% · {device.networkType}
               </span>
@@ -398,7 +423,7 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
                     className={`flex min-w-0 items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left text-xs font-semibold ${
                       app.blocked
                         ? 'crystal-chip-rose text-rose-950'
-                        : 'crystal-tile text-slate-900'
+                        : 'crystal-tile text-[#241242]'
                     }`}
                   >
                     <span className="flex min-w-0 items-center gap-2">
@@ -411,18 +436,18 @@ export const ChildClientSimulator: React.FC<ChildClientSimulatorProps> = ({
             </div>
 
             {blockedOverlayApp && (
-              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-blue-950/75 p-6 text-center backdrop-blur-2xl">
-                <AlertTriangle className="h-10 w-10 text-amber-400" />
+              <div className="crystal-phone-overlay absolute inset-0 z-20 flex flex-col items-center justify-center rounded-[26px] p-6 text-center">
+                <AlertTriangle className="h-10 w-10 text-amber-200" />
                 <h3 className="mt-3 font-display text-base font-extrabold text-white">
                   Time Limit Reached
                 </h3>
-                <p className="mt-1 text-xs text-blue-100">
-                  {blockedOverlayApp} is blocked by Google 1 Parent Policy.
+                <p className="mt-1 text-xs text-fuchsia-50">
+                  {blockedOverlayApp} is blocked by Control+ Parent Policy.
                 </p>
                 <button
                   type="button"
                   onClick={() => setBlockedOverlayApp(null)}
-                  className="crystal-btn-primary mt-4 rounded-xl px-4 py-2 text-xs font-bold"
+                  className="crystal-btn-hero-white mt-4 rounded-xl px-4 py-2 text-xs font-extrabold"
                 >
                   Close Overlay
                 </button>

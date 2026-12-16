@@ -177,7 +177,21 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
     geofenceLayerRef.current = geofenceLayer;
     routeLayerRef.current = routeLayer;
 
+    const resizeTimer = window.setTimeout(() => {
+      map.invalidateSize();
+    }, 140);
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && mapContainerRef.current) {
+      observer = new ResizeObserver(() => {
+        map.invalidateSize();
+      });
+      observer.observe(mapContainerRef.current);
+    }
+
     return () => {
+      window.clearTimeout(resizeTimer);
+      observer?.disconnect();
       map.remove();
       mapRef.current = null;
       tileLayerRef.current = null;
@@ -209,7 +223,7 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
     for (const dev of devices) {
       if (!hasRealCoords(dev)) continue;
       const hasRisk = dev.unreadAlerts > 0 || !dev.insideSafeZone;
-      const color = !dev.online ? '#64748B' : hasRisk ? '#ED2849' : '#0EA66C';
+      const color = !dev.online ? '#a876c8' : hasRisk ? '#ED2849' : '#0EA66C';
       const isSelected = dev.id === selectedDeviceId;
       const size = isSelected ? 20 : 15;
       const icon = L.divIcon({
@@ -269,14 +283,14 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
     if (points.length === 0) return;
 
     const latLngs: L.LatLngExpression[] = points.map((p) => [p.lat, p.lng]);
-    L.polyline(latLngs, { color: '#1677FF', weight: 3.5, dashArray: '6 6' }).addTo(layer);
+    L.polyline(latLngs, { color: '#9B26DF', weight: 3.5, dashArray: '6 6' }).addTo(layer);
 
     const activePoint = points[Math.min(playbackIdx, points.length - 1)];
     if (activePoint) {
       L.circle([activePoint.lat, activePoint.lng], {
         radius: Math.max(4, selectedDevice.accuracy),
-        color: '#1677FF',
-        fillColor: '#1677FF',
+        color: '#9B26DF',
+        fillColor: '#9B26DF',
         fillOpacity: 0.2,
         weight: 1.5,
       }).addTo(layer);
@@ -284,7 +298,7 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
       L.circleMarker([activePoint.lat, activePoint.lng], {
         radius: 9,
         color: '#FFFFFF',
-        fillColor: '#1677FF',
+        fillColor: '#9B26DF',
         fillOpacity: 1,
         weight: 2.5,
       }).addTo(layer);
@@ -330,23 +344,23 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
     <div className="space-y-4">
       {/* Live GNSS & Satellite Map Card */}
       <section className="crystal-panel overflow-hidden rounded-[28px]">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 px-3.5 py-3.5 sm:px-4">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-white/55 px-3.5 py-3.5 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
-            <Navigation className="h-4 w-4 shrink-0 text-blue-600" />
-            <h2 className="truncate font-display text-sm font-extrabold text-slate-900 sm:text-base">
+            <Navigation className="h-4 w-4 shrink-0 text-[#8c24d0]" />
+            <h2 className="truncate font-display text-sm font-extrabold text-[#241242] sm:text-base">
               KidSafe Live GPS &amp; Geofence Radar
             </h2>
           </div>
 
           <div className="crystal-track flex max-w-full flex-wrap items-center gap-1 rounded-xl p-0.5">
-            <Layers className="ml-1.5 h-3.5 w-3.5 shrink-0 text-blue-600" />
+            <Layers className="ml-1.5 h-3.5 w-3.5 shrink-0 text-[#8c24d0]" />
             {(Object.keys(MAP_LAYERS) as MapLayerKey[]).map((key) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => setMapLayer(key)}
                 className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition whitespace-nowrap ${
-                  mapLayer === key ? 'crystal-btn-primary' : 'text-slate-600 hover:text-slate-900'
+                  mapLayer === key ? 'crystal-btn-primary' : 'text-[#52357d] hover:text-[#241242]'
                 }`}
               >
                 {MAP_LAYERS[key].label}
@@ -359,7 +373,7 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
 
         {/* Route Playback Scrubber */}
         {selectedDevice && selectedDevice.routeHistory.length > 0 && (
-          <div className="border-t border-slate-100 bg-slate-50/90 px-4 py-3.5">
+          <div className="border-t border-white/55 bg-white/50 px-4 py-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2.5">
                 <button
@@ -385,10 +399,10 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
                     </>
                   )}
                 </button>
-                <span className="font-extrabold text-slate-900">{selectedDevice.childName}</span>
+                <span className="font-extrabold text-[#241242]">{selectedDevice.childName}</span>
               </div>
 
-              <span className="font-mono-num text-[11px] font-bold text-blue-600">
+              <span className="font-mono-num text-[11px] font-bold text-[#8c24d0]">
                 {activeRoutePoint
                   ? `${activeRoutePoint.label} · ${activeRoutePoint.speedKmh} km/h · ${new Date(activeRoutePoint.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
                   : 'Current'}
@@ -404,7 +418,7 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
                 setIsPlayingRoute(false);
                 setPlaybackIdx(Number(e.target.value));
               }}
-              className="mt-2.5 w-full accent-blue-600"
+              className="mt-2.5 w-full accent-fuchsia-600"
             />
           </div>
         )}
@@ -413,7 +427,7 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
       {/* Quick Child Jump Search */}
       <section className="crystal-panel rounded-[26px] p-4">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-blue-600" />
+          <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[#8c24d0]" />
           <input
             type="text"
             value={childQuery}
@@ -434,10 +448,10 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
                 }}
                 className="crystal-tile flex w-full items-center justify-between rounded-xl px-3.5 py-2 text-left text-xs"
               >
-                <span className="truncate font-bold text-slate-900">
-                  {dev.childName} <span className="font-mono-num text-slate-500">· {dev.id}</span>
+                <span className="truncate font-bold text-[#241242]">
+                  {dev.childName} <span className="font-mono-num text-[#52357d]">· {dev.id}</span>
                 </span>
-                <span className="font-mono-num shrink-0 text-[11px] font-bold text-blue-600">
+                <span className="font-mono-num shrink-0 text-[11px] font-bold text-[#8c24d0]">
                   Fly To
                 </span>
               </button>
@@ -449,15 +463,15 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
       {/* Selected Child Telemetry & Remote Actions */}
       {selectedDevice && (
         <section className="crystal-panel rounded-[26px] p-4 sm:p-5">
-          <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+          <div className="flex items-start justify-between gap-2 border-b border-white/55 pb-3">
             <div className="min-w-0">
-              <div className="font-mono-num text-[11px] font-bold text-blue-600">
+              <div className="font-mono-num text-[11px] font-bold text-[#8c24d0]">
                 {selectedDevice.id} · {selectedDevice.battery}% Battery
               </div>
-              <h3 className="truncate font-display text-base font-extrabold text-slate-900">
+              <h3 className="truncate font-display text-base font-extrabold text-[#241242]">
                 {selectedDevice.childName}
               </h3>
-              <p className="truncate text-xs text-slate-500">
+              <p className="truncate text-xs text-[#52357d]">
                 {selectedDevice.locationLabel}
                 {selectedDevice.accuracy > 0 ? ` · ±${selectedDevice.accuracy}m` : ''}
               </p>
@@ -478,15 +492,15 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
 
           <div className="mt-3 grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2">
             <div className="crystal-tile rounded-2xl p-3">
-              <div className="text-[11px] text-slate-500">Exact Coordinates</div>
-              <div className="font-mono-num mt-0.5 truncate text-xs font-extrabold text-slate-900">
+              <div className="text-[11px] text-[#52357d]">Exact Coordinates</div>
+              <div className="font-mono-num mt-0.5 truncate text-xs font-extrabold text-[#241242]">
                 {hasRealCoords(selectedDevice)
                   ? `${selectedDevice.lat.toFixed(6)}, ${selectedDevice.lng.toFixed(6)}`
                   : 'Awaiting live GPS ping'}
               </div>
             </div>
             <div className="crystal-tile rounded-2xl p-3">
-              <div className="text-[11px] text-slate-500">GNSS Precision</div>
+              <div className="text-[11px] text-[#52357d]">GNSS Precision</div>
               <div className="font-mono-num mt-0.5 truncate text-xs font-extrabold text-emerald-600">
                 {selectedDevice.accuracy > 0
                   ? formatGpsPrecisionStatus(selectedDevice.accuracy).modeLabel
@@ -514,7 +528,7 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
                 rel="noopener noreferrer"
                 className="crystal-btn-ice inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-2xl px-3.5 text-xs font-bold whitespace-nowrap"
               >
-                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#8c24d0]" />
                 Google Maps
               </a>
             )}
@@ -572,7 +586,7 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
       {/* Geofence Zones Manager */}
       <section className="crystal-panel rounded-[26px] p-4 sm:p-5">
         <div className="flex items-center justify-between">
-          <h3 className="flex items-center gap-2 font-display text-sm font-extrabold text-slate-900">
+          <h3 className="flex items-center gap-2 font-display text-sm font-extrabold text-[#241242]">
             <MapPin className="h-4 w-4 text-emerald-600" />
             Geofence Safety Zones ({geofences.length})
           </h3>
@@ -656,8 +670,8 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
                 }}
                 className="min-w-0 flex-1 text-left"
               >
-                <div className="truncate font-bold text-slate-900">{zone.name}</div>
-                <div className="font-mono-num text-[11px] text-slate-500">
+                <div className="truncate font-bold text-[#241242]">{zone.name}</div>
+                <div className="font-mono-num text-[11px] text-[#52357d]">
                   <span
                     className={
                       zone.type === 'SAFE'
@@ -678,7 +692,7 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
                   className={`rounded-lg p-1.5 transition ${
                     zone.active
                       ? 'text-emerald-600 hover:bg-emerald-50'
-                      : 'text-slate-400 hover:bg-slate-100'
+                      : 'text-[#6c4b9e] hover:bg-white/60'
                   }`}
                 >
                   <Power className="h-3.5 w-3.5" />
@@ -687,7 +701,7 @@ export const FleetMapView: React.FC<FleetMapViewProps> = ({
                   type="button"
                   onClick={() => onDeleteGeofence(zone.id)}
                   aria-label={`Remove geofence ${zone.name}`}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                  className="rounded-lg p-1.5 text-[#6c4b9e] hover:bg-rose-50 hover:text-rose-600"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>

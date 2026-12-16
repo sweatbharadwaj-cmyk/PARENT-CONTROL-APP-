@@ -13,6 +13,7 @@ import {
   ackCloudAlert,
   auth,
   clearDriveAccessToken,
+  confirmFirebasePhoneOtp,
   connectGoogleDriveScope,
   createCloudAlert,
   db,
@@ -27,6 +28,7 @@ import {
   handleFirestoreError,
   initGoogleAuth,
   sanitizeFirestoreId,
+  sendFirebasePhoneOtp,
   upsertCloudDevice,
   upsertCloudFamilySettings,
   upsertCloudGeofence,
@@ -39,7 +41,10 @@ import {
   type DriveBackupFile,
 } from '../services/googleDriveService';
 import {
+  DEFAULT_FAMILY_GROUPS,
   createDefaultSystemRestrictions,
+  createEmptyFleetState,
+  createStarterApps,
   evaluateGeofenceStatus,
   isValidDomainName,
   isValidIndividualOtp,
@@ -48,8 +53,6 @@ import {
   validateInternationalPhone,
 } from '../shared/safetyRules';
 import type {
-  AppRule,
-  ChildGroup,
   CommandAckResponse,
   ContactTrustStatus,
   DeviceSchedules,
@@ -69,104 +72,7 @@ export interface ToastNotice {
   tone: 'success' | 'warning' | 'danger' | 'info';
 }
 
-const DEFAULT_GROUPS: ChildGroup[] = [
-  {
-    id: 'grp-family',
-    name: 'Family Core',
-    masterCode: 'GRP-FAM101',
-    description: 'Primary family smartphones linked to your Google account',
-  },
-  {
-    id: 'grp-school',
-    name: 'School & Study',
-    masterCode: 'GRP-SCH204',
-    description: 'Study-hours protected student devices',
-  },
-];
-
-function createStarterApps(deviceId: string): AppRule[] {
-  return [
-    {
-      id: `${deviceId}-whatsapp`,
-      packageName: 'com.whatsapp',
-      appName: 'WhatsApp',
-      category: 'Messaging',
-      minutesUsedToday: 0,
-      dailyLimitMinutes: 60,
-      blocked: false,
-      hidden: false,
-      suspended: false,
-    },
-    {
-      id: `${deviceId}-youtube`,
-      packageName: 'com.google.android.youtube',
-      appName: 'YouTube',
-      category: 'Video',
-      minutesUsedToday: 0,
-      dailyLimitMinutes: 60,
-      blocked: false,
-      hidden: false,
-      suspended: false,
-    },
-    {
-      id: `${deviceId}-instagram`,
-      packageName: 'com.instagram.android',
-      appName: 'Instagram',
-      category: 'Social',
-      minutesUsedToday: 0,
-      dailyLimitMinutes: 45,
-      blocked: false,
-      hidden: false,
-      suspended: false,
-    },
-    {
-      id: `${deviceId}-chrome`,
-      packageName: 'com.android.chrome',
-      appName: 'Chrome',
-      category: 'Browser',
-      minutesUsedToday: 0,
-      dailyLimitMinutes: 90,
-      blocked: false,
-      hidden: false,
-      suspended: false,
-    },
-    {
-      id: `${deviceId}-snapchat`,
-      packageName: 'com.snapchat.android',
-      appName: 'Snapchat',
-      category: 'Social',
-      minutesUsedToday: 0,
-      dailyLimitMinutes: 30,
-      blocked: false,
-      hidden: false,
-      suspended: false,
-    },
-    {
-      id: `${deviceId}-freefire`,
-      packageName: 'com.dts.freefiremax',
-      appName: 'Free Fire',
-      category: 'Gaming',
-      minutesUsedToday: 0,
-      dailyLimitMinutes: 45,
-      blocked: false,
-      hidden: false,
-      suspended: false,
-    },
-  ];
-}
-
-function createEmptyFleetState(): FleetStatePayload {
-  return {
-    groups: DEFAULT_GROUPS,
-    devices: [],
-    geofences: [],
-    alerts: [],
-    snapshots: [],
-    quadSlots: [],
-    customKeywords: [],
-    serverTime: Date.now(),
-  };
-}
+const DEFAULT_GROUPS = DEFAULT_FAMILY_GROUPS;
 
 function hydrateDeviceFromCloud(raw: Record<string, unknown>, existing?: FleetDevice): FleetDevice {
   const id = String(raw.id || existing?.id || 'CH-DEVICE');
@@ -322,7 +228,6 @@ function hydrateDeviceFromCloud(raw: Record<string, unknown>, existing?: FleetDe
 }
 
 export function useGuardianSocket(role: 'parent' | 'child', activeChildId: string) {
-  // Strict signed-out gate: both start true until Google Auth + Drive token are verified
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const [needsAuth, setNeedsAuth] = useState(true);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
@@ -330,7 +235,6 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
   const [cloudProfileReady, setCloudProfileReady] = useState(false);
   const [cloudSyncLoaded, setCloudSyncLoaded] = useState(false);
 
-  // Real Firestore-backed family state (zero fake/seeded fallback devices)
   const [fleet, setFleet] = useState<FleetStatePayload>(createEmptyFleetState);
   const [socketConnected, setSocketConnected] = useState(false);
   const [mirrorFrames, setMirrorFrames] = useState<
@@ -338,7 +242,7 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
   >({});
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
 
-  // Real Google Drive Vault state (access token lives ONLY in memory inside src/firebase.ts)
+  // Google Drive Vault state (OAuth token kept strictly in memory inside src/firebase.ts)
   const [driveConnected, setDriveConnected] = useState(false);
   const [driveFiles, setDriveFiles] = useState<DriveBackupFile[]>([]);
   const [driveFolderId, setDriveFolderId] = useState<string | null>(null);
@@ -349,6 +253,8 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
   const [driveAutoSyncEnabled, setDriveAutoSyncEnabled] = useState(false);
   const [lastDriveSyncAt, setLastDriveSyncAt] = useState<number | null>(null);
 
+  // Server SQLite account token kept strictly in React memory (never written to localStorage/sessionStorage)
+  const serverTokenRef = useRef<string | null>(null);
   const socketRef = useRef<Socket | null>(null);
   const fleetRef = useRef<FleetStatePayload>(fleet);
   const userRef = useRef<ParentUser | null>(user);
@@ -373,6 +279,37 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
     driveFolderIdRef.current = driveFolderId;
   }, [driveFolderId]);
 
+  const isServerSession = useCallback(
+    () => userRef.current?.provider === 'email' || userRef.current?.provider === 'phone',
+    []
+  );
+
+  const serverJsonFetch = useCallback(async <T = Record<string, unknown>>(
+    url: string,
+    init: RequestInit = {}
+  ): Promise<T> => {
+    const headers: Record<string, string> = {
+      'X-Requested-With': 'ControlPlus',
+      ...((init.headers as Record<string, string>) || {}),
+    };
+    if (init.body && !headers['Content-Type']) {
+      headers['Content-Type'] = 'application/json';
+    }
+    if (serverTokenRef.current) {
+      headers.Authorization = `Bearer ${serverTokenRef.current}`;
+    }
+    const resp = await fetch(url, {
+      ...init,
+      headers,
+      credentials: 'same-origin',
+    });
+    const data = (await resp.json().catch(() => ({}))) as T & { ok?: boolean; error?: string };
+    if (!resp.ok || data?.ok === false) {
+      throw new Error(data?.error || `Request failed (${resp.status})`);
+    }
+    return data;
+  }, []);
+
   const pushToast = useCallback((title: string, tone: ToastNotice['tone'] = 'info') => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     setToasts((prev) => [{ id, title, tone }, ...prev].slice(0, 4));
@@ -384,6 +321,13 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
+
+  const loadServerFleet = useCallback(async () => {
+    const res = await serverJsonFetch<{ ok: true; state: FleetStatePayload }>('/api/fleet');
+    setFleet(res.state);
+    setCloudSyncLoaded(true);
+    return res.state;
+  }, [serverJsonFetch]);
 
   const handleDriveSessionExpired = useCallback(
     (message?: string) => {
@@ -427,14 +371,50 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
     [handleDriveSessionExpired]
   );
 
-  // Initialize Google Auth gate (no fake/demo bypass, in-memory token only)
+  // Initialize dual session recovery: Server cookie session OR Firebase Google / Phone Auth
   useEffect(() => {
+    let active = true;
+
+    const bootstrapServerCookieSession = async () => {
+      try {
+        const resp = await fetch('/api/auth/me', { credentials: 'same-origin' });
+        if (!resp.ok) return false;
+        const data = (await resp.json()) as {
+          ok?: boolean;
+          user?: ParentUser;
+          token?: string;
+        };
+        if (active && data.ok && data.user && data.token) {
+          serverTokenRef.current = data.token;
+          setUser(data.user);
+          setNeedsAuth(false);
+          setAuthNotice(null);
+          setIsCheckingAuth(false);
+          void loadServerFleet().catch(() => {});
+          return true;
+        }
+      } catch {
+        // Ignore if not signed into a server session
+      }
+      return false;
+    };
+
+    const serverCheckPromise = bootstrapServerCookieSession();
+
     const unsubscribe = initGoogleAuth(
       async (fbUser, token) => {
+        if (!active) return;
+        const hasServerSession = await serverCheckPromise;
+        if (!active || hasServerSession || serverTokenRef.current) {
+          setIsCheckingAuth(false);
+          return;
+        }
+        serverTokenRef.current = null;
         const parentProfile: ParentUser = {
           id: fbUser.uid,
           name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Parent Guardian',
           email: fbUser.email || '',
+          phone: fbUser.phoneNumber || undefined,
           provider: 'google',
           avatarUrl:
             fbUser.photoURL || '/src/assets/images/avatar_parent_profile_1797312684526.jpg',
@@ -449,6 +429,7 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
             uid: fbUser.uid,
             name: parentProfile.name,
             email: parentProfile.email,
+            phone: parentProfile.phone,
             avatarUrl: fbUser.photoURL || undefined,
           });
           setCloudProfileReady(true);
@@ -459,7 +440,12 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
           void refreshDriveBackups(token);
         }
       },
-      () => {
+      async () => {
+        const hasServerSession = await serverCheckPromise;
+        if (!active || hasServerSession || serverTokenRef.current) {
+          setIsCheckingAuth(false);
+          return;
+        }
         setUser(null);
         setCloudProfileReady(false);
         setCloudSyncLoaded(false);
@@ -471,80 +457,345 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
         setDriveAutoSyncEnabled(false);
         setNeedsAuth(true);
         setIsCheckingAuth(false);
+      },
+      async (phoneFbUser) => {
+        const hasServerSession = await serverCheckPromise;
+        if (!active || hasServerSession || serverTokenRef.current) {
+          setIsCheckingAuth(false);
+          return;
+        }
+        try {
+          const idToken = await phoneFbUser.getIdToken();
+          const res = await fetch('/api/auth/phone/verify-firebase', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Requested-With': 'ControlPlus',
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify({ idToken }),
+          });
+          if (res.ok) {
+            const data = (await res.json()) as {
+              ok: boolean;
+              user: ParentUser;
+              token: string;
+            };
+            if (active && data.ok && data.user && data.token) {
+              serverTokenRef.current = data.token;
+              setUser(data.user);
+              setNeedsAuth(false);
+              setAuthNotice(null);
+              setIsCheckingAuth(false);
+              void loadServerFleet().catch(() => {});
+              return;
+            }
+          }
+        } catch {
+          // Fall back to clean sign-out if not registered on server
+        }
+        await googleSignOut().catch(() => {});
+        if (active) {
+          setNeedsAuth(true);
+          setIsCheckingAuth(false);
+        }
       }
     );
 
-    return () => unsubscribe();
-  }, [refreshDriveBackups]);
-
-  const signInWithGoogle = useCallback(async (loginHint?: string) => {
-    setAuthNotice(null);
-    const { user: fbUser } = await googleSignInCloudOnly(loginHint);
-    const parentProfile: ParentUser = {
-      id: fbUser.uid,
-      name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Parent Guardian',
-      email: fbUser.email || '',
-      provider: 'google',
-      avatarUrl:
-        fbUser.photoURL || '/src/assets/images/avatar_parent_profile_1797312684526.jpg',
+    return () => {
+      active = false;
+      unsubscribe();
     };
-    await ensureParentProfileInCloud({
-      uid: fbUser.uid,
-      name: parentProfile.name,
-      email: parentProfile.email,
-      avatarUrl: fbUser.photoURL || undefined,
-    });
-    setUser(parentProfile);
-    setCloudProfileReady(true);
-    setDriveConnected(false);
-    setNeedsAuth(false);
-    setIsCheckingAuth(false);
-    pushToast(`Signed in as ${parentProfile.email} (Cloud Sync ready)`, 'success');
-    return parentProfile;
-  }, [pushToast]);
+  }, [loadServerFleet, refreshDriveBackups]);
 
-  const signInWithGoogleCloudOnly = useCallback(async (loginHint?: string) => {
-    setAuthNotice(null);
-    const { user: fbUser, accessToken } = await googleSignInWithDrive(loginHint);
-    const parentProfile: ParentUser = {
-      id: fbUser.uid,
-      name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Parent Guardian',
-      email: fbUser.email || '',
-      provider: 'google',
-      avatarUrl:
-        fbUser.photoURL || '/src/assets/images/avatar_parent_profile_1797312684526.jpg',
-    };
-    await ensureParentProfileInCloud({
-      uid: fbUser.uid,
-      name: parentProfile.name,
-      email: parentProfile.email,
-      avatarUrl: fbUser.photoURL || undefined,
-    });
-    setUser(parentProfile);
-    setCloudProfileReady(true);
-    setDriveConnected(true);
-    setNeedsAuth(false);
-    setIsCheckingAuth(false);
-    pushToast(`Signed in as ${parentProfile.email} (Firestore + Drive ready)`, 'success');
-    void refreshDriveBackups(accessToken);
-    return parentProfile;
-  }, [pushToast, refreshDriveBackups]);
+  // ==================== AUTH ACTIONS (GOOGLE / EMAIL / PHONE OTP) ====================
+
+  const signInWithGoogle = useCallback(
+    async (loginHint?: string) => {
+      setAuthNotice(null);
+      serverTokenRef.current = null;
+      const { user: fbUser } = await googleSignInCloudOnly(loginHint);
+      const parentProfile: ParentUser = {
+        id: fbUser.uid,
+        name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Parent Guardian',
+        email: fbUser.email || '',
+        phone: fbUser.phoneNumber || undefined,
+        provider: 'google',
+        avatarUrl:
+          fbUser.photoURL || '/src/assets/images/avatar_parent_profile_1797312684526.jpg',
+      };
+      await ensureParentProfileInCloud({
+        uid: fbUser.uid,
+        name: parentProfile.name,
+        email: parentProfile.email,
+        phone: parentProfile.phone,
+        avatarUrl: fbUser.photoURL || undefined,
+      });
+      setUser(parentProfile);
+      setCloudProfileReady(true);
+      setDriveConnected(false);
+      setNeedsAuth(false);
+      setIsCheckingAuth(false);
+      pushToast(`Signed in as ${parentProfile.email} (Cloud Sync ready)`, 'success');
+      return parentProfile;
+    },
+    [pushToast]
+  );
+
+  const signInWithGoogleCloudOnly = useCallback(
+    async (loginHint?: string) => {
+      setAuthNotice(null);
+      serverTokenRef.current = null;
+      const { user: fbUser, accessToken } = await googleSignInWithDrive(loginHint);
+      const parentProfile: ParentUser = {
+        id: fbUser.uid,
+        name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Parent Guardian',
+        email: fbUser.email || '',
+        phone: fbUser.phoneNumber || undefined,
+        provider: 'google',
+        avatarUrl:
+          fbUser.photoURL || '/src/assets/images/avatar_parent_profile_1797312684526.jpg',
+      };
+      await ensureParentProfileInCloud({
+        uid: fbUser.uid,
+        name: parentProfile.name,
+        email: parentProfile.email,
+        phone: parentProfile.phone,
+        avatarUrl: fbUser.photoURL || undefined,
+      });
+      setUser(parentProfile);
+      setCloudProfileReady(true);
+      setDriveConnected(true);
+      setNeedsAuth(false);
+      setIsCheckingAuth(false);
+      pushToast(`Signed in as ${parentProfile.email} (Firestore + Drive ready)`, 'success');
+      void refreshDriveBackups(accessToken);
+      return parentProfile;
+    },
+    [pushToast, refreshDriveBackups]
+  );
 
   const connectGoogleDrive = useCallback(async () => {
     setDriveError(null);
+    if (isServerSession()) {
+      const hint = userRef.current?.email || undefined;
+      const { accessToken } = await connectGoogleDriveScope(hint);
+      setDriveConnected(true);
+      pushToast('Google Drive backup vault connected to your account', 'success');
+      await refreshDriveBackups(accessToken);
+      return;
+    }
     const hint = userRef.current?.email || auth.currentUser?.email || undefined;
     const { accessToken } = await connectGoogleDriveScope(hint);
     setDriveConnected(true);
     pushToast('Google Drive backup vault connected', 'success');
     await refreshDriveBackups(accessToken);
-  }, [pushToast, refreshDriveBackups]);
+  }, [isServerSession, pushToast, refreshDriveBackups]);
 
   const signInWithGoogleRedirect = useCallback(async (loginHint?: string) => {
     setAuthNotice(null);
     await googleSignInWithRedirect(loginHint, false);
   }, []);
 
+  const registerServerAccount = useCallback(
+    async (
+      payload: {
+        name: string;
+        email: string;
+        phone: string;
+        countryIso: string;
+        password: string;
+        provider: 'email' | 'phone';
+      },
+      options?: { enterImmediately?: boolean }
+    ) => {
+      setAuthNotice(null);
+      const res = await serverJsonFetch<{ ok: true; user: ParentUser; token: string }>(
+        '/api/auth/register',
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }
+      );
+      if (options?.enterImmediately !== false) {
+        serverTokenRef.current = res.token;
+        setUser(res.user);
+        setCloudProfileReady(false);
+        setNeedsAuth(false);
+        setIsCheckingAuth(false);
+        await loadServerFleet();
+        pushToast(
+          `Welcome ${res.user.name}! 200+ child profiles ready on your free server account.`,
+          'success'
+        );
+      }
+      return res;
+    },
+    [loadServerFleet, pushToast, serverJsonFetch]
+  );
+
+  const signInWithServerEmail = useCallback(
+    async (identifier: string, password: string, countryIso = 'IN') => {
+      setAuthNotice(null);
+      const res = await serverJsonFetch<{ ok: true; user: ParentUser; token: string }>(
+        '/api/auth/login',
+        {
+          method: 'POST',
+          body: JSON.stringify({ identifier, countryIso, password }),
+        }
+      );
+      serverTokenRef.current = res.token;
+      setUser(res.user);
+      setCloudProfileReady(false);
+      setNeedsAuth(false);
+      setIsCheckingAuth(false);
+      await loadServerFleet();
+      pushToast(`Signed in as ${res.user.name} (200+ profiles synced)`, 'success');
+      return res;
+    },
+    [loadServerFleet, pushToast, serverJsonFetch]
+  );
+
+  const checkRegisteredPhone = useCallback(
+    async (phone: string, countryIso: string) => {
+      return serverJsonFetch<{ ok: boolean; e164: string; name?: string }>(
+        '/api/auth/phone/check',
+        {
+          method: 'POST',
+          body: JSON.stringify({ phone, countryIso }),
+        }
+      );
+    },
+    [serverJsonFetch]
+  );
+
+  const checkRegistrationAvailable = useCallback(
+    async (payload: {
+      name: string;
+      email: string;
+      phone: string;
+      countryIso: string;
+      password: string;
+    }) => {
+      return serverJsonFetch<{ ok: boolean; e164: string; formatted: string }>(
+        '/api/auth/phone/check-registration',
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }
+      );
+    },
+    [serverJsonFetch]
+  );
+
+  const getAuthCapabilities = useCallback(async () => {
+    return serverJsonFetch<{
+      ok: true;
+      twilioSmsEnabled: boolean;
+      firebasePhoneAuthEnabled: boolean;
+      maxProfiles: number;
+    }>('/api/auth/capabilities', { method: 'GET' });
+  }, [serverJsonFetch]);
+
+  const sendServerPhoneOtp = useCallback(
+    async (payload: {
+      purpose: 'register' | 'login';
+      phone: string;
+      countryIso: string;
+      name?: string;
+      email?: string;
+      password?: string;
+    }) => {
+      setAuthNotice(null);
+      return serverJsonFetch<{
+        ok: true;
+        challengeId: string;
+        purpose: 'register' | 'login';
+        e164: string;
+        formatted: string;
+        deliveryMode: 'sms';
+        expiresInSec: number;
+      }>('/api/auth/otp/send', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    },
+    [serverJsonFetch]
+  );
+
+  const verifyServerPhoneOtp = useCallback(
+    async (challengeId: string, otpCode: string) => {
+      setAuthNotice(null);
+      const res = await serverJsonFetch<{ ok: true; user: ParentUser; token: string }>(
+        '/api/auth/otp/verify',
+        {
+          method: 'POST',
+          body: JSON.stringify({ challengeId, otpCode }),
+        }
+      );
+      serverTokenRef.current = res.token;
+      setUser(res.user);
+      setCloudProfileReady(false);
+      setNeedsAuth(false);
+      setIsCheckingAuth(false);
+      await loadServerFleet();
+      pushToast(`Mobile verified (${res.user.phone}) — signed in as ${res.user.name}`, 'success');
+      return res;
+    },
+    [loadServerFleet, pushToast, serverJsonFetch]
+  );
+
+  const registerWithFirebasePhone = useCallback(
+    async (payload: { idToken: string; name: string; email: string; password: string }) => {
+      setAuthNotice(null);
+      const res = await serverJsonFetch<{ ok: true; user: ParentUser; token: string }>(
+        '/api/auth/phone/register-firebase',
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }
+      );
+      serverTokenRef.current = res.token;
+      setUser(res.user);
+      setCloudProfileReady(false);
+      setNeedsAuth(false);
+      setIsCheckingAuth(false);
+      await loadServerFleet();
+      pushToast(`Mobile verified & registered (${res.user.phone}) — welcome ${res.user.name}!`, 'success');
+      return res;
+    },
+    [loadServerFleet, pushToast, serverJsonFetch]
+  );
+
+  const completePhoneLogin = useCallback(
+    async (idToken: string) => {
+      setAuthNotice(null);
+      const res = await serverJsonFetch<{ ok: true; user: ParentUser; token: string }>(
+        '/api/auth/phone/verify-firebase',
+        {
+          method: 'POST',
+          body: JSON.stringify({ idToken }),
+        }
+      );
+      serverTokenRef.current = res.token;
+      setUser(res.user);
+      setCloudProfileReady(false);
+      setNeedsAuth(false);
+      setIsCheckingAuth(false);
+      await loadServerFleet();
+      pushToast(`Phone verified — signed in as ${res.user.name}`, 'success');
+      return res;
+    },
+    [loadServerFleet, pushToast, serverJsonFetch]
+  );
+
   const logout = useCallback(async () => {
+    serverTokenRef.current = null;
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'ControlPlus' },
+      credentials: 'same-origin',
+    }).catch(() => {});
     await googleSignOut().catch(() => {});
     setCloudProfileReady(false);
     setCloudSyncLoaded(false);
@@ -558,8 +809,10 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
     setNeedsAuth(true);
   }, []);
 
-  // Real-Time Cloud Firestore Listeners — single source of truth for ALL children under this Google account
-  const cloudUid = !needsAuth && user && auth.currentUser?.uid ? auth.currentUser.uid : null;
+  // ==================== CLOUD FIRESTORE LISTENERS (GOOGLE MODE, UP TO 250 PROFILES) ====================
+
+  const cloudUid =
+    !needsAuth && user?.provider === 'google' && auth.currentUser?.uid ? auth.currentUser.uid : null;
 
   useEffect(() => {
     if (!cloudUid || !cloudProfileReady) return;
@@ -568,7 +821,7 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
     const devicesQ = query(
       collection(db, 'users', cloudUid, 'devices'),
       where('ownerId', '==', cloudUid),
-      limit(50)
+      limit(250)
     );
     const unsubDevices = onSnapshot(
       devicesQ,
@@ -607,7 +860,7 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
     const geofencesQ = query(
       collection(db, 'users', cloudUid, 'geofences'),
       where('ownerId', '==', cloudUid),
-      limit(30)
+      limit(100)
     );
     const unsubGeofences = onSnapshot(
       geofencesQ,
@@ -639,7 +892,7 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
     const alertsQ = query(
       collection(db, 'users', cloudUid, 'alerts'),
       where('ownerId', '==', cloudUid),
-      limit(50)
+      limit(200)
     );
     const unsubAlerts = onSnapshot(
       alertsQ,
@@ -667,7 +920,7 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
               deviceId: String(data.deviceId || ''),
               childName: String(data.childName || 'Child Device'),
               groupName: 'Family Core',
-              appName: String(data.appName || 'GuardianShield'),
+              appName: String(data.appName || 'Control+'),
               sender: String(data.sender || 'System'),
               snippet: String(data.snippet || ''),
               type: typeFromCat[String(data.category || 'SOS')] || 'SOS_EMERGENCY',
@@ -718,7 +971,8 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
     };
   }, [cloudUid, cloudProfileReady]);
 
-  // Socket.io lightweight channel for live mirror screen frames only (never overrides real Firestore fleet!)
+  // ==================== SOCKET.IO REAL-TIME CHANNEL ====================
+
   useEffect(() => {
     if (needsAuth || !user) return;
     const socket = io({
@@ -726,6 +980,7 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       auth: {
         role,
         deviceId: role === 'child' ? activeChildId : undefined,
+        token: serverTokenRef.current || undefined,
       },
     });
     socketRef.current = socket;
@@ -741,6 +996,47 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
 
     socket.on('disconnect', () => {
       setSocketConnected(false);
+    });
+
+    socket.on('fleet:sync', (nextState: FleetStatePayload) => {
+      if (isServerSession() && Array.isArray(nextState?.devices)) {
+        setFleet(nextState);
+      }
+    });
+
+    socket.on(
+      'device:updated',
+      (payload: { device?: FleetDevice; quadSlots?: string[] }) => {
+        if (!isServerSession() || !payload?.device) return;
+        setFleet((prev) => ({
+          ...prev,
+          devices: prev.devices.map((d) =>
+            d.id === payload.device!.id ? payload.device! : d
+          ),
+          quadSlots: payload.quadSlots || prev.quadSlots,
+        }));
+      }
+    );
+
+    socket.on(
+      'telemetry:broadcast',
+      (payload: Partial<FleetDevice> & { deviceId: string }) => {
+        if (!isServerSession() || !payload?.deviceId) return;
+        setFleet((prev) => ({
+          ...prev,
+          devices: prev.devices.map((d) =>
+            d.id === payload.deviceId ? { ...d, ...payload } : d
+          ),
+        }));
+      }
+    );
+
+    socket.on('alert:new', (alert: NotificationAlert) => {
+      if (!isServerSession() || !alert?.id) return;
+      setFleet((prev) => ({
+        ...prev,
+        alerts: [alert, ...prev.alerts.filter((a) => a.id !== alert.id)].slice(0, 200),
+      }));
     });
 
     socket.on(
@@ -761,9 +1057,9 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [role, activeChildId, needsAuth, user]);
+  }, [role, activeChildId, needsAuth, user, isServerSession]);
 
-  // ==================== REAL GOOGLE DRIVE BACKUP ACTIONS ====================
+  // ==================== GOOGLE DRIVE BACKUP ACTIONS ====================
 
   const performDriveUpload = useCallback(
     async (device: FleetDevice, reason: string, silent = false) => {
@@ -808,7 +1104,6 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
     [handleDriveSessionExpired, pushToast]
   );
 
-  // Coalesced auto-backup whenever user has explicitly enabled Auto-Sync to Google Drive
   const scheduleDriveAutoBackup = useCallback(
     (device: FleetDevice, reason: string) => {
       if (!driveAutoSyncRef.current) return;
@@ -880,7 +1175,7 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
     [handleDriveSessionExpired, pushToast]
   );
 
-  // ==================== FIRESTORE-FIRST REAL MUTATIONS ====================
+  // ==================== DUAL-MODE MUTATIONS (CLOUD FIRESTORE + SERVER SQLITE) ====================
 
   const mutateDeviceInCloud = useCallback(
     async (
@@ -908,8 +1203,24 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
 
   const pairDevice = useCallback(
     async (payload: { code: string; childName: string; phone: string; deviceModel: string }) => {
+      if (isServerSession()) {
+        const res = await serverJsonFetch<{ ok: true; device: FleetDevice; mode: string }>(
+          '/api/fleet/pair',
+          {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          }
+        );
+        setFleet((prev) => ({
+          ...prev,
+          devices: [res.device, ...prev.devices.filter((d) => d.id !== res.device.id)],
+        }));
+        pushToast(`Linked ${res.device.childName} (${res.device.id})`, 'success');
+        return res.device;
+      }
+
       const uid = auth.currentUser?.uid;
-      if (!uid) throw new Error('Please sign in with Google first');
+      if (!uid) throw new Error('Please sign in first');
 
       const cleanName = payload.childName.trim();
       if (cleanName.length < 2) {
@@ -998,14 +1309,27 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
         quadSlots: prev.quadSlots.length < 4 ? [...prev.quadSlots, newDevice.id] : prev.quadSlots,
       }));
       pushToast(`Added ${newDevice.childName} (${phoneCheck.formatted}) to Cloud`, 'success');
-      scheduleDriveAutoBackup(newDevice, 'New Child Linked to Google Email');
+      scheduleDriveAutoBackup(newDevice, 'New Child Linked');
       return newDevice;
     },
-    [pushToast, scheduleDriveAutoBackup]
+    [isServerSession, pushToast, scheduleDriveAutoBackup, serverJsonFetch]
   );
 
   const deleteDevice = useCallback(
     async (deviceId: string) => {
+      if (isServerSession()) {
+        await serverJsonFetch(`/api/devices/${encodeURIComponent(deviceId)}`, {
+          method: 'DELETE',
+        });
+        setFleet((prev) => ({
+          ...prev,
+          devices: prev.devices.filter((d) => d.id !== deviceId),
+          quadSlots: prev.quadSlots.filter((id) => id !== deviceId),
+        }));
+        pushToast(`Removed child device ${deviceId}`, 'info');
+        return;
+      }
+
       const uid = auth.currentUser?.uid;
       if (!uid) return;
       await deleteCloudDevice(uid, deviceId);
@@ -1016,7 +1340,7 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       }));
       pushToast(`Removed child device ${deviceId} from Cloud Firestore`, 'info');
     },
-    [pushToast]
+    [isServerSession, pushToast, serverJsonFetch]
   );
 
   const sendCommandWithAck = useCallback(
@@ -1025,6 +1349,60 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       command: ParentCommandType,
       extra?: { packageName?: string; blocked?: boolean }
     ): Promise<CommandAckResponse> => {
+      if (isServerSession()) {
+        const ack = await serverJsonFetch<CommandAckResponse>(
+          `/api/devices/${encodeURIComponent(deviceId)}/command`,
+          {
+            method: 'POST',
+            body: JSON.stringify({ command, ...extra }),
+          }
+        );
+        setFleet((prev) => ({
+          ...prev,
+          devices: prev.devices.map((cur) =>
+            cur.id !== deviceId
+              ? cur
+              : {
+                  ...cur,
+                  screenLocked:
+                    command === 'LOCK_DEVICE'
+                      ? true
+                      : command === 'UNLOCK_DEVICE'
+                        ? false
+                        : cur.screenLocked,
+                  alarmRinging:
+                    command === 'RING_ALARM'
+                      ? true
+                      : command === 'STOP_ALARM'
+                        ? false
+                        : cur.alarmRinging,
+                  ambientAudioActive:
+                    command === 'START_AMBIENT_AUDIO'
+                      ? true
+                      : command === 'STOP_AMBIENT_AUDIO'
+                        ? false
+                        : cur.ambientAudioActive,
+                  castActive:
+                    command === 'START_CAST'
+                      ? true
+                      : command === 'STOP_CAST'
+                        ? false
+                        : cur.castActive,
+                  apps:
+                    command === 'BLOCK_APP' && extra?.packageName
+                      ? cur.apps.map((a) =>
+                          a.packageName === extra.packageName
+                            ? { ...a, blocked: extra.blocked ?? !a.blocked }
+                            : a
+                        )
+                      : cur.apps,
+                }
+          ),
+        }));
+        pushToast(`Command Executed: ${ack.status}`, ack.ok ? 'success' : 'warning');
+        return ack;
+      }
+
       const updated = await mutateDeviceInCloud(
         deviceId,
         (cur) => ({
@@ -1071,7 +1449,7 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       }
 
       if (updated) {
-        pushToast(`Cloud Synced: ${command} → ${updated.childName}`, 'success');
+        pushToast(`Cloud Synced: ${command} -> ${updated.childName}`, 'success');
         return {
           ok: true,
           deviceId,
@@ -1086,10 +1464,10 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
         command,
         status: 'DEVICE_NOT_FOUND',
         executedAt: Date.now(),
-        error: 'Device not found in your Google account',
+        error: 'Device not found in your account',
       };
     },
-    [mutateDeviceInCloud, pushToast]
+    [isServerSession, mutateDeviceInCloud, pushToast, serverJsonFetch]
   );
 
   const emitTelemetry = useCallback(
@@ -1129,7 +1507,8 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
               ].slice(-40)
             : cur.routeHistory || [];
 
-        const deltaMin = typeof payload.screenTimeDeltaMin === 'number' ? Math.max(0, payload.screenTimeDeltaMin) : 0;
+        const deltaMin =
+          typeof payload.screenTimeDeltaMin === 'number' ? Math.max(0, payload.screenTimeDeltaMin) : 0;
         const targetApp = (payload.activeApp || cur.activeApp || '').trim().toLowerCase();
         const nextApps =
           deltaMin > 0 && targetApp && targetApp !== 'home'
@@ -1157,6 +1536,8 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
         devices: prev.devices.map((d) => (d.id === payload.deviceId ? applyTelemetryUpdate(d) : d)),
       }));
 
+      if (isServerSession()) return;
+
       const uid = auth.currentUser?.uid;
       if (!uid) return;
       const existingTimer = telemetryCloudTimersRef.current[payload.deviceId];
@@ -1169,7 +1550,7 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
         }
       }, 900);
     },
-    [scheduleDriveAutoBackup]
+    [isServerSession, scheduleDriveAutoBackup]
   );
 
   const emitMirrorFrame = useCallback((deviceId: string, frameUrl: string, activeApp: string) => {
@@ -1188,6 +1569,19 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
 
   const bulkAction = useCallback(
     async (payload: { deviceIds: string[]; action: string; packageName?: string; groupId?: string }) => {
+      if (isServerSession()) {
+        const res = await serverJsonFetch<{ ok: true; updatedCount: number; action: string }>(
+          '/api/fleet/bulk-action',
+          {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          }
+        );
+        await loadServerFleet();
+        pushToast(`Applied ${payload.action} to ${res.updatedCount} child profiles`, 'success');
+        return res;
+      }
+
       const targets = fleetRef.current.devices.filter((d) => payload.deviceIds.includes(d.id));
       for (const dev of targets) {
         if (payload.action === 'LOCK_ALL') {
@@ -1206,7 +1600,7 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       pushToast(`Applied ${payload.action} to ${targets.length} cloud devices`, 'success');
       return { ok: true, updatedCount: targets.length };
     },
-    [sendCommandWithAck, pushToast]
+    [isServerSession, loadServerFleet, pushToast, sendCommandWithAck, serverJsonFetch]
   );
 
   const toggleAppRule = useCallback(
@@ -1215,44 +1609,75 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       appId: string,
       patch: { blocked?: boolean; hidden?: boolean; suspended?: boolean; dailyLimitMinutes?: number }
     ) => {
-      await mutateDeviceInCloud(
-        deviceId,
-        (cur) => ({
-          ...cur,
-          apps: cur.apps.map((app) => (app.id === appId ? { ...app, ...patch } : app)),
-        }),
-        'policy',
-        'App Policy Updated'
-      );
+      if (isServerSession()) {
+        const res = await serverJsonFetch<{ ok: true; device: FleetDevice }>(
+          `/api/devices/${encodeURIComponent(deviceId)}/apps/${encodeURIComponent(appId)}`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify(patch),
+          }
+        );
+        setFleet((prev) => ({
+          ...prev,
+          devices: prev.devices.map((d) => (d.id === deviceId ? res.device : d)),
+        }));
+      } else {
+        await mutateDeviceInCloud(
+          deviceId,
+          (cur) => ({
+            ...cur,
+            apps: cur.apps.map((app) => (app.id === appId ? { ...app, ...patch } : app)),
+          }),
+          'policy',
+          'App Policy Updated'
+        );
+      }
       const msg =
         patch.hidden !== undefined
           ? `OwnDroid: App ${patch.hidden ? 'hidden from launcher' : 'restored to launcher'}`
           : patch.suspended !== undefined
             ? `OwnDroid: App ${patch.suspended ? 'suspended' : 'unsuspended'}`
             : patch.blocked !== undefined
-              ? `${patch.blocked ? 'Blocked' : 'Unblocked'} app policy synced to Cloud`
+              ? `${patch.blocked ? 'Blocked' : 'Unblocked'} app policy synced`
               : 'Daily screen time limit saved';
       pushToast(msg, 'info');
     },
-    [mutateDeviceInCloud, pushToast]
+    [isServerSession, mutateDeviceInCloud, pushToast, serverJsonFetch]
   );
 
   const updateRestrictions = useCallback(
     async (deviceId: string, patch: Partial<DeviceSystemRestrictions>) => {
-      const updated = await mutateDeviceInCloud(
-        deviceId,
-        (cur) => ({
-          ...cur,
-          restrictions: {
-            ...(cur.restrictions || createDefaultSystemRestrictions()),
-            ...patch,
-          },
-        }),
-        'policy',
-        'OwnDroid / Acutis Restriction Updated'
-      );
+      let updated: FleetDevice | null = null;
+      if (isServerSession()) {
+        const res = await serverJsonFetch<{ ok: true; device: FleetDevice }>(
+          `/api/devices/${encodeURIComponent(deviceId)}/restrictions`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify(patch),
+          }
+        );
+        updated = res.device;
+        setFleet((prev) => ({
+          ...prev,
+          devices: prev.devices.map((d) => (d.id === deviceId ? res.device : d)),
+        }));
+      } else {
+        updated = await mutateDeviceInCloud(
+          deviceId,
+          (cur) => ({
+            ...cur,
+            restrictions: {
+              ...(cur.restrictions || createDefaultSystemRestrictions()),
+              ...patch,
+            },
+          }),
+          'policy',
+          'OwnDroid / Acutis Restriction Updated'
+        );
+      }
+
       if (patch.stealthAccessCode !== undefined) {
-        pushToast(`Admin & Uninstall PIN updated (${patch.stealthAccessCode}) and synced to Cloud`, 'success');
+        pushToast(`Admin & Uninstall PIN updated (${patch.stealthAccessCode})`, 'success');
       } else if (patch.uninstallBlocked !== undefined) {
         pushToast(
           patch.uninstallBlocked
@@ -1264,29 +1689,45 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
         const pin = updated?.restrictions?.stealthAccessCode || '2468';
         pushToast(
           patch.stealthAppHidden
-            ? `App Hide ON: Google 1 disguised & launcher icon hidden (Unlock PIN: ${pin}=)`
-            : 'App Hide OFF: Google 1 icon restored to launcher',
+            ? `App Hide ON: Control+ disguised & launcher icon hidden (Unlock PIN: ${pin}=)`
+            : 'App Hide OFF: Control+ icon restored to launcher',
           patch.stealthAppHidden ? 'success' : 'info'
         );
       } else {
-        pushToast('Device Owner & Firewall restriction synced to Cloud', 'success');
+        pushToast('Device Owner & Firewall restriction synced', 'success');
       }
       return { ok: Boolean(updated), device: updated };
     },
-    [mutateDeviceInCloud, pushToast]
+    [isServerSession, mutateDeviceInCloud, pushToast, serverJsonFetch]
   );
 
   const adjustCredits = useCallback(
     async (deviceId: string, deltaMin: number) => {
-      const updated = await mutateDeviceInCloud(
-        deviceId,
-        (cur) => ({
-          ...cur,
-          creditBalanceMin: Math.max(0, Math.min(720, (cur.creditBalanceMin ?? 120) + deltaMin)),
-        }),
-        'policy',
-        'CST Screen Time Credits Adjusted'
-      );
+      let updated: FleetDevice | null = null;
+      if (isServerSession()) {
+        const res = await serverJsonFetch<{ ok: true; device: FleetDevice }>(
+          `/api/devices/${encodeURIComponent(deviceId)}/credits`,
+          {
+            method: 'POST',
+            body: JSON.stringify({ deltaMin }),
+          }
+        );
+        updated = res.device;
+        setFleet((prev) => ({
+          ...prev,
+          devices: prev.devices.map((d) => (d.id === deviceId ? res.device : d)),
+        }));
+      } else {
+        updated = await mutateDeviceInCloud(
+          deviceId,
+          (cur) => ({
+            ...cur,
+            creditBalanceMin: Math.max(0, Math.min(720, (cur.creditBalanceMin ?? 120) + deltaMin)),
+          }),
+          'policy',
+          'CST Screen Time Credits Adjusted'
+        );
+      }
       pushToast(
         deltaMin >= 0
           ? `CST Credits: Added +${deltaMin}m bonus time`
@@ -1295,35 +1736,51 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       );
       return { ok: Boolean(updated), device: updated };
     },
-    [mutateDeviceInCloud, pushToast]
+    [isServerSession, mutateDeviceInCloud, pushToast, serverJsonFetch]
   );
 
   const applyPreset = useCallback(
     async (deviceId: string, preset: ProtectionPreset) => {
-      const updated = await mutateDeviceInCloud(
-        deviceId,
-        (cur) => {
-          const isLock = preset === 'BEDTIME' || preset === 'LOCKDOWN';
-          const apps = cur.apps.map((app) => {
-            if (preset === 'FREE_PLAY') return { ...app, blocked: false, suspended: false };
-            if (preset === 'STUDY_MODE') {
-              return {
-                ...app,
-                blocked: app.category === 'Social' || app.category === 'Gaming' || app.category === 'Video',
-              };
-            }
-            return { ...app, blocked: true };
-          });
-          return {
-            ...cur,
-            activePreset: preset,
-            screenLocked: isLock,
-            apps,
-          };
-        },
-        'command',
-        `Protection Mode: ${preset}`
-      );
+      let updated: FleetDevice | null = null;
+      if (isServerSession()) {
+        const res = await serverJsonFetch<{ ok: true; device: FleetDevice }>(
+          `/api/devices/${encodeURIComponent(deviceId)}/preset`,
+          {
+            method: 'POST',
+            body: JSON.stringify({ preset }),
+          }
+        );
+        updated = res.device;
+        setFleet((prev) => ({
+          ...prev,
+          devices: prev.devices.map((d) => (d.id === deviceId ? res.device : d)),
+        }));
+      } else {
+        updated = await mutateDeviceInCloud(
+          deviceId,
+          (cur) => {
+            const isLock = preset === 'BEDTIME' || preset === 'LOCKDOWN';
+            const apps = cur.apps.map((app) => {
+              if (preset === 'FREE_PLAY') return { ...app, blocked: false, suspended: false };
+              if (preset === 'STUDY_MODE') {
+                return {
+                  ...app,
+                  blocked: app.category === 'Social' || app.category === 'Gaming' || app.category === 'Video',
+                };
+              }
+              return { ...app, blocked: true };
+            });
+            return {
+              ...cur,
+              activePreset: preset,
+              screenLocked: isLock,
+              apps,
+            };
+          },
+          'command',
+          `Protection Mode: ${preset}`
+        );
+      }
       const labelMap: Record<ProtectionPreset, string> = {
         STUDY_MODE: 'Study Mode enabled (Social & Gaming blocked)',
         BEDTIME: 'Bedtime Downtime active (Phone locked)',
@@ -1333,7 +1790,7 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       pushToast(labelMap[preset], preset === 'LOCKDOWN' ? 'danger' : 'success');
       return { ok: Boolean(updated), device: updated };
     },
-    [mutateDeviceInCloud, pushToast]
+    [isServerSession, mutateDeviceInCloud, pushToast, serverJsonFetch]
   );
 
   const updateDevicePolicy = useCallback(
@@ -1345,49 +1802,65 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
         categoryAction?: { category: string; blocked: boolean };
       }
     ) => {
-      const updated = await mutateDeviceInCloud(
-        deviceId,
-        (cur) => ({
-          ...cur,
-          dailyScreenTimeLimitMin:
-            patch.dailyScreenTimeLimitMin ?? cur.dailyScreenTimeLimitMin,
-          schedules: patch.schedules
-            ? {
-                schoolMode: {
-                  ...(cur.schedules?.schoolMode || {
-                    enabled: true,
-                    startTime: '08:00',
-                    endTime: '14:30',
-                    label: 'School Study Hours',
-                  }),
-                  ...(patch.schedules.schoolMode || {}),
-                },
-                bedtime: {
-                  ...(cur.schedules?.bedtime || {
-                    enabled: true,
-                    startTime: '22:00',
-                    endTime: '06:30',
-                    label: 'Night Bedtime Lock',
-                  }),
-                  ...(patch.schedules.bedtime || {}),
-                },
-              }
-            : cur.schedules,
-          apps: patch.categoryAction
-            ? cur.apps.map((a) =>
-                a.category === patch.categoryAction?.category
-                  ? { ...a, blocked: patch.categoryAction.blocked }
-                  : a
-              )
-            : cur.apps,
-        }),
-        'policy',
-        'Schedule & Screen Time Policy Updated'
-      );
-      pushToast('Screen-time & schedule policy synced to Cloud', 'success');
+      let updated: FleetDevice | null = null;
+      if (isServerSession()) {
+        const res = await serverJsonFetch<{ ok: true; device: FleetDevice }>(
+          `/api/devices/${encodeURIComponent(deviceId)}/policy`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify(patch),
+          }
+        );
+        updated = res.device;
+        setFleet((prev) => ({
+          ...prev,
+          devices: prev.devices.map((d) => (d.id === deviceId ? res.device : d)),
+        }));
+      } else {
+        updated = await mutateDeviceInCloud(
+          deviceId,
+          (cur) => ({
+            ...cur,
+            dailyScreenTimeLimitMin:
+              patch.dailyScreenTimeLimitMin ?? cur.dailyScreenTimeLimitMin,
+            schedules: patch.schedules
+              ? {
+                  schoolMode: {
+                    ...(cur.schedules?.schoolMode || {
+                      enabled: true,
+                      startTime: '08:00',
+                      endTime: '14:30',
+                      label: 'School Study Hours',
+                    }),
+                    ...(patch.schedules.schoolMode || {}),
+                  },
+                  bedtime: {
+                    ...(cur.schedules?.bedtime || {
+                      enabled: true,
+                      startTime: '22:00',
+                      endTime: '06:30',
+                      label: 'Night Bedtime Lock',
+                    }),
+                    ...(patch.schedules.bedtime || {}),
+                  },
+                }
+              : cur.schedules,
+            apps: patch.categoryAction
+              ? cur.apps.map((a) =>
+                  a.category === patch.categoryAction?.category
+                    ? { ...a, blocked: patch.categoryAction.blocked }
+                    : a
+                )
+              : cur.apps,
+          }),
+          'policy',
+          'Schedule & Screen Time Policy Updated'
+        );
+      }
+      pushToast('Screen-time & schedule policy synced', 'success');
       return { ok: Boolean(updated), device: updated };
     },
-    [mutateDeviceInCloud, pushToast]
+    [isServerSession, mutateDeviceInCloud, pushToast, serverJsonFetch]
   );
 
   const updateWebFilter = useCallback(
@@ -1412,53 +1885,81 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
         patch = { ...patch, addDomain: cleanDomain };
       }
 
-      await mutateDeviceInCloud(
-        deviceId,
-        (cur) => {
-          const prevCategories = cur.webFilter.blockedCategories || [];
-          const prevDomains = cur.webFilter.blockedDomains || [];
-          const nextCategories = patch.toggleCategory
-            ? prevCategories.includes(patch.toggleCategory)
-              ? prevCategories.filter((c) => c !== patch.toggleCategory)
-              : [...prevCategories, patch.toggleCategory]
-            : prevCategories;
-          const nextDomains = patch.addDomain
-            ? Array.from(new Set([...prevDomains, patch.addDomain]))
-            : patch.removeDomain
-              ? prevDomains.filter((d) => d !== patch.removeDomain)
-              : prevDomains;
-          return {
-            ...cur,
-            webFilter: {
-              safeSearchEnabled:
-                patch.safeSearchEnabled ?? cur.webFilter.safeSearchEnabled,
-              blockedCategories: nextCategories,
-              blockedDomains: nextDomains,
-            },
-          };
-        },
-        'policy',
-        'Acutis DNS Firewall Updated'
-      );
-      pushToast('Acutis Web & DNS filter policy synced to Cloud', 'info');
+      if (isServerSession()) {
+        const res = await serverJsonFetch<{ ok: true; device: FleetDevice }>(
+          `/api/devices/${encodeURIComponent(deviceId)}/web-filter`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify(patch),
+          }
+        );
+        setFleet((prev) => ({
+          ...prev,
+          devices: prev.devices.map((d) => (d.id === deviceId ? res.device : d)),
+        }));
+      } else {
+        await mutateDeviceInCloud(
+          deviceId,
+          (cur) => {
+            const prevCategories = cur.webFilter.blockedCategories || [];
+            const prevDomains = cur.webFilter.blockedDomains || [];
+            const nextCategories = patch.toggleCategory
+              ? prevCategories.includes(patch.toggleCategory)
+                ? prevCategories.filter((c) => c !== patch.toggleCategory)
+                : [...prevCategories, patch.toggleCategory]
+              : prevCategories;
+            const nextDomains = patch.addDomain
+              ? Array.from(new Set([...prevDomains, patch.addDomain]))
+              : patch.removeDomain
+                ? prevDomains.filter((d) => d !== patch.removeDomain)
+                : prevDomains;
+            return {
+              ...cur,
+              webFilter: {
+                safeSearchEnabled:
+                  patch.safeSearchEnabled ?? cur.webFilter.safeSearchEnabled,
+                blockedCategories: nextCategories,
+                blockedDomains: nextDomains,
+              },
+            };
+          },
+          'policy',
+          'Acutis DNS Firewall Updated'
+        );
+      }
+      pushToast('Acutis Web & DNS filter policy synced', 'info');
     },
-    [mutateDeviceInCloud, pushToast]
+    [isServerSession, mutateDeviceInCloud, pushToast, serverJsonFetch]
   );
 
   const updateContactTrust = useCallback(
     async (deviceId: string, contactId: string, trustStatus: ContactTrustStatus) => {
-      await mutateDeviceInCloud(
-        deviceId,
-        (cur) => ({
-          ...cur,
-          contacts: cur.contacts.map((c) => (c.id === contactId ? { ...c, trustStatus } : c)),
-        }),
-        'contacts',
-        `Contact Trust Updated: ${trustStatus}`
-      );
-      pushToast(`Contact marked as ${trustStatus} & saved to Cloud`, 'info');
+      if (isServerSession()) {
+        const res = await serverJsonFetch<{ ok: true; device: FleetDevice }>(
+          `/api/devices/${encodeURIComponent(deviceId)}/contacts/${encodeURIComponent(contactId)}`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify({ trustStatus }),
+          }
+        );
+        setFleet((prev) => ({
+          ...prev,
+          devices: prev.devices.map((d) => (d.id === deviceId ? res.device : d)),
+        }));
+      } else {
+        await mutateDeviceInCloud(
+          deviceId,
+          (cur) => ({
+            ...cur,
+            contacts: cur.contacts.map((c) => (c.id === contactId ? { ...c, trustStatus } : c)),
+          }),
+          'contacts',
+          `Contact Trust Updated: ${trustStatus}`
+        );
+      }
+      pushToast(`Contact marked as ${trustStatus}`, 'info');
     },
-    [mutateDeviceInCloud, pushToast]
+    [isServerSession, mutateDeviceInCloud, pushToast, serverJsonFetch]
   );
 
   const addContactRecord = useCallback(
@@ -1473,6 +1974,22 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
         riskNote?: string;
       }
     ) => {
+      if (isServerSession()) {
+        const res = await serverJsonFetch<{ ok: true; contact: unknown; device: FleetDevice }>(
+          `/api/devices/${encodeURIComponent(deviceId)}/contacts`,
+          {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          }
+        );
+        setFleet((prev) => ({
+          ...prev,
+          devices: prev.devices.map((d) => (d.id === deviceId ? res.device : d)),
+        }));
+        pushToast(`Contact saved for ${res.device.childName}`, 'success');
+        return { ok: true, contact: res.contact };
+      }
+
       const cleanName = payload.name.trim();
       if (cleanName.length < 2) {
         throw new Error('Please enter a valid contact name (at least 2 characters).');
@@ -1505,7 +2022,7 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       pushToast(`Contact ${newContact.name} (${newContact.phone}) saved to Cloud`, 'success');
       return { ok: true, contact: newContact };
     },
-    [mutateDeviceInCloud, pushToast]
+    [isServerSession, mutateDeviceInCloud, pushToast, serverJsonFetch]
   );
 
   const syncDeviceMetadata = useCallback(
@@ -1523,6 +2040,24 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
         }>;
       }
     ) => {
+      if (isServerSession()) {
+        const res = await serverJsonFetch<{
+          ok: true;
+          syncedContacts: number;
+          syncedCalls: number;
+          device: FleetDevice;
+        }>(`/api/devices/${encodeURIComponent(deviceId)}/sync-metadata`, {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        setFleet((prev) => ({
+          ...prev,
+          devices: prev.devices.map((d) => (d.id === deviceId ? res.device : d)),
+        }));
+        pushToast(`Synced ${res.syncedContacts} contacts & ${res.syncedCalls} calls`, 'success');
+        return { ok: true, syncedContacts: res.syncedContacts, syncedCalls: res.syncedCalls };
+      }
+
       const now = Date.now();
       const addedContacts = (payload.contacts || [])
         .map((c, idx) => {
@@ -1578,11 +2113,20 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       );
       return { ok: true, syncedContacts: addedContacts.length, syncedCalls: addedCalls.length };
     },
-    [mutateDeviceInCloud, pushToast]
+    [isServerSession, mutateDeviceInCloud, pushToast, serverJsonFetch]
   );
 
   const syncWhatsAppAudit = useCallback(
     async (deviceId: string) => {
+      if (isServerSession()) {
+        const res = await serverJsonFetch<{ ok: true; totalWhatsAppAuditRows: number }>(
+          `/api/devices/${encodeURIComponent(deviceId)}/whatsapp-sync`,
+          { method: 'POST' }
+        );
+        pushToast('Audit logs synced from server', 'success');
+        return res;
+      }
+
       const target = fleetRef.current.devices.find((d) => d.id === deviceId);
       if (target && driveAutoSyncRef.current) {
         await performDriveUpload(target, 'WhatsApp Audit Sync', false);
@@ -1591,16 +2135,47 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       }
       return { ok: true, totalWhatsAppAuditRows: fleetRef.current.alerts.length };
     },
-    [performDriveUpload, pushToast]
+    [isServerSession, performDriveUpload, pushToast, serverJsonFetch]
   );
 
   const downloadWhatsAppAuditDb = useCallback(
     async (deviceId: string, childName: string, mode: 'download' | 'share' = 'download') => {
+      const safeName = childName.replace(/[^a-zA-Z0-9_-]+/g, '_');
+
+      // Server SQLite mode: download genuine binary SQLite .db archive directly from /api/devices/:id/whatsapp-audit.db
+      if (isServerSession() && mode === 'download') {
+        try {
+          const headers: Record<string, string> = { 'X-Requested-With': 'ControlPlus' };
+          if (serverTokenRef.current) {
+            headers.Authorization = `Bearer ${serverTokenRef.current}`;
+          }
+          const resp = await fetch(
+            `/api/devices/${encodeURIComponent(deviceId)}/whatsapp-audit.db`,
+            { headers, credentials: 'same-origin' }
+          );
+          if (!resp.ok) throw new Error('Unable to download SQLite .db archive');
+          const blob = await resp.blob();
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `ControlPlus-${deviceId}-${safeName}-whatsapp-audit.db`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          pushToast(`Downloaded SQLite .db archive for ${childName}`, 'success');
+          return;
+        } catch (err) {
+          pushToast(err instanceof Error ? err.message : 'SQLite export failed', 'danger');
+          return;
+        }
+      }
+
       const target = fleetRef.current.devices.find((d) => d.id === deviceId);
       const exportData = {
         deviceId,
         childName,
-        parentGoogleEmail: userRef.current?.email || '',
+        parentAccount: userRef.current?.email || '',
         exportedAt: new Date().toISOString(),
         contacts: target?.contacts || [],
         callLogs: target?.callLogs || [],
@@ -1608,22 +2183,21 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
         alerts: fleetRef.current.alerts.filter((a) => a.deviceId === deviceId),
       };
       const jsonText = JSON.stringify(exportData, null, 2);
-      const safeName = childName.replace(/[^a-zA-Z0-9_-]+/g, '_');
-      const fileName = `GuardianShield-${deviceId}-${safeName}-audit.json`;
+      const fileName = `ControlPlus-${deviceId}-${safeName}-audit.json`;
       const file = new File([jsonText], fileName, { type: 'application/json' });
 
       if (mode === 'share' && typeof navigator !== 'undefined' && navigator.share) {
         try {
           if (navigator.canShare && navigator.canShare({ files: [file] })) {
             await navigator.share({
-              title: `GuardianShield Audit — ${childName}`,
+              title: `Control+ Audit — ${childName}`,
               files: [file],
             });
             pushToast(`Shared ${fileName}`, 'success');
             return;
           }
           await navigator.share({
-            title: `GuardianShield Audit — ${childName}`,
+            title: `Control+ Audit — ${childName}`,
             text: jsonText.slice(0, 2000),
           });
           pushToast('Shared audit summary', 'success');
@@ -1644,7 +2218,7 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       URL.revokeObjectURL(url);
       pushToast(`Exported ${fileName}`, 'success');
     },
-    [pushToast]
+    [isServerSession, pushToast]
   );
 
   const addGeofence = useCallback(
@@ -1656,8 +2230,21 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       type: 'SAFE' | 'RESTRICTED';
       groupId: string;
     }) => {
+      if (isServerSession()) {
+        const res = await serverJsonFetch<{ ok: true; geofences: GeofenceZone[] }>(
+          '/api/geofences',
+          {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          }
+        );
+        setFleet((prev) => ({ ...prev, geofences: res.geofences }));
+        pushToast(`Geofence "${payload.name}" saved`, 'success');
+        return;
+      }
+
       const uid = auth.currentUser?.uid;
-      if (!uid) throw new Error('Sign in with Google first');
+      if (!uid) throw new Error('Sign in first');
       const zone: GeofenceZone = {
         id: sanitizeFirestoreId(`geo-${Date.now().toString(36)}`, 'geo'),
         name: payload.name.trim() || 'Safe Zone',
@@ -1671,34 +2258,64 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       await upsertCloudGeofence(uid, zone);
       pushToast(`Geofence "${zone.name}" saved to Cloud`, 'success');
     },
-    [pushToast]
+    [isServerSession, pushToast, serverJsonFetch]
   );
 
   const toggleGeofence = useCallback(
     async (zoneId: string) => {
+      if (isServerSession()) {
+        const res = await serverJsonFetch<{ ok: true; geofences: GeofenceZone[] }>(
+          `/api/geofences/${encodeURIComponent(zoneId)}/toggle`,
+          { method: 'PATCH' }
+        );
+        setFleet((prev) => ({ ...prev, geofences: res.geofences }));
+        pushToast('Geofence updated', 'info');
+        return;
+      }
+
       const uid = auth.currentUser?.uid;
       const existing = fleetRef.current.geofences.find((z) => z.id === zoneId);
       if (!uid || !existing) return;
       await upsertCloudGeofence(uid, { ...existing, active: !existing.active });
       pushToast('Geofence updated in Cloud', 'info');
     },
-    [pushToast]
+    [isServerSession, pushToast, serverJsonFetch]
   );
 
   const deleteGeofence = useCallback(
     async (zoneId: string) => {
+      if (isServerSession()) {
+        const res = await serverJsonFetch<{ ok: true; geofences: GeofenceZone[] }>(
+          `/api/geofences/${encodeURIComponent(zoneId)}`,
+          { method: 'DELETE' }
+        );
+        setFleet((prev) => ({ ...prev, geofences: res.geofences }));
+        pushToast('Geofence deleted', 'info');
+        return;
+      }
+
       const uid = auth.currentUser?.uid;
       if (!uid) return;
       await deleteCloudGeofence(uid, zoneId);
       pushToast('Geofence deleted from Cloud', 'info');
     },
-    [pushToast]
+    [isServerSession, pushToast, serverJsonFetch]
   );
 
   const addCustomKeyword = useCallback(
     async (keyword: string) => {
+      if (isServerSession()) {
+        const res = await serverJsonFetch<{ ok: true; customKeywords: string[] }>('/api/keywords', {
+          method: 'POST',
+          body: JSON.stringify({ keyword }),
+        });
+        setFleet((prev) => ({ ...prev, customKeywords: res.customKeywords }));
+        pushToast(`Added "${keyword.trim()}" to watchlist`, 'success');
+        return res;
+      }
+
       const uid = auth.currentUser?.uid;
-      if (!uid) throw new Error('Sign in with Google first');
+      if (!uid) throw new Error('Sign in first');
       const clean = keyword.trim().toLowerCase();
       if (!clean) return;
       const nextKeywords = Array.from(
@@ -1708,28 +2325,68 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       pushToast(`Added "${clean}" to Cloud risk watchlist`, 'success');
       return { ok: true, customKeywords: nextKeywords };
     },
-    [pushToast]
+    [isServerSession, pushToast, serverJsonFetch]
   );
 
   const removeCustomKeyword = useCallback(
     async (keyword: string) => {
+      if (isServerSession()) {
+        const res = await serverJsonFetch<{ ok: true; customKeywords: string[] }>(
+          `/api/keywords/${encodeURIComponent(keyword)}`,
+          { method: 'DELETE' }
+        );
+        setFleet((prev) => ({ ...prev, customKeywords: res.customKeywords }));
+        pushToast(`Removed "${keyword}" from watchlist`, 'info');
+        return;
+      }
+
       const uid = auth.currentUser?.uid;
       if (!uid) return;
       const nextKeywords = (fleetRef.current.customKeywords || []).filter((k) => k !== keyword);
       await upsertCloudFamilySettings(uid, nextKeywords, fleetRef.current.quadSlots);
       pushToast(`Removed "${keyword}" from watchlist`, 'info');
     },
-    [pushToast]
+    [isServerSession, pushToast, serverJsonFetch]
   );
 
-  const ackAlert = useCallback(async (alertId: string) => {
-    const uid = auth.currentUser?.uid;
-    if (!uid) return;
-    await ackCloudAlert(uid, alertId);
-  }, []);
+  const ackAlert = useCallback(
+    async (alertId: string) => {
+      if (isServerSession()) {
+        await serverJsonFetch(`/api/alerts/${encodeURIComponent(alertId)}/ack`, {
+          method: 'PATCH',
+        });
+        setFleet((prev) => ({
+          ...prev,
+          alerts: prev.alerts.map((a) => (a.id === alertId ? { ...a, acknowledged: true } : a)),
+        }));
+        return;
+      }
+
+      const uid = auth.currentUser?.uid;
+      if (!uid) return;
+      await ackCloudAlert(uid, alertId);
+    },
+    [isServerSession, serverJsonFetch]
+  );
 
   const triggerSosAlert = useCallback(
     async (deviceId: string, note?: string) => {
+      if (isServerSession()) {
+        const res = await serverJsonFetch<{ ok: true; alert: NotificationAlert }>(
+          '/api/alerts/sos',
+          {
+            method: 'POST',
+            body: JSON.stringify({ deviceId, note }),
+          }
+        );
+        setFleet((prev) => ({
+          ...prev,
+          alerts: [res.alert, ...prev.alerts].slice(0, 200),
+        }));
+        pushToast(`Emergency SOS logged for ${res.alert.childName}!`, 'danger');
+        return res;
+      }
+
       const uid = auth.currentUser?.uid;
       const target = fleetRef.current.devices.find((d) => d.id === deviceId);
       if (!uid || !target) return { ok: false };
@@ -1740,7 +2397,7 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
         groupName: target.groupName,
         type: 'SOS_EMERGENCY',
         severity: 'CRITICAL',
-        appName: 'GuardianShield SOS',
+        appName: 'Control+ SOS',
         sender: target.childName,
         snippet:
           note?.trim() ||
@@ -1754,11 +2411,27 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       scheduleDriveAutoBackup(target, 'Emergency SOS Alert Triggered');
       return { ok: true, alert };
     },
-    [pushToast, scheduleDriveAutoBackup]
+    [isServerSession, pushToast, scheduleDriveAutoBackup, serverJsonFetch]
   );
 
   const ingestAlert = useCallback(
     async (payload: { deviceId: string; appName: string; sender: string; snippet: string }) => {
+      if (isServerSession()) {
+        const res = await serverJsonFetch<{ ok: true; alert: NotificationAlert }>(
+          '/api/alerts/ingest',
+          {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          }
+        );
+        setFleet((prev) => ({
+          ...prev,
+          alerts: [res.alert, ...prev.alerts].slice(0, 200),
+        }));
+        pushToast(`Safety Alert recorded for ${res.alert.childName}`, 'warning');
+        return res;
+      }
+
       const uid = auth.currentUser?.uid;
       const target = fleetRef.current.devices.find((d) => d.id === payload.deviceId);
       if (!uid || !target) throw new Error('Child device not found');
@@ -1782,18 +2455,43 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       scheduleDriveAutoBackup(target, `Safety Alert: ${payload.appName}`);
       return { ok: true, alert };
     },
-    [pushToast, scheduleDriveAutoBackup]
+    [isServerSession, pushToast, scheduleDriveAutoBackup, serverJsonFetch]
   );
 
-  const updateQuadSlots = useCallback(async (quadSlots: string[]) => {
-    const uid = auth.currentUser?.uid;
-    setFleet((prev) => ({ ...prev, quadSlots }));
-    if (!uid) return;
-    await upsertCloudFamilySettings(uid, fleetRef.current.customKeywords || [], quadSlots);
-  }, []);
+  const updateQuadSlots = useCallback(
+    async (quadSlots: string[]) => {
+      setFleet((prev) => ({ ...prev, quadSlots }));
+      if (isServerSession()) {
+        await serverJsonFetch('/api/quad-slots', {
+          method: 'POST',
+          body: JSON.stringify({ quadSlots }),
+        });
+        return;
+      }
+      const uid = auth.currentUser?.uid;
+      if (!uid) return;
+      await upsertCloudFamilySettings(uid, fleetRef.current.customKeywords || [], quadSlots);
+    },
+    [isServerSession, serverJsonFetch]
+  );
 
   const saveSnapshot = useCallback(
     async (deviceId: string, dataUrl: string) => {
+      if (isServerSession()) {
+        const res = await serverJsonFetch<{ ok: true; snapshot: FleetStatePayload['snapshots'][number] }>(
+          '/api/snapshots',
+          {
+            method: 'POST',
+            body: JSON.stringify({ deviceId, dataUrl }),
+          }
+        );
+        setFleet((prev) => ({
+          ...prev,
+          snapshots: [res.snapshot, ...prev.snapshots].slice(0, 24),
+        }));
+        pushToast('Live screenshot captured to server vault', 'success');
+        return;
+      }
       const target = fleetRef.current.devices.find((d) => d.id === deviceId);
       if (!target) return;
       const snap = {
@@ -1807,18 +2505,23 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       setFleet((prev) => ({ ...prev, snapshots: [snap, ...prev.snapshots].slice(0, 20) }));
       pushToast('Live screenshot captured to session vault', 'success');
     },
-    [pushToast]
+    [isServerSession, pushToast, serverJsonFetch]
   );
 
   const deleteSnapshot = useCallback(
     async (snapshotId: string) => {
+      if (isServerSession()) {
+        await serverJsonFetch(`/api/snapshots/${encodeURIComponent(snapshotId)}`, {
+          method: 'DELETE',
+        });
+      }
       setFleet((prev) => ({
         ...prev,
         snapshots: prev.snapshots.filter((s) => s.id !== snapshotId),
       }));
       pushToast('Snapshot removed', 'info');
     },
-    [pushToast]
+    [isServerSession, pushToast, serverJsonFetch]
   );
 
   return {
@@ -1826,17 +2529,30 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
     needsAuth,
     authNotice,
     user,
-    cloudConnected: Boolean(cloudUid && cloudProfileReady),
+    cloudConnected: Boolean((cloudUid && cloudProfileReady) || isServerSession()),
     cloudSyncLoaded,
     fleet,
     socketConnected,
     mirrorFrames,
     toasts,
     dismissToast,
+    // Google Auth
     signInWithGoogle,
     signInWithGoogleCloudOnly,
     signInWithGoogleRedirect,
     connectGoogleDrive,
+    // Register-First Server Email & Real SMS Phone OTP Auth
+    registerServerAccount,
+    signInWithServerEmail,
+    getAuthCapabilities,
+    checkRegistrationAvailable,
+    checkRegisteredPhone,
+    sendServerPhoneOtp,
+    verifyServerPhoneOtp,
+    sendPhoneOtp: sendFirebasePhoneOtp,
+    confirmPhoneOtp: confirmFirebasePhoneOtp,
+    registerWithFirebasePhone,
+    completePhoneLogin,
     logout,
     // Google Drive Vault state & actions
     driveConnected,
@@ -1851,7 +2567,7 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
     setDriveAutoSync,
     backupDeviceToDriveNow,
     deleteDriveBackup,
-    // Real Cloud Firestore + Live Actions
+    // Real Cloud Firestore + Server SQLite Live Actions
     sendCommandWithAck,
     emitTelemetry,
     emitMirrorFrame,

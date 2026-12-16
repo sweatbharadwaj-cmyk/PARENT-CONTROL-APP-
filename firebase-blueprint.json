@@ -7,7 +7,8 @@
       "properties": {
         "uid": { "type": "string", "maxLength": 128 },
         "name": { "type": "string", "minLength": 1, "maxLength": 100 },
-        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 32 },
         "avatarUrl": { "type": "string", "maxLength": 512 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }

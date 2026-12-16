@@ -13,15 +13,13 @@ import {
   UploadCloud,
   X,
 } from 'lucide-react';
-import {
-  FIREBASE_PROJECT_ID,
-  GCP_OAUTH_AUDIENCE_URL,
-  formatGoogleAuthError,
-} from '../firebase';
+import { formatGoogleAuthError } from '../firebase';
 import { DRIVE_FOLDER_NAME, type DriveBackupFile } from '../services/googleDriveService';
 
 interface GoogleDriveVaultCardProps {
   parentEmail: string;
+  parentPhone?: string;
+  authProvider?: 'email' | 'google' | 'phone';
   activeChildName?: string;
   activeChildId?: string;
   driveConnected: boolean;
@@ -53,6 +51,8 @@ function formatBytes(size?: string): string {
 
 export const GoogleDriveVaultCard: React.FC<GoogleDriveVaultCardProps> = ({
   parentEmail,
+  parentPhone,
+  authProvider = 'google',
   activeChildName,
   activeChildId,
   driveConnected,
@@ -108,17 +108,18 @@ export const GoogleDriveVaultCard: React.FC<GoogleDriveVaultCardProps> = ({
     <>
       <section className="crystal-panel rounded-[2rem] p-4 sm:p-5">
         {/* Header */}
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3.5">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/55 pb-3.5">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <div className="airdroid-badge-sky flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
+            <div className="airdroid-badge-violet flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
               <HardDrive className="h-5 w-5 text-white" />
             </div>
             <div className="min-w-0 flex-1">
-              <h2 className="truncate font-display text-sm font-extrabold text-slate-900">
+              <h2 className="truncate font-display text-sm font-extrabold text-[#241242]">
                 Google Drive Auto-Backup Vault
               </h2>
-              <p className="truncate text-[11px] font-medium text-slate-500">
-                {parentEmail} · Folder: <span className="font-bold text-slate-700">{DRIVE_FOLDER_NAME}</span>
+              <p className="truncate text-[11px] font-medium text-[#52357d]">
+                {parentPhone ? `${parentPhone} · ` : ''}{parentEmail} · Folder:{' '}
+                <span className="font-bold text-[#3b2069]">{DRIVE_FOLDER_NAME}</span>
               </p>
             </div>
           </div>
@@ -133,7 +134,7 @@ export const GoogleDriveVaultCard: React.FC<GoogleDriveVaultCardProps> = ({
                 className="crystal-btn-ice inline-flex h-9 w-9 items-center justify-center rounded-xl disabled:opacity-50"
               >
                 <RefreshCw
-                  className={`h-3.5 w-3.5 text-blue-600 ${driveLoading ? 'animate-spin' : ''}`}
+                  className={`h-3.5 w-3.5 text-[#8c24d0] ${driveLoading ? 'animate-spin' : ''}`}
                 />
               </button>
             )}
@@ -144,9 +145,9 @@ export const GoogleDriveVaultCard: React.FC<GoogleDriveVaultCardProps> = ({
                 rel="noopener noreferrer"
                 className="crystal-btn-ice inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-[11px] font-bold whitespace-nowrap"
               >
-                <FolderOpen className="h-3.5 w-3.5 text-blue-600" />
+                <FolderOpen className="h-3.5 w-3.5 text-[#8c24d0]" />
                 Open Drive
-                <ExternalLink className="h-3 w-3 text-slate-400" />
+                <ExternalLink className="h-3 w-3 text-[#6c4b9e]" />
               </a>
             )}
           </div>
@@ -157,12 +158,15 @@ export const GoogleDriveVaultCard: React.FC<GoogleDriveVaultCardProps> = ({
           <div className="mt-3.5 space-y-2.5">
             <div className="crystal-tile flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <div className="text-xs font-extrabold text-slate-900">
+                <div className="text-xs font-extrabold text-[#241242]">
                   Connect Google Drive for Real Child Backups
                 </div>
-                <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
-                  Your Cloud Firestore sync is already live. Authorize Google Drive once per session
-                  to upload child reports &amp; GPS logs into <strong>{DRIVE_FOLDER_NAME}</strong>.
+                <p className="mt-1 text-[11px] leading-relaxed text-[#52357d]">
+                  {authProvider === 'google'
+                    ? 'Your Cloud Firestore sync is already live.'
+                    : 'Your private SQLite server sync is already live.'}{' '}
+                  Authorize Google Drive once per session to upload child reports &amp; GPS logs into{' '}
+                  <strong>{DRIVE_FOLDER_NAME}</strong>.
                 </p>
               </div>
               <button
@@ -177,17 +181,15 @@ export const GoogleDriveVaultCard: React.FC<GoogleDriveVaultCardProps> = ({
             </div>
 
             {(connectError || driveError) && (
-              <div className="crystal-chip-rose space-y-2 rounded-2xl px-3.5 py-2.5 text-xs font-semibold">
-                <p className="leading-relaxed">{connectError || driveError}</p>
-                <a
-                  href={GCP_OAUTH_AUDIENCE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="crystal-btn-ice inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-[11px] font-bold whitespace-nowrap"
+              <div className="crystal-chip-rose flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-xs font-semibold">
+                <p className="min-w-0 leading-relaxed">{connectError || driveError}</p>
+                <button
+                  type="button"
+                  onClick={() => void handleConnectDriveClick()}
+                  className="crystal-btn-ice inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[11px] font-bold whitespace-nowrap"
                 >
-                  Open Google Cloud Test Users ({FIREBASE_PROJECT_ID})
-                  <ExternalLink className="h-3 w-3 text-blue-600" />
-                </a>
+                  Retry
+                </button>
               </div>
             )}
           </div>
@@ -197,11 +199,11 @@ export const GoogleDriveVaultCard: React.FC<GoogleDriveVaultCardProps> = ({
             <div className="mt-3.5 grid gap-2.5 sm:grid-cols-2">
               <div className="crystal-tile flex items-center justify-between gap-2.5 rounded-2xl p-3">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
-                    <Cloud className="h-3.5 w-3.5 text-blue-600" />
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#241242]">
+                    <Cloud className="h-3.5 w-3.5 text-[#8c24d0]" />
                     Auto-Sync to Drive
                   </div>
-                  <div className="mt-0.5 text-[11px] text-slate-500">
+                  <div className="mt-0.5 text-[11px] text-[#52357d]">
                     {driveAutoSyncEnabled
                       ? 'Uploads child changes & SOS automatically'
                       : 'Paused — tap Enable to authorize auto-upload'}
@@ -277,23 +279,23 @@ export const GoogleDriveVaultCard: React.FC<GoogleDriveVaultCardProps> = ({
 
             {/* Real Google Drive Backup Files List */}
             <div className="mt-3.5">
-              <div className="mb-2 flex items-center justify-between text-[11px] font-bold text-slate-500">
+              <div className="mb-2 flex items-center justify-between text-[11px] font-bold text-[#52357d]">
                 <span>Saved Backups in Your Google Drive ({driveFiles.length})</span>
                 <span>Real Drive API v3</span>
               </div>
 
           {driveLoading ? (
             <div className="space-y-2">
-              <div className="h-12 animate-pulse rounded-2xl bg-slate-100" />
-              <div className="h-12 animate-pulse rounded-2xl bg-slate-100" />
+              <div className="h-12 animate-pulse rounded-2xl bg-white/55" />
+              <div className="h-12 animate-pulse rounded-2xl bg-white/55" />
             </div>
           ) : driveFiles.length === 0 ? (
             <div className="crystal-tile rounded-2xl p-4 text-center">
-              <FileJson className="mx-auto h-6 w-6 text-slate-400" />
-              <div className="mt-1.5 text-xs font-bold text-slate-700">
+              <FileJson className="mx-auto h-6 w-6 text-[#6c4b9e]" />
+              <div className="mt-1.5 text-xs font-bold text-[#3b2069]">
                 No backups saved in Google Drive yet
               </div>
-              <p className="mt-0.5 text-[11px] text-slate-500">
+              <p className="mt-0.5 text-[11px] text-[#52357d]">
                 Enable Auto-Sync or tap Backup to save real child reports, GPS history &amp; OwnDroid
                 policies into <span className="font-semibold">{DRIVE_FOLDER_NAME}</span>.
               </p>
@@ -306,12 +308,12 @@ export const GoogleDriveVaultCard: React.FC<GoogleDriveVaultCardProps> = ({
                   className="crystal-tile flex items-center justify-between gap-2.5 rounded-2xl p-2.5"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                    <div className="crystal-pill flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[#8c24d0]">
                       <FileJson className="h-4 w-4" />
                     </div>
                     <div className="min-w-0">
-                      <div className="truncate text-xs font-bold text-slate-900">{file.name}</div>
-                      <div className="font-mono-num text-[10px] text-slate-500">
+                      <div className="truncate text-xs font-bold text-[#241242]">{file.name}</div>
+                      <div className="font-mono-num text-[10px] text-[#52357d]">
                         {formatBytes(file.size)} ·{' '}
                         {file.modifiedTime
                           ? new Date(file.modifiedTime).toLocaleString([], {
@@ -333,7 +335,7 @@ export const GoogleDriveVaultCard: React.FC<GoogleDriveVaultCardProps> = ({
                         className="crystal-btn-ice inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-[11px] font-bold"
                       >
                         Open
-                        <ExternalLink className="h-3 w-3 text-blue-600" />
+                        <ExternalLink className="h-3 w-3 text-[#8c24d0]" />
                       </a>
                     )}
                     <button
@@ -356,7 +358,7 @@ export const GoogleDriveVaultCard: React.FC<GoogleDriveVaultCardProps> = ({
 
       {/* Mandatory User Confirmation Dialog for all Mutating / Destructive Google Drive Operations */}
       {pendingConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-sm sm:p-4">
+        <div className="crystal-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
           <div className="crystal-panel max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[28px] p-4 sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
@@ -364,7 +366,7 @@ export const GoogleDriveVaultCard: React.FC<GoogleDriveVaultCardProps> = ({
                   className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
                     pendingConfirm.type === 'delete_file'
                       ? 'airdroid-badge-rose'
-                      : 'airdroid-badge-sky'
+                      : 'airdroid-badge-violet'
                   }`}
                 >
                   {pendingConfirm.type === 'delete_file' ? (
@@ -374,14 +376,14 @@ export const GoogleDriveVaultCard: React.FC<GoogleDriveVaultCardProps> = ({
                   )}
                 </div>
                 <div>
-                  <h3 className="font-display text-base font-extrabold text-slate-900">
+                  <h3 className="font-display text-base font-extrabold text-[#241242]">
                     {pendingConfirm.type === 'enable_auto'
                       ? 'Confirm Automatic Google Drive Sync'
                       : pendingConfirm.type === 'backup_now'
                         ? 'Confirm Backup to Google Drive'
                         : 'Confirm Permanent Drive File Deletion'}
                   </h3>
-                  <p className="text-[11px] text-slate-500">{parentEmail}</p>
+                  <p className="text-[11px] text-[#52357d]">{parentEmail}</p>
                 </div>
               </div>
               <button
@@ -394,7 +396,7 @@ export const GoogleDriveVaultCard: React.FC<GoogleDriveVaultCardProps> = ({
               </button>
             </div>
 
-            <div className="crystal-tile mt-4 rounded-2xl p-3.5 text-xs leading-relaxed text-slate-700">
+            <div className="crystal-tile mt-4 rounded-2xl p-3.5 text-xs leading-relaxed text-[#3b2069]">
               {pendingConfirm.type === 'enable_auto' && (
                 <>
                   Enabling Auto-Sync will automatically create timestamped JSON backup files in your

@@ -24,7 +24,7 @@ export const Google1Logo: React.FC<Google1LogoProps> = ({ size = 'sm', className
     >
       <img
         src="/assets/aistudio/image_0a3bee6d.png"
-        alt="Google 1 logo"
+        alt="Control+ logo"
         className="h-full w-full scale-[1.08] object-cover select-none"
         draggable={false}
       />

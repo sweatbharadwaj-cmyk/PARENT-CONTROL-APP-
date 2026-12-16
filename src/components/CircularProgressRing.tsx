@@ -10,7 +10,7 @@ interface CircularProgressRingProps {
 }
 
 const TONE_MAP = {
-  sky: { stroke: '#1677ff', track: '#e5f0ff', text: 'text-blue-600' },
+  sky: { stroke: '#9b26df', track: '#f3dcff', text: 'text-[#8c24d0]' },
   emerald: { stroke: '#0ea66c', track: '#e2f9ef', text: 'text-emerald-600' },
   rose: { stroke: '#ed2849', track: '#ffe5ea', text: 'text-rose-600' },
   amber: { stroke: '#f5940c', track: '#fef3d6', text: 'text-amber-600' },
@@ -64,7 +64,7 @@ export const CircularProgressRing: React.FC<CircularProgressRingProps> = ({
           {label ?? `${clamped}%`}
         </span>
         {sublabel && (
-          <span className="mt-0.5 text-[8px] font-semibold uppercase tracking-wider text-slate-500">
+          <span className="mt-0.5 text-[8px] font-semibold uppercase tracking-wider text-[#52357d]">
             {sublabel}
           </span>
         )}

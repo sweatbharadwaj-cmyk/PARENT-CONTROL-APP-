@@ -211,7 +211,7 @@ export function canAuthorizeAppUninstall(
     return {
       allowed: false,
       reason: uninstallLocked
-        ? 'Uninstall blocked: Valid Admin PIN is required before Google 1 can be deleted or unprotected.'
+        ? 'Uninstall blocked: Valid Admin PIN is required before Control+ can be deleted or unprotected.'
         : 'Enter valid 4–6 digit Admin PIN to authorize app removal.',
     };
   }
@@ -749,6 +749,175 @@ export function isValidDomainName(rawDomain: string): boolean {
   const clean = (rawDomain || '').trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0];
   return /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/.test(clean);
 }
+
+export const DEFAULT_FAMILY_GROUPS = [
+  {
+    id: 'grp-family',
+    name: 'Family Core',
+    masterCode: 'GRP-FAM101',
+    description: 'Primary family smartphones linked to your account',
+  },
+  {
+    id: 'grp-school',
+    name: 'School & Study',
+    masterCode: 'GRP-SCH204',
+    description: 'Study-hours protected student devices',
+  },
+];
+
+export function createStarterApps(deviceId: string): FleetDevice['apps'] {
+  return [
+    {
+      id: `${deviceId}-whatsapp`,
+      packageName: 'com.whatsapp',
+      appName: 'WhatsApp',
+      category: 'Messaging',
+      minutesUsedToday: 0,
+      dailyLimitMinutes: 60,
+      blocked: false,
+      hidden: false,
+      suspended: false,
+    },
+    {
+      id: `${deviceId}-youtube`,
+      packageName: 'com.google.android.youtube',
+      appName: 'YouTube',
+      category: 'Video',
+      minutesUsedToday: 0,
+      dailyLimitMinutes: 60,
+      blocked: false,
+      hidden: false,
+      suspended: false,
+    },
+    {
+      id: `${deviceId}-instagram`,
+      packageName: 'com.instagram.android',
+      appName: 'Instagram',
+      category: 'Social',
+      minutesUsedToday: 0,
+      dailyLimitMinutes: 45,
+      blocked: false,
+      hidden: false,
+      suspended: false,
+    },
+    {
+      id: `${deviceId}-chrome`,
+      packageName: 'com.android.chrome',
+      appName: 'Chrome',
+      category: 'Browser',
+      minutesUsedToday: 0,
+      dailyLimitMinutes: 90,
+      blocked: false,
+      hidden: false,
+      suspended: false,
+    },
+    {
+      id: `${deviceId}-snapchat`,
+      packageName: 'com.snapchat.android',
+      appName: 'Snapchat',
+      category: 'Social',
+      minutesUsedToday: 0,
+      dailyLimitMinutes: 30,
+      blocked: false,
+      hidden: false,
+      suspended: false,
+    },
+    {
+      id: `${deviceId}-freefire`,
+      packageName: 'com.dts.freefiremax',
+      appName: 'Free Fire',
+      category: 'Gaming',
+      minutesUsedToday: 0,
+      dailyLimitMinutes: 45,
+      blocked: false,
+      hidden: false,
+      suspended: false,
+    },
+  ];
+}
+
+export function createEmptyFleetState() {
+  return {
+    groups: DEFAULT_FAMILY_GROUPS.map((g) => ({ ...g })),
+    devices: [] as FleetDevice[],
+    geofences: [] as GeofenceZone[],
+    alerts: [] as NotificationAlert[],
+    snapshots: [],
+    quadSlots: [] as string[],
+    customKeywords: [] as string[],
+    serverTime: Date.now(),
+  };
+}
+
+export function createCleanPairedDevice(params: {
+  id: string;
+  childName: string;
+  phone: string;
+  deviceModel: string;
+  groupId: string;
+  groupName: string;
+  pairingCode: string;
+}): FleetDevice {
+  return {
+    id: params.id,
+    childName: params.childName,
+    age: 13,
+    phone: params.phone,
+    deviceModel: params.deviceModel || 'Android Smartphone',
+    groupId: params.groupId,
+    groupName: params.groupName,
+    avatarUrl: '/src/assets/images/avatar_child_profile_1797312684108.jpg',
+    pairingCode: params.pairingCode,
+    paired: true,
+    online: true,
+    battery: 100,
+    charging: false,
+    networkType: '5G',
+    lastSeenAt: Date.now(),
+    lat: 0,
+    lng: 0,
+    accuracy: 0,
+    locationLabel: 'Awaiting live GPS permission from child phone',
+    insideSafeZone: true,
+    routeHistory: [],
+    activeApp: 'Home',
+    screenLocked: false,
+    alarmRinging: false,
+    castActive: false,
+    ambientAudioActive: false,
+    activePreset: 'FREE_PLAY',
+    dailyScreenTimeLimitMin: 180,
+    screenTimeUsedMin: 0,
+    creditBalanceMin: 120,
+    apps: createStarterApps(params.id),
+    contacts: [],
+    callLogs: [],
+    smsLogs: [],
+    webFilter: {
+      safeSearchEnabled: true,
+      blockedCategories: ['Adult', 'Gambling', 'Malware', 'Proxy / VPN'],
+      blockedDomains: [],
+    },
+    schedules: {
+      schoolMode: {
+        enabled: true,
+        startTime: '08:00',
+        endTime: '14:30',
+        label: 'School Study Hours',
+      },
+      bedtime: {
+        enabled: true,
+        startTime: '22:00',
+        endTime: '06:30',
+        label: 'Night Bedtime Lock',
+      },
+    },
+    restrictions: createDefaultSystemRestrictions(),
+    riskScore: 0,
+    unreadAlerts: 0,
+  };
+}
+
 
 
 

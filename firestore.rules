@@ -21,7 +21,11 @@ service cloud.firestore {
     }
 
     function isVerifiedOwner(userId) {
-      return isOwner(userId) && request.auth.token.email_verified == true;
+      return isOwner(userId) && (
+        request.auth.token.email_verified == true ||
+        request.auth.token.phone_number != null ||
+        request.auth.token.firebase.sign_in_provider == 'password'
+      );
     }
 
     function ownerProfileExists(userId) {
@@ -47,12 +51,13 @@ service cloud.firestore {
     // ==================== ENTITY VALIDATION BLUEPRINTS ====================
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['uid', 'name', 'email', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['uid', 'name', 'email', 'avatarUrl', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'name', 'email', 'phone', 'avatarUrl', 'createdAt', 'updatedAt']) &&
         isValidId(data.uid) &&
         data.uid == userId &&
         data.uid == request.auth.uid &&
         isNonEmptyString(data.name, 100) &&
-        isNonEmptyString(data.email, 160) &&
+        isBoundedString(data.email, 160) &&
+        (!('phone' in data) || isBoundedString(data.phone, 32)) &&
         (!('avatarUrl' in data) || isBoundedString(data.avatarUrl, 512)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
@@ -217,7 +222,7 @@ service cloud.firestore {
         incoming().uid == existing().uid &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'avatarUrl', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'phone', 'avatarUrl', 'updatedAt']);
       allow delete: if false;
 
       // 2. Child Devices Subcollection

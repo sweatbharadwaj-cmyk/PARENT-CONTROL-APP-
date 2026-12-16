@@ -1,12 +1,15 @@
 import { initializeApp } from 'firebase/app';
 import {
   GoogleAuthProvider,
+  RecaptchaVerifier,
   getAuth,
   getRedirectResult,
   onAuthStateChanged,
+  signInWithPhoneNumber,
   signInWithPopup,
   signInWithRedirect,
   signOut,
+  type ConfirmationResult,
   type User,
 } from 'firebase/auth';
 import {
@@ -55,11 +58,11 @@ export const googleProvider = createConfiguredGoogleProvider();
 
 export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
 export const FIREBASE_DATABASE_ID = firebaseConfig.firestoreDatabaseId;
-export const GCP_OAUTH_AUDIENCE_URL = `https://console.cloud.google.com/auth/audience?project=${firebaseConfig.projectId}`;
 
 // In-memory ONLY OAuth access token cache (never written to localStorage/sessionStorage)
 let isSigningIn = false;
 let cachedAccessToken: string | null = null;
+let activeRecaptcha: RecaptchaVerifier | null = null;
 
 export function formatGoogleAuthError(error: unknown): {
   code: string;
@@ -74,6 +77,55 @@ export function formatGoogleAuthError(error: unknown): {
   const rawMsg = error instanceof Error ? error.message : String(error || '');
   const lower = `${code} ${rawMsg}`.toLowerCase();
 
+  if (code === 'auth/operation-not-allowed' || lower.includes('operation-not-allowed')) {
+    return {
+      code: 'auth/operation-not-allowed',
+      message:
+        `Phone SMS verification is not enabled yet in Firebase Console for project "${FIREBASE_PROJECT_ID}". Open Firebase Console -> Authentication -> Sign-in method -> Enable Phone.`,
+      isPopupIssue: false,
+      isAccessDenied: false,
+    };
+  }
+  if (code === 'auth/invalid-phone-number') {
+    return {
+      code: 'auth/invalid-phone-number',
+      message: 'Please enter a valid international mobile number with country code.',
+      isPopupIssue: false,
+      isAccessDenied: false,
+    };
+  }
+  if (code === 'auth/invalid-verification-code') {
+    return {
+      code: 'auth/invalid-verification-code',
+      message: 'The 6-digit OTP code you entered is incorrect. Please check your SMS and try again.',
+      isPopupIssue: false,
+      isAccessDenied: false,
+    };
+  }
+  if (code === 'auth/code-expired') {
+    return {
+      code: 'auth/code-expired',
+      message: 'This OTP code has expired. Please request a fresh verification code.',
+      isPopupIssue: false,
+      isAccessDenied: false,
+    };
+  }
+  if (code === 'auth/too-many-requests') {
+    return {
+      code: 'auth/too-many-requests',
+      message: 'Too many OTP attempts. Please wait a few minutes before requesting another code.',
+      isPopupIssue: false,
+      isAccessDenied: false,
+    };
+  }
+  if (code === 'auth/captcha-check-failed') {
+    return {
+      code: 'auth/captcha-check-failed',
+      message: 'Security verification could not be completed. Please refresh the page and try again.',
+      isPopupIssue: false,
+      isAccessDenied: false,
+    };
+  }
   if (
     lower.includes('access_denied') ||
     lower.includes('403') ||
@@ -83,7 +135,7 @@ export function formatGoogleAuthError(error: unknown): {
     return {
       code: 'auth/access-denied',
       message:
-        `Google Cloud project (${FIREBASE_PROJECT_ID}) abhi "Testing" mode mein hai, isliye Google ne Error 403: access_denied dikhaya. Niche "Open Google Cloud Test Users" link par jakar apna Gmail "Test users" mein add karein (ya Publish App click karein), phir dobara Sign in karein.`,
+        'Google Sign-In was denied by the OAuth provider. Please verify your Google account permissions or try again.',
       isPopupIssue: false,
       isAccessDenied: true,
     };
@@ -92,7 +144,7 @@ export function formatGoogleAuthError(error: unknown): {
     return {
       code: 'auth/popup-closed-by-user',
       message:
-        'Google Sign-In popup band ho gaya. Agar popup mein "Error 403: access_denied" aaya tha to niche "Fix Error 403" steps follow karein, ya "Cloud Sync Only" / "Sign in via Redirect" try karein.',
+        'The Google Sign-In window was closed before completing sign-in. Please try again or use Sign in via Redirect.',
       isPopupIssue: true,
       isAccessDenied: false,
     };
@@ -101,7 +153,7 @@ export function formatGoogleAuthError(error: unknown): {
     return {
       code: 'auth/popup-blocked',
       message:
-        'Browser ne Google Sign-In popup block kar diya. Pop-ups allow karein ya niche "Sign in via Redirect" button dabakar login karein.',
+        'Your browser blocked the Google Sign-In popup. Please allow pop-ups for this site or use Sign in via Redirect below.',
       isPopupIssue: true,
       isAccessDenied: false,
     };
@@ -109,7 +161,7 @@ export function formatGoogleAuthError(error: unknown): {
   if (code === 'auth/cancelled-popup-request' || rawMsg.includes('cancelled-popup-request')) {
     return {
       code: 'auth/cancelled-popup-request',
-      message: 'Previous Google Sign-In popup cancel ho gaya. Ek baar aur click karein.',
+      message: 'The previous Google Sign-In request was cancelled. Please click Sign in with Google again.',
       isPopupIssue: true,
       isAccessDenied: false,
     };
@@ -118,14 +170,14 @@ export function formatGoogleAuthError(error: unknown): {
     return {
       code: 'auth/unauthorized-domain',
       message:
-        'Current preview domain Firebase Authorized Domains mein allow nahi hai. App ko official URL par open karein.',
+        'This domain is not yet authorized in Firebase Authentication for the configured project.',
       isPopupIssue: false,
       isAccessDenied: false,
     };
   }
   return {
     code: code || 'auth/unknown',
-    message: rawMsg || 'Google Sign-In complete nahi ho paya. Dobara try karein.',
+    message: rawMsg || 'Unable to complete authentication. Please try again.',
     isPopupIssue: false,
     isAccessDenied: false,
   };
@@ -133,10 +185,23 @@ export function formatGoogleAuthError(error: unknown): {
 
 export const initGoogleAuth = (
   onAuthSuccess?: (user: User, token: string | null) => void,
-  onAuthFailure?: () => void
+  onAuthFailure?: () => void,
+  onPhoneAuthRestore?: (user: User) => void
 ) => {
   let redirectCheckDone = false;
   let unsubscribed = false;
+
+  const dispatchUser = (user: User, token: string | null) => {
+    const isPhoneOnly =
+      Boolean(user.phoneNumber) &&
+      !user.email &&
+      user.providerData.some((p) => p.providerId === 'phone');
+    if (isPhoneOnly && onPhoneAuthRestore) {
+      onPhoneAuthRestore(user);
+    } else {
+      onAuthSuccess?.(user, token);
+    }
+  };
 
   void getRedirectResult(auth)
     .then((result) => {
@@ -145,12 +210,12 @@ export const initGoogleAuth = (
         const credential = GoogleAuthProvider.credentialFromResult(result);
         cachedAccessToken = credential?.accessToken || null;
         redirectCheckDone = true;
-        onAuthSuccess?.(result.user, cachedAccessToken);
+        dispatchUser(result.user, cachedAccessToken);
         return;
       }
       redirectCheckDone = true;
       if (auth.currentUser) {
-        onAuthSuccess?.(auth.currentUser, cachedAccessToken);
+        dispatchUser(auth.currentUser, cachedAccessToken);
       } else if (!isSigningIn) {
         onAuthFailure?.();
       }
@@ -159,7 +224,7 @@ export const initGoogleAuth = (
       if (unsubscribed) return;
       redirectCheckDone = true;
       if (auth.currentUser) {
-        onAuthSuccess?.(auth.currentUser, cachedAccessToken);
+        dispatchUser(auth.currentUser, cachedAccessToken);
       } else if (!isSigningIn) {
         onAuthFailure?.();
       }
@@ -169,7 +234,7 @@ export const initGoogleAuth = (
     if (!redirectCheckDone) return;
     if (user) {
       if (!isSigningIn) {
-        onAuthSuccess?.(user, cachedAccessToken);
+        dispatchUser(user, cachedAccessToken);
       }
     } else {
       cachedAccessToken = null;
@@ -181,6 +246,57 @@ export const initGoogleAuth = (
     unsubscribed = true;
     unsub();
   };
+};
+
+export const sendFirebasePhoneOtp = async (
+  phoneE164: string,
+  containerId = 'recaptcha-container'
+): Promise<ConfirmationResult> => {
+  try {
+    isSigningIn = true;
+    if (activeRecaptcha) {
+      try {
+        activeRecaptcha.clear();
+      } catch {
+        // ignore stale verifier cleanup
+      }
+      activeRecaptcha = null;
+    }
+    activeRecaptcha = new RecaptchaVerifier(auth, containerId, {
+      size: 'invisible',
+    });
+    return await signInWithPhoneNumber(auth, phoneE164, activeRecaptcha);
+  } catch (error) {
+    if (activeRecaptcha) {
+      try {
+        activeRecaptcha.clear();
+      } catch {
+        // ignore
+      }
+      activeRecaptcha = null;
+    }
+    throw error;
+  } finally {
+    isSigningIn = false;
+  }
+};
+
+export const confirmFirebasePhoneOtp = async (
+  confirmation: ConfirmationResult,
+  otpCode: string
+): Promise<{ user: User; idToken: string }> => {
+  try {
+    isSigningIn = true;
+    const cleanOtp = otpCode.trim();
+    if (!/^\d{6}$/.test(cleanOtp)) {
+      throw new Error('Please enter the 6-digit SMS verification code.');
+    }
+    const credential = await confirmation.confirm(cleanOtp);
+    const idToken = await credential.user.getIdToken(true);
+    return { user: credential.user, idToken };
+  } finally {
+    isSigningIn = false;
+  }
 };
 
 export const googleSignInWithDrive = async (
@@ -395,6 +511,7 @@ export async function ensureParentProfileInCloud(profile: {
   uid: string;
   name: string;
   email: string;
+  phone?: string;
   avatarUrl?: string;
 }): Promise<void> {
   const uid = sanitizeFirestoreId(profile.uid, 'user');
@@ -403,13 +520,15 @@ export async function ensureParentProfileInCloud(profile: {
   try {
     const snap = await getDoc(userRef);
     const safeName = clampString(profile.name, 100, 'Parent Guardian');
-    const safeEmail = clampString(profile.email, 160, 'parent@guardianshield.app');
+    const safeEmail = clampString(profile.email, 160, '');
+    const safePhone = clampString(profile.phone, 32, '');
     const safeAvatar = clampString(profile.avatarUrl, 512, '');
     if (!snap.exists()) {
       await setDoc(userRef, {
         uid,
         name: safeName,
         email: safeEmail,
+        ...(safePhone ? { phone: safePhone } : {}),
         ...(safeAvatar ? { avatarUrl: safeAvatar } : {}),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -417,6 +536,8 @@ export async function ensureParentProfileInCloud(profile: {
     } else {
       await updateDoc(userRef, {
         name: safeName,
+        ...(safeEmail ? { email: safeEmail } : {}),
+        ...(safePhone ? { phone: safePhone } : {}),
         ...(safeAvatar ? { avatarUrl: safeAvatar } : {}),
         updatedAt: serverTimestamp(),
       });
@@ -574,7 +695,7 @@ export async function createCloudAlert(ownerId: string, alert: NotificationAlert
       ownerId: uid,
       deviceId: sanitizeFirestoreId(alert.deviceId, 'DEV'),
       childName: clampString(alert.childName, 80, 'Child Device'),
-      appName: clampString(alert.appName, 64, 'GuardianShield'),
+      appName: clampString(alert.appName, 64, 'Control+'),
       sender: clampString(alert.sender, 120, 'System'),
       snippet: clampString(alert.snippet, 400, 'Alert recorded'),
       category: categoryMap[alert.type] || 'SOS',

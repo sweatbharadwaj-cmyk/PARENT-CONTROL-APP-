@@ -27,16 +27,16 @@ export const AlertFeedSidebar: React.FC<AlertFeedSidebarProps> = ({
       }
       return true;
     });
-    return filtered.slice(0, 35);
+    return filtered.slice(0, 200);
   }, [alerts, filterMode]);
 
   return (
     <aside className="flex h-full flex-col">
-      <div className="border-b border-slate-100 pb-3.5">
+      <div className="border-b border-white/55 pb-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ShieldAlert className="h-4 w-4 text-rose-500" />
-            <h2 className="font-display text-base font-extrabold text-slate-900">Safety Alerts</h2>
+            <h2 className="font-display text-base font-extrabold text-[#241242]">Safety Alerts</h2>
           </div>
           <span className="font-mono-num text-xs font-bold text-rose-600">{openCount} open</span>
         </div>
@@ -57,7 +57,7 @@ export const AlertFeedSidebar: React.FC<AlertFeedSidebarProps> = ({
               className={`rounded-xl py-1.5 text-[11px] font-bold transition whitespace-nowrap ${
                 filterMode === tab.id
                   ? 'crystal-btn-primary text-white'
-                  : 'text-slate-600 hover:text-slate-900'
+                  : 'text-[#52357d] hover:text-[#241242]'
               }`}
             >
               {tab.label}
@@ -68,7 +68,7 @@ export const AlertFeedSidebar: React.FC<AlertFeedSidebarProps> = ({
 
       <div className="mt-3 flex-1 space-y-2.5 overflow-y-auto pr-1">
         {visibleAlerts.length === 0 ? (
-          <div className="crystal-tile rounded-2xl p-6 text-center text-xs text-slate-500">
+          <div className="crystal-tile rounded-2xl p-6 text-center text-xs text-[#52357d]">
             No matching alerts right now. All monitored child channels look safe.
           </div>
         ) : (
@@ -94,10 +94,10 @@ export const AlertFeedSidebar: React.FC<AlertFeedSidebarProps> = ({
                       <AppBrand3DIcon appName={alert.appName} size="sm" />
                     )}
                     <div className="min-w-0">
-                      <div className="truncate text-xs font-extrabold text-slate-900">
+                      <div className="truncate text-xs font-extrabold text-[#241242]">
                         {alert.childName}
                       </div>
-                      <div className="font-mono-num truncate text-[10px] font-semibold text-slate-600">
+                      <div className="font-mono-num truncate text-[10px] font-semibold text-[#52357d]">
                         {alert.appName} ·{' '}
                         <span
                           className={
@@ -111,7 +111,7 @@ export const AlertFeedSidebar: React.FC<AlertFeedSidebarProps> = ({
                       </div>
                     </div>
                   </div>
-                  <span className="font-mono-num shrink-0 text-[10px] text-slate-500">
+                  <span className="font-mono-num shrink-0 text-[10px] text-[#6c4b9e]">
                     {new Date(alert.timestamp).toLocaleTimeString([], {
                       hour: '2-digit',
                       minute: '2-digit',
@@ -119,7 +119,7 @@ export const AlertFeedSidebar: React.FC<AlertFeedSidebarProps> = ({
                   </span>
                 </div>
 
-                <p className="mt-2.5 text-xs leading-relaxed text-slate-700">{alert.snippet}</p>
+                <p className="mt-2.5 text-xs leading-relaxed text-[#3b2069]">{alert.snippet}</p>
 
                 {alert.matchedKeywords.length > 0 && (
                   <div className="mt-1.5 text-[10px] font-bold text-rose-600">

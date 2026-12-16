@@ -421,7 +421,7 @@ function buildRouteHistory(baseLat: number, baseLng: number, label: string, now:
   ];
 }
 
-export function createInitialFleetState(totalDevices = 120): FleetStatePayload {
+export function createInitialFleetState(totalDevices = 200): FleetStatePayload {
   const now = Date.now();
   const devices: FleetDevice[] = [];
   const alerts: NotificationAlert[] = [];

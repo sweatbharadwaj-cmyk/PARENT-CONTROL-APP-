@@ -232,8 +232,8 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
             <h2 className="font-display text-base font-extrabold text-white sm:text-lg">
               Calls, KidSafe SMS Logs &amp; WhatsApp Audit
             </h2>
-            <p className="mt-0.5 text-xs text-blue-100">
-              Monitor incoming/outgoing calls &amp; SMS, block unknown callers, export JSON audit archive
+            <p className="mt-0.5 text-xs text-fuchsia-100">
+              Monitor incoming/outgoing calls &amp; SMS, block unknown callers, export SQLite .db &amp; CSV audit archive
             </p>
           </div>
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
@@ -243,7 +243,7 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
               onChange={(e) => onSelectDevice(e.target.value)}
               className="crystal-btn-hero-glass h-9 w-full min-w-0 max-w-full rounded-xl pl-3 pr-8 text-xs font-bold sm:w-auto"
             >
-              {devices.slice(0, 40).map((d) => (
+              {devices.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.childName} ({d.id})
                 </option>
@@ -263,13 +263,13 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
         {/* 4 Frosted Glass Metric Tiles */}
         <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           <div className="rounded-2xl border border-white/25 bg-white/15 p-3 backdrop-blur-md">
-            <div className="text-[11px] font-semibold text-blue-100">Call Logs</div>
+            <div className="text-[11px] font-semibold text-fuchsia-100">Call Logs</div>
             <div className="font-mono-num mt-1 text-xl font-extrabold text-white">
               {device.callLogs.length}
             </div>
           </div>
           <div className="rounded-2xl border border-white/25 bg-white/15 p-3 backdrop-blur-md">
-            <div className="text-[11px] font-semibold text-blue-100">KidSafe SMS</div>
+            <div className="text-[11px] font-semibold text-fuchsia-100">KidSafe SMS</div>
             <div className="font-mono-num mt-1 text-xl font-extrabold text-white">
               {smsLogs.length}
               {flaggedSmsCount > 0 && (
@@ -280,11 +280,11 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
             </div>
           </div>
           <div className="rounded-2xl border border-white/25 bg-white/15 p-3 backdrop-blur-md">
-            <div className="text-[11px] font-semibold text-blue-100">Saved Numbers</div>
+            <div className="text-[11px] font-semibold text-fuchsia-100">Saved Numbers</div>
             <div className="font-mono-num mt-1 text-xl font-extrabold text-white">{savedCount}</div>
           </div>
           <div className="rounded-2xl border border-white/25 bg-white/15 p-3 backdrop-blur-md">
-            <div className="text-[11px] font-semibold text-blue-100">Blocked</div>
+            <div className="text-[11px] font-semibold text-fuchsia-100">Blocked</div>
             <div className="font-mono-num mt-1 text-xl font-extrabold text-white">
               {blockedCount}
             </div>
@@ -299,7 +299,7 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
             type="button"
             onClick={() => setActiveTab('calls')}
             className={`inline-flex min-h-[42px] min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-bold transition sm:gap-1.5 sm:px-2 sm:text-xs ${
-              activeTab === 'calls' ? 'crystal-btn-primary' : 'text-slate-600 hover:text-slate-900'
+              activeTab === 'calls' ? 'crystal-btn-primary' : 'text-[#52357d] hover:text-[#241242]'
             }`}
           >
             <PhoneCall className="h-3.5 w-3.5 shrink-0" />
@@ -309,7 +309,7 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
             type="button"
             onClick={() => setActiveTab('sms')}
             className={`inline-flex min-h-[42px] min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-bold transition sm:gap-1.5 sm:px-2 sm:text-xs ${
-              activeTab === 'sms' ? 'crystal-btn-primary' : 'text-slate-600 hover:text-slate-900'
+              activeTab === 'sms' ? 'crystal-btn-primary' : 'text-[#52357d] hover:text-[#241242]'
             }`}
           >
             <MessageSquareText className="h-3.5 w-3.5 shrink-0" />
@@ -321,7 +321,7 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
             className={`inline-flex min-h-[42px] min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-bold transition sm:gap-1.5 sm:px-2 sm:text-xs ${
               activeTab === 'contacts'
                 ? 'crystal-btn-primary'
-                : 'text-slate-600 hover:text-slate-900'
+                : 'text-[#52357d] hover:text-[#241242]'
             }`}
           >
             <UserCheck className="h-3.5 w-3.5 shrink-0" />
@@ -331,7 +331,7 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
 
         {/* Search Input */}
         <div className="relative mt-3.5">
-          <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-blue-600" />
+          <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[#8c24d0]" />
           <input
             type="text"
             value={query}
@@ -380,11 +380,11 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
                         {call.direction === 'INCOMING' ? (
                           <PhoneIncoming className="h-4 w-4 shrink-0 text-emerald-600" />
                         ) : call.direction === 'OUTGOING' ? (
-                          <PhoneOutgoing className="h-4 w-4 shrink-0 text-blue-600" />
+                          <PhoneOutgoing className="h-4 w-4 shrink-0 text-[#8c24d0]" />
                         ) : (
                           <PhoneMissed className="h-4 w-4 shrink-0 text-rose-600" />
                         )}
-                        <span className="truncate text-xs font-extrabold text-slate-900">
+                        <span className="truncate text-xs font-extrabold text-[#241242]">
                           {call.displayName}
                         </span>
                         <span
@@ -393,7 +393,7 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
                               ? 'text-rose-600'
                               : call.direction === 'INCOMING'
                                 ? 'text-emerald-600'
-                                : 'text-blue-600'
+                                : 'text-[#8c24d0]'
                           }`}
                         >
                           {call.direction}
@@ -405,22 +405,22 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
                           </span>
                         )}
                       </div>
-                      <span className="font-mono-num shrink-0 text-[11px] font-bold text-slate-700">
+                      <span className="font-mono-num shrink-0 text-[11px] font-bold text-[#3b2069]">
                         {call.durationSec > 0
                           ? `${Math.floor(call.durationSec / 60)}m ${call.durationSec % 60}s`
                           : 'Missed'}
                       </span>
                     </div>
 
-                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
-                      <span className="font-mono-num font-semibold text-slate-700">{call.phone}</span>
-                      <span className="inline-flex items-center gap-1 font-semibold text-blue-600">
+                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#52357d]">
+                      <span className="font-mono-num font-semibold text-[#3b2069]">{call.phone}</span>
+                      <span className="inline-flex items-center gap-1 font-semibold text-[#8c24d0]">
                         <MapPin className="h-3 w-3 text-emerald-600" />
                         {call.locationLabel || device.locationLabel}
                       </span>
                     </div>
 
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500">
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] text-[#52357d]">
                       <span className="font-mono-num">
                         {call.towerOrWifi || '5G · GNSS'} ·{' '}
                         {new Date(call.timestamp).toLocaleString([], {
@@ -485,7 +485,7 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
 
             <div className="mt-3 max-h-[480px] space-y-2.5 overflow-y-auto pr-1">
               {filteredSms.length === 0 ? (
-                <div className="crystal-tile rounded-2xl p-5 text-center text-xs text-slate-500">
+                <div className="crystal-tile rounded-2xl p-5 text-center text-xs text-[#52357d]">
                   No SMS messages match this filter.
                 </div>
               ) : (
@@ -502,12 +502,12 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
-                          <span className="truncate text-xs font-extrabold text-slate-900">
+                          <span className="truncate text-xs font-extrabold text-[#241242]">
                             {sms.sender}
                           </span>
                           <span
                             className={`text-[10px] font-bold uppercase ${
-                              sms.direction === 'INCOMING' ? 'text-blue-600' : 'text-emerald-600'
+                              sms.direction === 'INCOMING' ? 'text-[#8c24d0]' : 'text-emerald-600'
                             }`}
                           >
                             {sms.direction}
@@ -519,7 +519,7 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
                             </span>
                           )}
                         </div>
-                        <span className="font-mono-num shrink-0 text-[10px] text-slate-500">
+                        <span className="font-mono-num shrink-0 text-[10px] text-[#52357d]">
                           {new Date(sms.timestamp).toLocaleTimeString([], {
                             hour: '2-digit',
                             minute: '2-digit',
@@ -527,10 +527,10 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
                         </span>
                       </div>
 
-                      <p className="mt-1.5 text-xs leading-relaxed text-slate-700">{sms.body}</p>
+                      <p className="mt-1.5 text-xs leading-relaxed text-[#3b2069]">{sms.body}</p>
 
                       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono-num text-[11px] text-slate-500">{sms.phone}</span>
+                        <span className="font-mono-num text-[11px] text-[#52357d]">{sms.phone}</span>
                         {sms.isUnsaved && (
                           <button
                             type="button"
@@ -602,7 +602,7 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <span className="text-sm font-extrabold text-slate-900">{contact.name}</span>
+                      <span className="text-sm font-extrabold text-[#241242]">{contact.name}</span>
                       <span
                         className={`text-[10px] font-bold uppercase ${
                           contact.trustStatus === 'blocked'
@@ -614,11 +614,11 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
                       >
                         {contact.trustStatus}
                       </span>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-[11px] text-[#52357d]">
                         · {contact.savedOnDevice === false ? 'Unsaved' : contact.category || 'Saved'}
                       </span>
                     </div>
-                    <div className="font-mono-num mt-0.5 text-xs font-semibold text-slate-600">
+                    <div className="font-mono-num mt-0.5 text-xs font-semibold text-[#52357d]">
                       {contact.phone} · {contact.callCount || 1} calls
                     </div>
                     {contact.riskNote && (
@@ -669,7 +669,7 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
 
       {/* Add / Block Number Rule */}
       <section className="crystal-panel rounded-[26px] p-4 sm:p-5">
-        <h3 className="font-display text-sm font-extrabold text-slate-900">
+        <h3 className="font-display text-sm font-extrabold text-[#241242]">
           Add or Block a Phone Number
         </h3>
         <form onSubmit={handleAddContact} noValidate className="mt-3 space-y-3">
@@ -727,16 +727,16 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
             <AppBrand3DIcon appName="WhatsApp" size="md" />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-display text-sm font-extrabold text-slate-900">
+                <h3 className="font-display text-sm font-extrabold text-[#241242]">
                   WhatsApp Safety Audit Archive
                 </h3>
                 <span className="font-mono-num text-[11px] font-bold text-emerald-600">
                   {waLogs.length} monitored logs
                 </span>
               </div>
-              <p className="mt-0.5 text-xs text-slate-600">
-                Exports cloud contacts, call/SMS history &amp; WhatsApp audit alerts as a verifiable{' '}
-                <code className="font-mono-num font-bold text-slate-900">.json</code> archive.
+              <p className="mt-0.5 text-xs text-[#52357d]">
+                Exports contacts, call/SMS history &amp; WhatsApp audit alerts as a verifiable{' '}
+                <code className="font-mono-num font-bold text-[#241242]">.db / .json</code> archive.
               </p>
             </div>
           </div>
@@ -756,7 +756,7 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
               className="crystal-btn-ice inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-xl px-2 text-[11px] font-bold sm:px-3 sm:text-xs"
             >
               <RefreshCw
-                className={`h-3.5 w-3.5 shrink-0 text-blue-600 ${waBusy ? 'animate-spin' : ''}`}
+                className={`h-3.5 w-3.5 shrink-0 text-[#8c24d0] ${waBusy ? 'animate-spin' : ''}`}
               />
               <span className="truncate">Sync</span>
             </button>
@@ -766,7 +766,7 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
               className="crystal-btn-emerald inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-xl px-2 text-[11px] font-bold sm:px-3 sm:text-xs"
             >
               <Database className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">Audit JSON</span>
+              <span className="truncate">Export Audit</span>
             </button>
             <button
               type="button"
@@ -780,18 +780,18 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
         </div>
 
         {waLogs.length > 0 && (
-          <div className="mt-3.5 space-y-2 border-t border-slate-100 pt-3">
+          <div className="mt-3.5 space-y-2 border-t border-white/55 pt-3">
             {waLogs.slice(0, 3).map((log) => (
               <div
                 key={log.id}
                 className="crystal-tile flex flex-col gap-1 rounded-2xl px-3.5 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
-                  <span className="font-bold text-slate-900">
+                  <span className="font-bold text-[#241242]">
                     {log.appName} · {log.sender}
                   </span>
-                  <span className="mx-1.5 text-slate-400">·</span>
-                  <span className="text-slate-600">{log.snippet}</span>
+                  <span className="mx-1.5 text-[#6c4b9e]">·</span>
+                  <span className="text-[#52357d]">{log.snippet}</span>
                 </div>
                 <span className="font-mono-num shrink-0 text-[10px] font-bold text-rose-600">
                   {log.severity}
@@ -804,14 +804,14 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
 
       {/* Social & SMS Risk Keyword Watchlist */}
       <section className="crystal-panel rounded-[26px] p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div className="flex items-center justify-between gap-2 border-b border-white/55 pb-3">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-amber-500" />
-            <h3 className="font-display text-sm font-extrabold text-slate-900">
+            <h3 className="font-display text-sm font-extrabold text-[#241242]">
               Social &amp; SMS Keyword Watchlist
             </h3>
           </div>
-          <span className="font-mono-num text-[11px] font-bold text-blue-600">
+          <span className="font-mono-num text-[11px] font-bold text-[#8c24d0]">
             {customKeywords.length} custom · {HIGH_RISK_KEYWORDS.length} built-in
           </span>
         </div>
@@ -821,7 +821,7 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
             type="text"
             value={keywordInput}
             onChange={(e) => setKeywordInput(e.target.value)}
-            placeholder="Add Hindi/English alert phrase (e.g. secret otp)..."
+            placeholder="Add alert keyword or phrase (e.g. secret otp)..."
             className="crystal-input h-10 min-w-0 flex-1 rounded-xl px-3 text-xs"
           />
           <button
@@ -849,9 +849,9 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
             ))}
           </div>
         )}
-        <div className="mt-2.5 text-[11px] text-slate-500">
+        <div className="mt-2.5 text-[11px] text-[#52357d]">
           Built-in scan active:{' '}
-          <span className="font-mono-num text-slate-700">
+          <span className="font-mono-num text-[#3b2069]">
             {HIGH_RISK_KEYWORDS.slice(0, 6).join(' · ')}
           </span>
         </div>

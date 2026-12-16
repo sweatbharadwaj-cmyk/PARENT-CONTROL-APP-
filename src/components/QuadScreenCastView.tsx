@@ -173,7 +173,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
   const handleDownloadSnap = (snap: SnapshotEntry) => {
     const a = document.createElement('a');
     a.href = snap.dataUrl;
-    a.download = `GuardianShield-${snap.deviceId}-${snap.id}.png`;
+    a.download = `ControlPlus-${snap.deviceId}-${snap.id}.png`;
     a.click();
   };
 
@@ -186,7 +186,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
             <h2 className="font-display text-base font-extrabold text-white sm:text-lg">
               Live Screen Mirror, Ambient Audio &amp; Camera
             </h2>
-            <p className="mt-0.5 text-xs text-blue-100">
+            <p className="mt-0.5 text-xs text-fuchsia-100">
               Watch live child screens, listen to one-way ambient audio, check front cam, or archive snapshots
             </p>
           </div>
@@ -210,7 +210,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition whitespace-nowrap ${
                   layoutMode === 'single'
                     ? 'crystal-btn-hero-white'
-                    : 'text-blue-50 hover:text-white'
+                    : 'text-fuchsia-50 hover:text-white'
                 }`}
               >
                 <Maximize2 className="h-3.5 w-3.5" />
@@ -222,7 +222,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition whitespace-nowrap ${
                   layoutMode === 'quad'
                     ? 'crystal-btn-hero-white'
-                    : 'text-blue-50 hover:text-white'
+                    : 'text-fuchsia-50 hover:text-white'
                 }`}
               >
                 <Columns2 className="h-3.5 w-3.5" />
@@ -251,11 +251,11 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
               key={`${device.id}-${idx}`}
               className="crystal-panel flex flex-col rounded-[26px] p-4"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/55 pb-3">
                 <div className="flex min-w-0 flex-1 items-center gap-2">
                   <span
                     className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                      device.castActive || showLocalStreamHere ? 'bg-emerald-500' : 'bg-slate-400'
+                      device.castActive || showLocalStreamHere ? 'bg-emerald-500' : 'bg-fuchsia-300'
                     }`}
                   />
                   {layoutMode === 'quad' ? (
@@ -265,7 +265,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
                       onChange={(e) => handleChangeSlotDevice(idx, e.target.value)}
                       className="crystal-btn-ice min-w-0 max-w-full flex-1 rounded-xl px-2.5 py-1.5 text-xs font-bold sm:flex-none"
                     >
-                      {devices.slice(0, 30).map((d) => (
+                      {devices.map((d) => (
                         <option key={d.id} value={d.id}>
                           {d.childName} ({d.id})
                         </option>
@@ -278,7 +278,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
                       onChange={(e) => onSelectDevice(e.target.value)}
                       className="crystal-btn-ice min-w-0 max-w-full flex-1 rounded-xl px-2.5 py-1.5 text-xs font-bold sm:flex-none"
                     >
-                      {devices.slice(0, 30).map((d) => (
+                      {devices.map((d) => (
                         <option key={d.id} value={d.id}>
                           {d.childName} ({d.id})
                         </option>
@@ -287,7 +287,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
                   )}
                 </div>
 
-                <span className="font-mono-num shrink-0 text-[11px] font-bold text-blue-600">
+                <span className="font-mono-num shrink-0 text-[11px] font-bold text-[#8c24d0]">
                   {showLocalStreamHere
                     ? 'LIVE BROWSER STREAM'
                     : hasRecentFrame
@@ -299,7 +299,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
               </div>
 
               {/* Screen Surface */}
-              <div className="mt-3 flex min-h-[290px] flex-1 flex-col items-center justify-center overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-b from-slate-100 to-blue-50/60 p-4">
+              <div className="mt-3 flex min-h-[290px] flex-1 flex-col items-center justify-center overflow-hidden rounded-2xl border border-white/80 bg-gradient-to-b from-white/55 to-fuchsia-100/45 p-4">
                 {showLocalStreamHere ? (
                   <video
                     ref={localVideoRef}
@@ -316,7 +316,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
                   />
                 ) : (
                   <div className="crystal-phone-shell w-full max-w-[270px] rounded-[28px] p-4">
-                    <div className="font-mono-num flex items-center justify-between text-[11px] font-bold text-slate-500">
+                    <div className="font-mono-num flex items-center justify-between text-[11px] font-bold text-[#52357d]">
                       <span>
                         {new Date(liveTick).toLocaleTimeString([], {
                           hour: '2-digit',
@@ -330,29 +330,29 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
                     </div>
 
                     <div className="crystal-chip-sky mt-3 rounded-2xl p-3.5">
-                      <div className="flex items-center justify-between text-[11px] font-bold text-blue-700">
+                      <div className="flex items-center justify-between text-[11px] font-bold text-[#8c24d0]">
                         <span>{device.castActive ? 'Live Foreground Feed' : 'Foreground App'}</span>
                         {device.ambientAudioActive && (
                           <span className="text-emerald-600">Audio Live</span>
                         )}
                       </div>
-                      <div className="mt-1 font-display text-base font-extrabold text-slate-900">
+                      <div className="mt-1 font-display text-base font-extrabold text-[#241242]">
                         {device.activeApp}
                       </div>
-                      <div className="mt-2 text-xs font-medium text-slate-700">
+                      <div className="mt-2 text-xs font-medium text-[#3b2069]">
                         {device.locationLabel}
                       </div>
-                      <div className="font-mono-num mt-1 text-[11px] text-slate-500">
+                      <div className="font-mono-num mt-1 text-[11px] text-[#52357d]">
                         {device.lat !== 0 || device.lng !== 0
                           ? `${device.lat.toFixed(4)}, ${device.lng.toFixed(4)} · ±${device.accuracy}m`
                           : 'Awaiting live GPS ping'}
                       </div>
-                      <div className="mt-2 text-xs font-bold text-slate-800">
+                      <div className="mt-2 text-xs font-bold text-[#3b2069]">
                         Screen: {device.screenLocked ? 'Locked by Parent' : 'Unlocked'}
                       </div>
                     </div>
 
-                    <p className="mt-3 text-center text-[11px] text-slate-500">
+                    <p className="mt-3 text-center text-[11px] text-[#52357d]">
                       {device.castActive
                         ? 'Cast requested · Open Child App and tap Share Real Screen Frame'
                         : 'Tap Cast to request live screen stream'}
@@ -407,7 +407,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
                   {device.ambientAudioActive ? (
                     <MicOff className="h-3.5 w-3.5 shrink-0" />
                   ) : (
-                    <Mic className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+                    <Mic className="h-3.5 w-3.5 shrink-0 text-[#8c24d0]" />
                   )}
                   Audio
                 </button>
@@ -447,15 +447,15 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
 
       {/* Snapshot Vault */}
       <section className="crystal-panel rounded-[26px] p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-          <h3 className="font-display text-sm font-extrabold text-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/55 pb-3">
+          <h3 className="font-display text-sm font-extrabold text-[#241242]">
             Captured Screenshot &amp; Camera Vault ({snapshots.length})
           </h3>
-          <span className="text-xs text-slate-500">Tap any capture to preview or download PNG</span>
+          <span className="text-xs text-[#52357d]">Tap any capture to preview or download PNG</span>
         </div>
 
         {snapshots.length === 0 ? (
-          <p className="py-6 text-center text-xs text-slate-500">
+          <p className="py-6 text-center text-xs text-[#52357d]">
             No captures saved yet. Tap Snap or Cam on any device stream above to archive evidence.
           </p>
         ) : (
@@ -475,10 +475,10 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
                 </button>
                 <div className="flex items-center justify-between gap-1 p-2.5">
                   <div className="min-w-0">
-                    <div className="truncate text-[11px] font-extrabold text-slate-900">
+                    <div className="truncate text-[11px] font-extrabold text-[#241242]">
                       {snap.childName}
                     </div>
-                    <div className="font-mono-num truncate text-[10px] text-slate-500">
+                    <div className="font-mono-num truncate text-[10px] text-[#52357d]">
                       {snap.activeApp} ·{' '}
                       {new Date(snap.capturedAt).toLocaleTimeString([], {
                         hour: '2-digit',
@@ -491,7 +491,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
                       type="button"
                       onClick={() => handleDownloadSnap(snap)}
                       aria-label={`Download snapshot ${snap.id}`}
-                      className="rounded-lg p-1 text-slate-500 hover:bg-blue-50 hover:text-blue-600"
+                      className="rounded-lg p-1 text-[#52357d] hover:bg-white/60 hover:text-[#8c24d0]"
                     >
                       <Download className="h-3.5 w-3.5" />
                     </button>
@@ -499,7 +499,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
                       type="button"
                       onClick={() => onDeleteSnapshot(snap.id)}
                       aria-label={`Delete snapshot ${snap.id}`}
-                      className="rounded-lg p-1 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
+                      className="rounded-lg p-1 text-[#52357d] hover:bg-rose-50 hover:text-rose-600"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -514,19 +514,19 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
       {/* Snapshot Lightbox Modal */}
       {lightboxSnap && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+          className="crystal-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
           onClick={() => setLightboxSnap(null)}
         >
           <div
             className="crystal-panel max-h-[90vh] w-full max-w-lg overflow-hidden rounded-[28px] p-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex items-center justify-between border-b border-white/55 pb-3">
               <div>
-                <h4 className="font-display text-sm font-extrabold text-slate-900">
+                <h4 className="font-display text-sm font-extrabold text-[#241242]">
                   {lightboxSnap.childName} · {lightboxSnap.activeApp}
                 </h4>
-                <div className="font-mono-num text-[11px] text-slate-500">
+                <div className="font-mono-num text-[11px] text-[#52357d]">
                   {lightboxSnap.deviceId} · {new Date(lightboxSnap.capturedAt).toLocaleString()}
                 </div>
               </div>
@@ -540,7 +540,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
               </button>
             </div>
 
-            <div className="mt-3 flex justify-center rounded-2xl bg-slate-100 p-3">
+            <div className="mt-3 flex justify-center rounded-2xl border border-white/80 bg-white/45 p-3">
               <img
                 src={lightboxSnap.dataUrl}
                 alt={`Full preview of ${lightboxSnap.childName}`}

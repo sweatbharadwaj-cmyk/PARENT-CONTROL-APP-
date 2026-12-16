@@ -7,6 +7,8 @@ import { InternationalPhoneInput } from './InternationalPhoneInput';
 interface AddChildWizardModalProps {
   isOpen: boolean;
   parentEmail: string;
+  parentPhone?: string;
+  authProvider?: 'email' | 'google' | 'phone';
   onClose: () => void;
   onPairDevice: (payload: {
     code: string;
@@ -20,6 +22,8 @@ interface AddChildWizardModalProps {
 export const AddChildWizardModal: React.FC<AddChildWizardModalProps> = ({
   isOpen,
   parentEmail,
+  parentPhone,
+  authProvider = 'google',
   onClose,
   onPairDevice,
   onOpenStandaloneChild,
@@ -79,19 +83,19 @@ export const AddChildWizardModal: React.FC<AddChildWizardModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-3 backdrop-blur-sm sm:p-4">
+    <div className="crystal-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
       <div className="crystal-panel max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-[28px] p-4 sm:p-6">
-        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
+        <div className="flex items-center justify-between gap-2 border-b border-white/55 pb-3.5">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="airdroid-badge-emerald flex h-10 w-10 shrink-0 items-center justify-center rounded-full">
               <Smartphone className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="truncate font-display text-base font-extrabold text-slate-900">
-                Add Child to Your Google Account
+              <h3 className="truncate font-display text-base font-extrabold text-[#241242]">
+                Add Child to Your Control+ Account
               </h3>
-              <p className="truncate text-[11px] text-slate-500">
-                Linked directly to <strong className="text-blue-600">{parentEmail}</strong>
+              <p className="truncate text-[11px] text-[#52357d]">
+                Linked directly to <strong className="text-[#8c24d0]">{parentPhone || parentEmail}</strong>
               </p>
             </div>
           </div>
@@ -108,16 +112,19 @@ export const AddChildWizardModal: React.FC<AddChildWizardModalProps> = ({
         {!createdDevice ? (
           <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-3.5">
             <div className="crystal-chip-sky flex items-start gap-2.5 rounded-2xl px-3.5 py-2.5 text-xs">
-              <Cloud className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
-              <span className="min-w-0 leading-snug text-slate-700">
-                Saved to <strong>Google Cloud Firestore</strong> under{' '}
-                <strong className="break-all">{parentEmail}</strong>. Sign in with this same email
-                on the child&apos;s phone to connect automatically.
+              <Cloud className="mt-0.5 h-4 w-4 shrink-0 text-[#8c24d0]" />
+              <span className="min-w-0 leading-snug text-[#3b2069]">
+                Saved to{' '}
+                <strong>
+                  {authProvider === 'google' ? 'Google Cloud Firestore' : 'Control+ Server SQLite'}
+                </strong>{' '}
+                under <strong className="break-all">{parentPhone ? `${parentPhone} · ` : ''}{parentEmail}</strong>.
+                Sign in with this same account on the child&apos;s phone to connect automatically.
               </span>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">
+              <label className="mb-1 block text-xs font-bold text-[#3b2069]">
                 Child Full Name <span className="text-rose-500">*</span>
               </label>
               <input
@@ -144,7 +151,7 @@ export const AddChildWizardModal: React.FC<AddChildWizardModalProps> = ({
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">
+                <label className="mb-1 block text-xs font-bold text-[#3b2069]">
                   Phone Model
                 </label>
                 <input
@@ -157,7 +164,7 @@ export const AddChildWizardModal: React.FC<AddChildWizardModalProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">Family Group</label>
+                <label className="mb-1 block text-xs font-bold text-[#3b2069]">Family Group</label>
                 <select
                   value={groupCode}
                   onChange={(e) => setGroupCode(e.target.value)}
@@ -181,7 +188,7 @@ export const AddChildWizardModal: React.FC<AddChildWizardModalProps> = ({
               className="crystal-btn-primary inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl text-xs font-bold"
             >
               <Plus className="h-4 w-4 shrink-0" />
-              {busy ? 'Saving to Google Cloud...' : 'Add Child & Sync to Google Account'}
+              {busy ? 'Saving Child Profile...' : 'Add Child & Sync to Account'}
             </button>
           </form>
         ) : (
@@ -189,7 +196,7 @@ export const AddChildWizardModal: React.FC<AddChildWizardModalProps> = ({
             <div className="crystal-chip-emerald flex items-center gap-3 rounded-2xl p-3.5">
               <ShieldCheck className="h-6 w-6 shrink-0 text-emerald-600" />
               <div className="min-w-0">
-                <div className="truncate text-xs font-extrabold text-slate-900">
+                <div className="truncate text-xs font-extrabold text-[#241242]">
                   {createdDevice.childName} ({createdDevice.id}) Linked!
                 </div>
                 <div className="break-all text-xs text-emerald-800">
@@ -199,12 +206,12 @@ export const AddChildWizardModal: React.FC<AddChildWizardModalProps> = ({
             </div>
 
             <div className="crystal-tile rounded-2xl p-3.5">
-              <div className="text-xs font-extrabold text-slate-900">
-                Open Child App &amp; Sign In with the Same Gmail
+              <div className="text-xs font-extrabold text-[#241242]">
+                Open Child App &amp; Sign In with the Same Parent Account
               </div>
-              <p className="mt-1 text-[11px] text-slate-600">
+              <p className="mt-1 text-[11px] text-[#52357d]">
                 On the child&apos;s phone, open the link below and sign in with{' '}
-                <strong className="break-all">{parentEmail}</strong> — {createdDevice.childName}{' '}
+                <strong className="break-all">{parentPhone || parentEmail}</strong> — {createdDevice.childName}{' '}
                 will appear automatically!
               </p>
               <div className="mt-2.5 flex flex-wrap items-center gap-2 sm:flex-nowrap">
@@ -223,7 +230,7 @@ export const AddChildWizardModal: React.FC<AddChildWizardModalProps> = ({
                   {copied ? (
                     <Check className="h-3.5 w-3.5 text-emerald-600" />
                   ) : (
-                    <Copy className="h-3.5 w-3.5 text-blue-600" />
+                    <Copy className="h-3.5 w-3.5 text-[#8c24d0]" />
                   )}
                   {copied ? 'Copied' : 'Copy'}
                 </button>

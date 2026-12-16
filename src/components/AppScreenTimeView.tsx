@@ -203,7 +203,7 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
     {
       key: 'uninstallBlocked',
       label: 'Block App Uninstall (Admin PIN Lock)',
-      desc: 'Prevent child from deleting Google 1 without Admin PIN',
+      desc: 'Prevent child from deleting Control+ without Admin PIN',
       icon: ShieldCheck,
     },
     {
@@ -253,7 +253,7 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
             <h2 className="font-display text-base font-extrabold text-white sm:text-lg">
               Apps, OwnDroid Device Owner, Acutis VPN &amp; CST
             </h2>
-            <p className="mt-0.5 text-xs text-blue-100">
+            <p className="mt-0.5 text-xs text-fuchsia-100">
               Credit-based screen limits, system-level hide/suspend &amp; on-device local DNS firewall
             </p>
           </div>
@@ -267,7 +267,7 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
             }}
             className="crystal-btn-hero-glass h-9 w-full min-w-0 max-w-full rounded-xl pl-3 pr-8 text-xs font-bold sm:w-auto"
           >
-            {devices.slice(0, 40).map((d) => (
+            {devices.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.childName} ({d.id})
               </option>
@@ -281,7 +281,7 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
             type="button"
             onClick={() => setActiveTab('apps')}
             className={`inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-bold transition sm:gap-1.5 sm:px-2 sm:text-xs ${
-              activeTab === 'apps' ? 'crystal-btn-hero-white' : 'text-blue-50 hover:text-white'
+              activeTab === 'apps' ? 'crystal-btn-hero-white' : 'text-fuchsia-50 hover:text-white'
             }`}
           >
             <Clock className="h-3.5 w-3.5 shrink-0" />
@@ -291,7 +291,7 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
             type="button"
             onClick={() => setActiveTab('owndroid')}
             className={`inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-bold transition sm:gap-1.5 sm:px-2 sm:text-xs ${
-              activeTab === 'owndroid' ? 'crystal-btn-hero-white' : 'text-blue-50 hover:text-white'
+              activeTab === 'owndroid' ? 'crystal-btn-hero-white' : 'text-fuchsia-50 hover:text-white'
             }`}
           >
             <Shield className="h-3.5 w-3.5 shrink-0" />
@@ -301,7 +301,7 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
             type="button"
             onClick={() => setActiveTab('acutis')}
             className={`inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-bold transition sm:gap-1.5 sm:px-2 sm:text-xs ${
-              activeTab === 'acutis' ? 'crystal-btn-hero-white' : 'text-blue-50 hover:text-white'
+              activeTab === 'acutis' ? 'crystal-btn-hero-white' : 'text-fuchsia-50 hover:text-white'
             }`}
           >
             <Globe className="h-3.5 w-3.5 shrink-0" />
@@ -315,10 +315,10 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
         <div className="space-y-4">
           {/* CST Credit-Based Screen Time Bank & Kiosk Tamper Guard */}
           <section className="crystal-panel rounded-[26px] p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/55 pb-3">
               <div className="flex items-center gap-2">
                 <Coins className="h-4 w-4 text-amber-500" />
-                <h3 className="font-display text-sm font-extrabold text-slate-900">
+                <h3 className="font-display text-sm font-extrabold text-[#241242]">
                   CST Credit-Based Screen Time Bank
                 </h3>
               </div>
@@ -329,10 +329,10 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
 
             <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="font-mono-num text-2xl font-extrabold text-slate-900">
+                <div className="font-mono-num text-2xl font-extrabold text-[#241242]">
                   {Math.floor(creditBalanceMin / 60)}h {creditBalanceMin % 60}m
                 </div>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-[#52357d]">
                   Reward homework or deduct minutes instantly on {device.childName}&apos;s phone
                 </p>
               </div>
@@ -367,10 +367,10 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
                 <div className="flex min-w-0 items-center gap-2.5">
                   <Lock className="h-4 w-4 shrink-0 text-rose-500" />
                   <div className="min-w-0">
-                    <div className="truncate text-xs font-extrabold text-slate-900">
+                    <div className="truncate text-xs font-extrabold text-[#241242]">
                       Disable Home / Back / Recents
                     </div>
-                    <div className="truncate text-[11px] text-slate-500">
+                    <div className="truncate text-[11px] text-[#52357d]">
                       CST Kiosk lock when time expires
                     </div>
                   </div>
@@ -392,12 +392,12 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
 
               <div className="crystal-tile flex items-center justify-between gap-2 rounded-2xl p-3">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <VolumeX className="h-4 w-4 shrink-0 text-blue-600" />
+                  <VolumeX className="h-4 w-4 shrink-0 text-[#8c24d0]" />
                   <div className="min-w-0">
-                    <div className="truncate text-xs font-extrabold text-slate-900">
+                    <div className="truncate text-xs font-extrabold text-[#241242]">
                       Auto-Pause Media on Block
                     </div>
-                    <div className="truncate text-[11px] text-slate-500">
+                    <div className="truncate text-[11px] text-[#52357d]">
                       Stops YouTube/Spotify audio instantly
                     </div>
                   </div>
@@ -421,14 +421,14 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
 
           {/* Daily Screen Time Budget */}
           <section className="crystal-panel rounded-[26px] p-4 sm:p-5">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex items-center justify-between border-b border-white/55 pb-3">
               <div className="flex items-center gap-2">
-                <Sliders className="h-4 w-4 text-blue-600" />
-                <h3 className="font-display text-sm font-extrabold text-slate-900">
+                <Sliders className="h-4 w-4 text-[#8c24d0]" />
+                <h3 className="font-display text-sm font-extrabold text-[#241242]">
                   Daily Screen Budget
                 </h3>
               </div>
-              <span className="font-mono-num text-xs font-bold text-blue-600">
+              <span className="font-mono-num text-xs font-bold text-[#8c24d0]">
                 {device.screenTimeUsedMin}m / {effectiveBudget}m
               </span>
             </div>
@@ -442,10 +442,10 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
                 label={`${budgetPct}%`}
               />
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-extrabold text-slate-900">
+                <div className="text-xs font-extrabold text-[#241242]">
                   {device.childName}&apos;s Daily Allowance
                 </div>
-                <div className="font-mono-num mt-0.5 text-[11px] text-slate-500">
+                <div className="font-mono-num mt-0.5 text-[11px] text-[#52357d]">
                   {Math.max(0, effectiveBudget - device.screenTimeUsedMin)}m left today ·{' '}
                   {blockedAppsCount}/{device.apps.length} restricted
                 </div>
@@ -460,7 +460,7 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
                   onMouseUp={(e) => handleCommitBudget(Number((e.target as HTMLInputElement).value))}
                   onTouchEnd={(e) => handleCommitBudget(Number((e.target as HTMLInputElement).value))}
                   onKeyUp={(e) => handleCommitBudget(Number((e.target as HTMLInputElement).value))}
-                  className="mt-2.5 w-full accent-blue-600"
+                  className="mt-2.5 w-full accent-fuchsia-600"
                 />
               </div>
             </div>
@@ -483,22 +483,22 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
 
           {/* Smart Downtime Schedules */}
           <section className="crystal-panel rounded-[26px] p-4 sm:p-5">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex items-center justify-between border-b border-white/55 pb-3">
               <div className="flex items-center gap-2">
                 <Clock className="h-4 w-4 text-indigo-600" />
-                <h3 className="font-display text-sm font-extrabold text-slate-900">
+                <h3 className="font-display text-sm font-extrabold text-[#241242]">
                   Bedtime &amp; School Downtime Schedules
                 </h3>
               </div>
-              <span className="text-[11px] font-semibold text-slate-500">Auto-enforced</span>
+              <span className="text-[11px] font-semibold text-[#52357d]">Auto-enforced</span>
             </div>
 
             <div className="mt-3.5 grid gap-3 sm:grid-cols-2">
               <div className="crystal-tile rounded-2xl p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-1.5">
-                    <BookOpen className="h-4 w-4 shrink-0 text-blue-600" />
-                    <span className="truncate text-xs font-extrabold text-slate-900">
+                    <BookOpen className="h-4 w-4 shrink-0 text-[#8c24d0]" />
+                    <span className="truncate text-xs font-extrabold text-[#241242]">
                       School Hours
                     </span>
                   </div>
@@ -514,7 +514,7 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
                     {schedules.schoolMode.enabled ? 'Enabled' : 'Paused'}
                   </button>
                 </div>
-                <div className="mt-1 text-[11px] text-slate-500">
+                <div className="mt-1 text-[11px] text-[#52357d]">
                   Blocks games &amp; social ·{' '}
                   <span className={schoolActiveNow ? 'font-bold text-emerald-600' : ''}>
                     {schoolActiveNow ? 'Active now' : 'Scheduled'}
@@ -522,7 +522,7 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <label className="block">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#52357d]">
                       Start
                     </span>
                     <input
@@ -535,7 +535,7 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
                     />
                   </label>
                   <label className="block">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#52357d]">
                       End
                     </span>
                     <input
@@ -554,7 +554,7 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-1.5">
                     <Moon className="h-4 w-4 shrink-0 text-violet-600" />
-                    <span className="truncate text-xs font-extrabold text-slate-900">
+                    <span className="truncate text-xs font-extrabold text-[#241242]">
                       Bedtime Lock
                     </span>
                   </div>
@@ -570,7 +570,7 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
                     {schedules.bedtime.enabled ? 'Enabled' : 'Paused'}
                   </button>
                 </div>
-                <div className="mt-1 text-[11px] text-slate-500">
+                <div className="mt-1 text-[11px] text-[#52357d]">
                   Locks screen overnight ·{' '}
                   <span className={bedtimeActiveNow ? 'font-bold text-violet-600' : ''}>
                     {bedtimeActiveNow ? 'Active now' : 'Scheduled'}
@@ -578,7 +578,7 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <label className="block">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#52357d]">
                       Sleep
                     </span>
                     <input
@@ -589,7 +589,7 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
                     />
                   </label>
                   <label className="block">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#52357d]">
                       Wake
                     </span>
                     <input
@@ -606,12 +606,12 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
 
           {/* Installed Apps with OwnDroid Hide / Suspend / Block */}
           <section className="crystal-panel rounded-[26px] p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-white/55 pb-3">
               <div>
-                <h3 className="font-display text-sm font-extrabold text-slate-900">
+                <h3 className="font-display text-sm font-extrabold text-[#241242]">
                   Installed Apps — Block, Hide &amp; Suspend
                 </h3>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-[#52357d]">
                   OwnDroid Device Owner Hide/Suspend + per-app minute timers
                 </p>
               </div>
@@ -669,10 +669,10 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
                         <AppBrand3DIcon appName={app.appName} size="md" />
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                            <span className="text-sm font-extrabold text-slate-900">
+                            <span className="text-sm font-extrabold text-[#241242]">
                               {app.appName}
                             </span>
-                            <span className="text-[11px] font-bold text-blue-600">
+                            <span className="text-[11px] font-bold text-[#8c24d0]">
                               {app.category}
                             </span>
                             {app.hidden && (
@@ -691,7 +691,7 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
                               </span>
                             )}
                           </div>
-                          <div className="font-mono-num mt-0.5 truncate text-[11px] text-slate-500">
+                          <div className="font-mono-num mt-0.5 truncate text-[11px] text-[#52357d]">
                             {app.minutesUsedToday}m / {app.dailyLimitMinutes}m · {app.packageName}
                           </div>
                         </div>
@@ -704,7 +704,7 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
                       />
                     </div>
 
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/55 pt-2.5">
                       <select
                         aria-label={`Daily limit for ${app.appName}`}
                         value={app.dailyLimitMinutes}
@@ -775,12 +775,12 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
       {activeTab === 'owndroid' && (
         <div className="space-y-4">
           <section className="crystal-panel rounded-[26px] p-4 sm:p-5">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div className="flex items-center justify-between gap-2 border-b border-white/55 pb-3">
               <div>
-                <h3 className="font-display text-sm font-extrabold text-slate-900">
+                <h3 className="font-display text-sm font-extrabold text-[#241242]">
                   OwnDroid System-Level Restrictions
                 </h3>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-[#52357d]">
                   Deep Android Device Owner API controls (no root required via ADB or Shizuku)
                 </p>
               </div>
@@ -801,16 +801,16 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
                     <div className="flex min-w-0 items-center gap-3">
                       <div
                         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
-                          active ? 'airdroid-badge-sky' : 'crystal-pill text-slate-600'
+                          active ? 'airdroid-badge-sky' : 'crystal-pill text-[#52357d]'
                         }`}
                       >
                         <Icon className="h-4 w-4" />
                       </div>
                       <div className="min-w-0">
-                        <div className="truncate text-xs font-extrabold text-slate-900">
+                        <div className="truncate text-xs font-extrabold text-[#241242]">
                           {item.label}
                         </div>
-                        <div className="truncate text-[11px] text-slate-600">{item.desc}</div>
+                        <div className="truncate text-[11px] text-[#52357d]">{item.desc}</div>
                       </div>
                     </div>
                     <button
@@ -840,14 +840,14 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
             <div className="crystal-tile mt-4 space-y-2.5 rounded-2xl p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div className="text-xs font-extrabold text-slate-900">
+                  <div className="text-xs font-extrabold text-[#241242]">
                     Admin &amp; Anti-Uninstall PIN
                   </div>
-                  <div className="text-[11px] text-slate-500">
-                    Google 1 cannot be uninstalled on the child phone until this 4–6 digit PIN is entered.
+                  <div className="text-[11px] text-[#52357d]">
+                    Control+ cannot be uninstalled on the child phone until this 4–6 digit PIN is entered.
                   </div>
                 </div>
-                <span className="crystal-pill font-mono-num rounded-full px-3 py-1 text-xs font-extrabold text-blue-700">
+                <span className="crystal-pill font-mono-num rounded-full px-3 py-1 text-xs font-extrabold text-[#8c24d0]">
                   Active PIN: {restrictions.stealthAccessCode || '2468'}
                 </span>
               </div>
@@ -886,7 +886,7 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
                 </button>
               </form>
               {adminPinMsg && (
-                <div className="text-[11px] font-bold text-blue-700">{adminPinMsg}</div>
+                <div className="text-[11px] font-bold text-[#8c24d0]">{adminPinMsg}</div>
               )}
             </div>
           </section>
@@ -895,11 +895,11 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
           <section className="crystal-panel rounded-[26px] p-4 sm:p-5">
             <div className="flex items-center gap-2">
               <Terminal className="h-4 w-4 text-emerald-600" />
-              <h3 className="font-display text-sm font-extrabold text-slate-900">
+              <h3 className="font-display text-sm font-extrabold text-[#241242]">
                 ADB / Shizuku Non-Root Device Owner Setup
               </h3>
             </div>
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="mt-1 text-xs text-[#52357d]">
               Run once on the child Android phone via USB ADB or Shizuku to unlock OwnDroid hardware
               locks, hidden apps, and uninstall protection without root:
             </p>
@@ -924,16 +924,16 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
       {activeTab === 'acutis' && (
         <div className="space-y-4">
           <section className="crystal-panel rounded-[26px] p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/55 pb-3.5">
               <div className="flex items-center gap-2.5">
                 <div className="airdroid-badge-emerald flex h-10 w-10 items-center justify-center rounded-full">
                   <Globe className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="font-display text-sm font-extrabold text-slate-900">
+                  <h3 className="font-display text-sm font-extrabold text-[#241242]">
                     Acutis On-Device Local VPN &amp; DNS Firewall
                   </h3>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-[#52357d]">
                     Zero external server · Filters adult, gambling, malware &amp; social DNS locally
                   </p>
                 </div>
@@ -958,7 +958,7 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
             {/* Firewall Live Telemetry */}
             <div className="mt-3.5 grid grid-cols-2 gap-2.5">
               <div className="crystal-tile rounded-2xl p-3">
-                <div className="text-[11px] font-semibold text-slate-500">
+                <div className="text-[11px] font-semibold text-[#52357d]">
                   DNS Threats Sinkholed Today
                 </div>
                 <div className="font-mono-num mt-1 text-xl font-extrabold text-emerald-600">
@@ -967,8 +967,8 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
               </div>
               <div className="crystal-tile flex items-center justify-between gap-2 rounded-2xl p-3">
                 <div>
-                  <div className="text-[11px] font-semibold text-slate-500">Safe Search</div>
-                  <div className="mt-1 text-xs font-extrabold text-slate-900">
+                  <div className="text-[11px] font-semibold text-[#52357d]">Safe Search</div>
+                  <div className="mt-1 text-xs font-extrabold text-[#241242]">
                     {device.webFilter.safeSearchEnabled ? 'Strict Active' : 'Disabled'}
                   </div>
                 </div>
@@ -990,7 +990,7 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
 
             {/* Category Block Grid */}
             <div className="mt-4">
-              <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#52357d]">
                 DNS Block Categories ({blockedCategories.length} active)
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -1006,10 +1006,10 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
                       }`}
                     >
                       <div className="min-w-0">
-                        <div className="truncate text-xs font-extrabold text-slate-900">
+                        <div className="truncate text-xs font-extrabold text-[#241242]">
                           {cat.label}
                         </div>
-                        <div className="truncate text-[10px] text-slate-600">{cat.desc}</div>
+                        <div className="truncate text-[10px] text-[#52357d]">{cat.desc}</div>
                       </div>
                       <span
                         className={`shrink-0 text-[11px] font-bold ${
@@ -1025,8 +1025,8 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
             </div>
 
             {/* Custom Blocked Domains */}
-            <div className="mt-4 border-t border-slate-100 pt-4">
-              <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <div className="mt-4 border-t border-white/55 pt-4">
+              <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#52357d]">
                 Custom DNS Blocklist ({device.webFilter.blockedDomains.length})
               </div>
               <form onSubmit={handleAddDomain} className="flex gap-2">
@@ -1080,18 +1080,18 @@ export const AppScreenTimeView: React.FC<AppScreenTimeViewProps> = ({
 
       {/* Admin PIN Gate Modal before Anti-Uninstall Lock can be disabled */}
       {showUninstallPinModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-sm sm:p-4">
+        <div className="crystal-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
           <div className="crystal-panel w-full max-w-sm rounded-[28px] p-5">
             <div className="flex items-center gap-2.5">
               <div className="airdroid-badge-rose flex h-10 w-10 shrink-0 items-center justify-center rounded-full">
                 <Lock className="h-5 w-5 text-white" />
               </div>
               <div>
-                <h3 className="font-display text-sm font-extrabold text-slate-900">
+                <h3 className="font-display text-sm font-extrabold text-[#241242]">
                   Admin PIN Required to Unlock Uninstall
                 </h3>
-                <p className="text-[11px] text-slate-500">
-                  Google 1 cannot be deleted until the Admin PIN is verified.
+                <p className="text-[11px] text-[#52357d]">
+                  Control+ cannot be deleted until the Admin PIN is verified.
                 </p>
               </div>
             </div>

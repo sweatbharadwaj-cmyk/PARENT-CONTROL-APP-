@@ -15,7 +15,7 @@ export const PWAInstallButton: React.FC<{ label?: string }> = ({ label = 'Instal
         onClick={install}
         className="crystal-btn-ice inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap shrink-0"
       >
-        <Download className="h-3.5 w-3.5 text-blue-600" />
+        <Download className="h-3.5 w-3.5 text-[#8c24d0]" />
         {label}
       </button>
     );
@@ -29,20 +29,20 @@ export const PWAInstallButton: React.FC<{ label?: string }> = ({ label = 'Instal
           onClick={() => setShowIOSGuide(true)}
           className="crystal-btn-ice inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap shrink-0"
         >
-          <Download className="h-3.5 w-3.5 text-blue-600" />
+          <Download className="h-3.5 w-3.5 text-[#8c24d0]" />
           {label}
         </button>
 
         {showIOSGuide && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-sm">
+          <div className="crystal-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
             <div className="crystal-panel w-full max-w-sm rounded-3xl p-6">
-              <h3 className="font-display text-base font-extrabold text-slate-900">
-                Install Google 1 on Phone
+              <h3 className="font-display text-base font-extrabold text-[#241242]">
+                Install Control+ on Phone
               </h3>
-              <p className="mt-2 text-sm text-slate-600">
+              <p className="mt-2 text-sm text-[#52357d]">
                 1. Tap Share in your mobile browser toolbar.
                 <br />
-                2. Choose Add to Home Screen to launch Google 1 standalone.
+                2. Choose Add to Home Screen to launch Control+ standalone.
               </p>
               <button
                 type="button"

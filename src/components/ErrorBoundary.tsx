@@ -29,21 +29,21 @@ export class ErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error) {
-    console.error('Google 1 ErrorBoundary caught:', error);
+    console.error('Control+ ErrorBoundary caught:', error);
   }
 
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-screen items-center justify-center px-4 text-slate-900">
+        <div className="flex min-h-screen items-center justify-center px-4 text-[#241242]">
           <div className="crystal-panel w-full max-w-md rounded-[28px] p-6 text-center">
             <div className="airdroid-badge-rose mx-auto flex h-12 w-12 items-center justify-center rounded-full">
               <AlertTriangle className="h-6 w-6 text-white" />
             </div>
-            <h2 className="mt-4 font-display text-lg font-extrabold text-slate-900">
+            <h2 className="mt-4 font-display text-lg font-extrabold text-[#241242]">
               Connection or Permission Notice
             </h2>
-            <p className="mt-2 break-words text-xs leading-relaxed text-slate-600">
+            <p className="mt-2 break-words text-xs leading-relaxed text-[#52357d]">
               {this.state.message}
             </p>
             <button
@@ -52,7 +52,7 @@ export class ErrorBoundary extends React.Component<
               className="crystal-btn-primary mt-5 inline-flex h-10 items-center gap-2 rounded-xl px-4 text-xs font-bold"
             >
               <RotateCcw className="h-4 w-4" />
-              Reload Google 1
+              Reload Control+
             </button>
           </div>
         </div>

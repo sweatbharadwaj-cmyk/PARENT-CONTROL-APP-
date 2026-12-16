@@ -15,16 +15,16 @@ interface BrandSpec {
 function getBrandSpec(appName: string): BrandSpec {
   const name = appName.toLowerCase();
 
-  // Google 1: Official attached crystal orb emblem
-  if (name.includes('google 1') || name === 'google1') {
+  // Control+: Official attached crystal orb emblem
+  if (name.includes('control+') || name.includes('google 1') || name === 'google1') {
     return {
       gradient: '#ffffff',
-      shadowColor: 'rgba(37, 99, 235, 0.34)',
+      shadowColor: 'rgba(155, 38, 223, 0.36)',
       borderColor: 'rgba(255, 255, 255, 0.95)',
       renderLogo: () => (
         <img
           src="/assets/aistudio/image_0a3bee6d.png"
-          alt="Google 1"
+          alt="Control+"
           className="h-full w-full scale-[1.08] object-cover select-none"
           draggable={false}
         />
@@ -139,7 +139,7 @@ function getBrandSpec(appName: string): BrandSpec {
         <svg viewBox="0 0 32 32" className="h-[66%] w-[66%]" aria-hidden="true">
           <path
             fill="#FFFFFF"
-            stroke="#0F172A"
+            stroke="#3b2069"
             strokeWidth="1.6"
             strokeLinejoin="round"
             d="M16 5.2c-3.5 0-5.8 2.4-5.8 5.9v2.1c-.6-.2-1.4-.1-1.8.4-.4.5-.2 1.2.4 1.5.5.2 1 .4 1.2.8-.6 1.9-2.2 3.2-4 3.7-.5.1-.8.6-.7 1.1.1.4.4.7.9.8 1.2.2 2.2.7 2.8 1.4.3.3.8.5 1.3.4.9-.2 1.8.2 2.7.7.9.5 1.9 1 3 1s2.1-.5 3-1c.9-.5 1.8-.9 2.7-.7.5.1 1-.1 1.3-.4.6-.7 1.6-1.2 2.8-1.4.5-.1.8-.4.9-.8.1-.5-.2-1-.7-1.1-1.8-.5-3.4-1.8-4-3.7.2-.4.7-.6 1.2-.8.6-.3.8-1 .4-1.5-.4-.5-1.2-.6-1.8-.4v-2.1c0-3.5-2.3-5.9-5.8-5.9Z"
@@ -226,7 +226,7 @@ export const AppBrand3DIcon: React.FC<AppBrand3DIconProps> = ({ appName, size = 
         style={{
           background: spec.gradient,
           border: `1.5px solid ${spec.borderColor}`,
-          boxShadow: `0 8px 20px -5px ${spec.shadowColor}, inset 0 2px 2px rgba(255,255,255,0.85), inset 0 -2px 4px rgba(0,0,0,0.16)`,
+          boxShadow: `0 8px 20px -5px ${spec.shadowColor}, inset 0 2px 2px rgba(255,255,255,0.85), inset 0 -2px 4px rgba(116,40,175,0.2)`,
         }}
       >
         <span

@@ -54,21 +54,33 @@ export const InternationalPhoneInput: React.FC<InternationalPhoneInputProps> = (
         .find((r) => compactVal.startsWith(r.dialCode));
       if (matched) {
         onCountryChange(matched.iso);
-        const rest = compactVal.slice(matched.dialCode.length).replace(/\D/g, '').slice(0, matched.maxDigits);
-        onNumberChange(rest);
+        let rest = compactVal.slice(matched.dialCode.length).replace(/\D/g, '');
+        if (rest.startsWith('0') && rest.length === matched.maxDigits + 1) {
+          rest = rest.slice(1);
+        }
+        onNumberChange(rest.slice(0, matched.maxDigits));
         setTouched(true);
         return;
       }
     }
-    // Strictly allow digits ONLY (rejects letters like ABCD, commas, spaces, symbols)
-    const digitsOnly = raw.replace(/\D/g, '').slice(0, maxLen);
-    onNumberChange(digitsOnly);
+
+    let digitsOnly = raw.replace(/\D/g, '');
+    // Strip trunk 0 when pasting national format (e.g. 09811022001 -> 9811022001)
+    if (selectedRule.dialCode !== '+' && digitsOnly.startsWith('0') && digitsOnly.length === maxLen + 1) {
+      digitsOnly = digitsOnly.slice(1);
+    }
+    // Strip dial code when pasted without '+' (e.g. 919811022001 when India +91 selected)
+    const dialDigits = selectedRule.dialCode.startsWith('+') ? selectedRule.dialCode.slice(1) : '';
+    if (dialDigits && digitsOnly.startsWith(dialDigits) && digitsOnly.length > maxLen) {
+      digitsOnly = digitsOnly.slice(dialDigits.length);
+    }
+    onNumberChange(digitsOnly.slice(0, maxLen));
   };
 
   return (
     <div className="min-w-0">
       {label && (
-        <label htmlFor={id} className="mb-1 block text-xs font-bold text-slate-700">
+        <label htmlFor={id} className="mb-1 block text-xs font-bold text-[#3b2069]">
           {label} {required && <span className="text-rose-500">*</span>}
         </label>
       )}
@@ -99,7 +111,7 @@ export const InternationalPhoneInput: React.FC<InternationalPhoneInputProps> = (
             autoComplete="tel-national"
             required={required}
             value={nationalNumber}
-            maxLength={maxLen + 5}
+            maxLength={24}
             onChange={handleInputChange}
             onBlur={() => setTouched(true)}
             placeholder={
@@ -136,7 +148,7 @@ export const InternationalPhoneInput: React.FC<InternationalPhoneInputProps> = (
             Verified: {validation.formatted}
           </span>
         ) : (
-          <span className="text-slate-500">
+          <span className="text-[#52357d]">
             {selectedRule.name} ({selectedRule.dialCode}): {selectedRule.hint}
           </span>
         )}

@@ -14,6 +14,7 @@ import {
   Search,
   ShieldCheck,
   Table2,
+  Trash2,
   Unlock,
   Wifi,
   WifiOff,
@@ -54,6 +55,7 @@ interface FleetCommandViewProps {
     phone: string;
     deviceModel: string;
   }) => Promise<unknown>;
+  onDeleteDevice?: (deviceId: string) => Promise<unknown>;
 }
 
 const FILTER_TABS: Array<{ id: FleetFilterTab; label: string }> = [
@@ -74,6 +76,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
   onSendCommand,
   onBulkAction,
   onPairDevice,
+  onDeleteDevice,
 }) => {
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [searchQuery, setSearchQuery] = useState('');
@@ -82,6 +85,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
   const [page, setPage] = useState(1);
   const [showPairModal, setShowPairModal] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const [pairCode, setPairCode] = useState('GRP-FAM101');
   const [pairChildName, setPairChildName] = useState('');
@@ -166,43 +170,43 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
       {/* KPI Metrics Strip */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <div className="crystal-tile rounded-2xl p-3.5">
-          <div className="text-[11px] font-semibold text-slate-500">Managed Fleet</div>
+          <div className="text-[11px] font-semibold text-[#52357d]">Managed Fleet</div>
           <div className="mt-1 flex items-baseline justify-between">
-            <span className="font-mono-num text-xl font-extrabold text-slate-900">
+            <span className="font-mono-num text-xl font-extrabold text-[#241242]">
               {summary.total}
             </span>
-            <span className="text-[11px] font-bold text-blue-600">{groups.length} groups</span>
+            <span className="text-[11px] font-bold text-[#8c24d0]">{groups.length} groups</span>
           </div>
         </div>
         <div className="crystal-tile rounded-2xl p-3.5">
-          <div className="text-[11px] font-semibold text-slate-500">Online Live</div>
+          <div className="text-[11px] font-semibold text-[#52357d]">Online Live</div>
           <div className="mt-1 flex items-baseline justify-between">
             <span className="font-mono-num text-xl font-extrabold text-emerald-600">
               {summary.online}
             </span>
-            <span className="font-mono-num text-[11px] font-medium text-slate-500">
+            <span className="font-mono-num text-[11px] font-medium text-[#52357d]">
               {summary.offline} offline
             </span>
           </div>
         </div>
         <div className="crystal-tile rounded-2xl p-3.5">
-          <div className="text-[11px] font-semibold text-slate-500">Urgent Alerts</div>
+          <div className="text-[11px] font-semibold text-[#52357d]">Urgent Alerts</div>
           <div className="mt-1 flex items-baseline justify-between">
             <span className="font-mono-num text-xl font-extrabold text-rose-600">
               {summary.criticalAlerts}
             </span>
-            <span className="text-[11px] font-medium text-slate-500">
+            <span className="text-[11px] font-medium text-[#52357d]">
               {summary.outsideGeofence} outside
             </span>
           </div>
         </div>
         <div className="crystal-tile rounded-2xl p-3.5">
-          <div className="text-[11px] font-semibold text-slate-500">Low Battery</div>
+          <div className="text-[11px] font-semibold text-[#52357d]">Low Battery</div>
           <div className="mt-1 flex items-baseline justify-between">
             <span className="font-mono-num text-xl font-extrabold text-amber-600">
               {summary.lowBattery}
             </span>
-            <span className="font-mono-num text-[11px] font-medium text-slate-500">
+            <span className="font-mono-num text-[11px] font-medium text-[#52357d]">
               {summary.lockedCount} locked
             </span>
           </div>
@@ -213,7 +217,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
       <div className="crystal-panel rounded-[26px] p-4">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative w-full min-w-0 sm:min-w-[200px] sm:flex-1">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-blue-600" />
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#8c24d0]" />
             <input
               type="text"
               value={searchQuery}
@@ -250,7 +254,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
               className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold ${
                 viewMode === 'grid'
                   ? 'crystal-btn-primary'
-                  : 'text-slate-600 hover:text-slate-900'
+                  : 'text-[#52357d] hover:text-[#241242]'
               }`}
             >
               <LayoutGrid className="h-3.5 w-3.5" />
@@ -262,7 +266,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
               className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold ${
                 viewMode === 'table'
                   ? 'crystal-btn-primary'
-                  : 'text-slate-600 hover:text-slate-900'
+                  : 'text-[#52357d] hover:text-[#241242]'
               }`}
             >
               <Table2 className="h-3.5 w-3.5" />
@@ -280,7 +284,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
           </button>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 pt-3">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-t border-white/55 pt-3">
           <div className="flex flex-wrap items-center gap-1.5">
             {FILTER_TABS.map((tab) => (
               <button
@@ -304,14 +308,14 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
             onClick={toggleSelectPage}
             className="crystal-btn-ice inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap"
           >
-            <CheckSquare className="h-3.5 w-3.5 text-blue-600" />
+            <CheckSquare className="h-3.5 w-3.5 text-[#8c24d0]" />
             Select Page ({pagedDevices.length})
           </button>
         </div>
 
         {checkedIds.length > 0 && (
           <div className="crystal-chip-sky mt-3 flex flex-wrap items-center gap-1.5 rounded-2xl px-3 py-2">
-            <span className="font-mono-num mr-1 text-xs font-bold text-slate-900">
+            <span className="font-mono-num mr-1 text-xs font-bold text-[#241242]">
               {checkedIds.length} selected
             </span>
             <button
@@ -346,7 +350,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
             <button
               type="button"
               onClick={() => setCheckedIds([])}
-              className="ml-auto p-1 text-slate-500 hover:text-slate-900"
+              className="ml-auto p-1 text-[#52357d] hover:text-[#241242]"
               aria-label="Clear selected devices"
             >
               <X className="h-3.5 w-3.5" />
@@ -358,8 +362,8 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
       {/* Devices Grid or Table */}
       {filteredDevices.length === 0 ? (
         <div className="crystal-panel rounded-[26px] p-10 text-center">
-          <p className="text-sm font-bold text-slate-900">No child devices match current filters</p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="text-sm font-bold text-[#241242]">No child devices match current filters</p>
+          <p className="mt-1 text-xs text-[#52357d]">
             Clear your search query or switch back to All devices.
           </p>
         </div>
@@ -388,29 +392,29 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
                       checked={isChecked}
                       onChange={() => toggleCheck(device.id)}
                       aria-label={`Select ${device.childName}`}
-                      className="h-4 w-4 rounded accent-blue-600"
+                      className="h-4 w-4 rounded accent-fuchsia-600"
                     />
                     <img
                       src={device.avatarUrl}
                       alt={device.childName}
-                      className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 object-cover shadow-xs"
+                      className="h-10 w-10 shrink-0 rounded-xl border border-white/75 object-cover shadow-xs"
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => onSelectDevice(device.id)}
-                          className="truncate text-left font-display text-sm font-extrabold text-slate-900 hover:text-blue-600"
+                          className="truncate text-left font-display text-sm font-extrabold text-[#241242] hover:text-[#8c24d0]"
                         >
                           {device.childName}
                         </button>
                         <span
                           className={`inline-block h-2 w-2 shrink-0 rounded-full ${
-                            device.online ? 'bg-emerald-500' : 'bg-slate-400'
+                            device.online ? 'bg-emerald-500' : 'bg-purple-300'
                           }`}
                         />
                       </div>
-                      <div className="font-mono-num truncate text-[11px] text-slate-500">
+                      <div className="font-mono-num truncate text-[11px] text-[#52357d]">
                         {device.id} · {device.groupName}
                       </div>
                     </div>
@@ -419,7 +423,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
                   <div className="shrink-0 text-right">
                     <span
                       className={`font-mono-num inline-flex items-center gap-1 text-xs font-bold ${
-                        device.battery <= 20 ? 'text-rose-600' : 'text-slate-700'
+                        device.battery <= 20 ? 'text-rose-600' : 'text-[#3b2069]'
                       }`}
                     >
                       {device.charging ? (
@@ -443,12 +447,12 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
                   </div>
                 </div>
 
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5 text-xs text-slate-600">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/55 pt-2.5 text-xs text-[#52357d]">
                   <span className="inline-flex items-center gap-1 truncate font-medium">
                     {device.online ? (
                       <Wifi className="h-3.5 w-3.5 text-emerald-600" />
                     ) : (
-                      <WifiOff className="h-3.5 w-3.5 text-slate-400" />
+                      <WifiOff className="h-3.5 w-3.5 text-purple-300" />
                     )}
                     {device.networkType} · {device.activeApp}
                   </span>
@@ -467,7 +471,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
                   </span>
                 </div>
 
-                <div className="mt-3 grid grid-cols-3 gap-2">
+                <div className="mt-3 grid grid-cols-4 gap-1.5">
                   <button
                     type="button"
                     onClick={() =>
@@ -480,7 +484,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
                     {device.screenLocked ? (
                       <Unlock className="h-3 w-3" />
                     ) : (
-                      <Lock className="h-3 w-3 text-blue-600" />
+                      <Lock className="h-3 w-3 text-[#8c24d0]" />
                     )}
                     {device.screenLocked ? 'Unlock' : 'Lock'}
                   </button>
@@ -510,6 +514,27 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
                     <MonitorPlay className="h-3 w-3" />
                     Mirror
                   </button>
+
+                  {onDeleteDevice && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (confirmDeleteId === device.id) {
+                          void onDeleteDevice(device.id);
+                          setConfirmDeleteId(null);
+                        } else {
+                          setConfirmDeleteId(device.id);
+                        }
+                      }}
+                      aria-label={`Delete ${device.childName}`}
+                      className={`inline-flex h-8 items-center justify-center gap-1 rounded-xl text-[11px] font-bold ${
+                        confirmDeleteId === device.id ? 'crystal-btn-rose' : 'crystal-btn-ice text-rose-600'
+                      }`}
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      {confirmDeleteId === device.id ? 'Sure?' : 'Remove'}
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -519,7 +544,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
         <div className="crystal-panel overflow-hidden rounded-[26px]">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[660px] text-left text-xs">
-              <thead className="border-b border-slate-100 bg-slate-50/90 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <thead className="border-b border-white/55 bg-white/50 text-[11px] font-bold uppercase tracking-wider text-[#52357d]">
                 <tr>
                   <th className="px-4 py-3">Sel</th>
                   <th className="px-4 py-3">Child</th>
@@ -528,28 +553,28 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-white/50">
                 {pagedDevices.map((device) => {
                   const safetyScore = computeSafetyScore(device);
                   return (
-                    <tr key={device.id} className="hover:bg-blue-50/40">
+                    <tr key={device.id} className="hover:bg-white/45">
                       <td className="px-4 py-2.5">
                         <input
                           type="checkbox"
                           checked={checkedIds.includes(device.id)}
                           onChange={() => toggleCheck(device.id)}
-                          className="h-4 w-4 rounded accent-blue-600"
+                          className="h-4 w-4 rounded accent-fuchsia-600"
                         />
                       </td>
                       <td className="px-4 py-2.5">
                         <button
                           type="button"
                           onClick={() => onSelectDevice(device.id)}
-                          className="font-extrabold text-slate-900 hover:text-blue-600"
+                          className="font-extrabold text-[#241242] hover:text-[#8c24d0]"
                         >
                           {device.childName}
                         </button>
-                        <div className="font-mono-num text-[11px] text-slate-500">
+                        <div className="font-mono-num text-[11px] text-[#52357d]">
                           {device.id} · {device.deviceModel}
                         </div>
                       </td>
@@ -557,7 +582,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
                         <span className="font-mono-num font-bold text-emerald-600">
                           {safetyScore}%
                         </span>
-                        <span className="font-mono-num text-slate-500"> · {device.battery}%</span>
+                        <span className="font-mono-num text-[#52357d]"> · {device.battery}%</span>
                       </td>
                       <td className="px-4 py-2.5">
                         <span
@@ -589,6 +614,24 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
                           >
                             Mirror
                           </button>
+                          {onDeleteDevice && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (confirmDeleteId === device.id) {
+                                  void onDeleteDevice(device.id);
+                                  setConfirmDeleteId(null);
+                                } else {
+                                  setConfirmDeleteId(device.id);
+                                }
+                              }}
+                              className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${
+                                confirmDeleteId === device.id ? 'crystal-btn-rose' : 'crystal-btn-ice text-rose-600'
+                              }`}
+                            >
+                              {confirmDeleteId === device.id ? 'Confirm' : 'Remove'}
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -602,7 +645,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="crystal-panel flex items-center justify-between rounded-2xl px-4 py-2.5 text-xs text-slate-600">
+        <div className="crystal-panel flex items-center justify-between rounded-2xl px-4 py-2.5 text-xs text-[#52357d]">
           <span className="font-mono-num font-medium">
             Showing {(safePage - 1) * pageSize + 1}–
             {Math.min(safePage * pageSize, filteredDevices.length)} of {filteredDevices.length}
@@ -616,7 +659,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
             >
               Prev
             </button>
-            <span className="font-mono-num font-bold text-slate-900">
+            <span className="font-mono-num font-bold text-[#241242]">
               {safePage} / {totalPages}
             </span>
             <button
@@ -633,16 +676,21 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
 
       {/* Pair Modal */}
       {showPairModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-sm sm:p-4">
+        <div className="crystal-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
           <div className="crystal-panel max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[28px] p-4 sm:p-6">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-display text-base font-extrabold text-slate-900">
+            <div className="flex items-center justify-between border-b border-white/55 pb-3">
+              <h3 className="font-display text-base font-extrabold text-[#241242]">
                 Pair New Child Device
               </h3>
               <button
                 type="button"
-                onClick={() => setShowPairModal(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-900"
+                onClick={() => {
+                  setShowPairModal(false);
+                  setPairError('');
+                  setPairSubmitted(false);
+                }}
+                aria-label="Close pair child modal"
+                className="crystal-btn-ice flex h-8 w-8 items-center justify-center rounded-xl"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -650,7 +698,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
 
             <form onSubmit={handlePairSubmit} noValidate className="mt-4 space-y-3.5">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-[#3b2069]">
                   6-Digit OTP or Master Group Code <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -662,7 +710,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-[#3b2069]">
                   Child Name <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -688,7 +736,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
               />
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Phone Model</label>
+                <label className="mb-1 block text-xs font-semibold text-[#3b2069]">Phone Model</label>
                 <input
                   type="text"
                   value={pairModel}

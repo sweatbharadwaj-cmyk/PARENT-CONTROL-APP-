@@ -75,7 +75,8 @@ export interface ParentUser {
   id: string;
   name: string;
   email: string;
-  provider: 'email' | 'google' | 'demo';
+  phone?: string;
+  provider: 'email' | 'google' | 'phone';
   avatarUrl: string;
 }
 

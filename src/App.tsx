@@ -10,10 +10,12 @@ import {
   Map as MapIcon,
   Menu,
   MonitorPlay,
+  Phone,
   PhoneCall,
   Plus,
   Search,
   Smartphone,
+  Trash2,
   Users,
   X,
 } from 'lucide-react';
@@ -60,6 +62,7 @@ export default function App() {
   const [showAddChildModal, setShowAddChildModal] = useState(false);
   const [drawer, setDrawer] = useState<'none' | 'alerts' | 'children' | 'menu'>('none');
   const [childSearch, setChildSearch] = useState('');
+  const [showAllChildren, setShowAllChildren] = useState(false);
 
   const {
     isCheckingAuth,
@@ -76,6 +79,17 @@ export default function App() {
     signInWithGoogleCloudOnly,
     signInWithGoogleRedirect,
     connectGoogleDrive,
+    registerServerAccount,
+    signInWithServerEmail,
+    getAuthCapabilities,
+    checkRegistrationAvailable,
+    checkRegisteredPhone,
+    sendServerPhoneOtp,
+    verifyServerPhoneOtp,
+    sendPhoneOtp,
+    confirmPhoneOtp,
+    registerWithFirebasePhone,
+    completePhoneLogin,
     logout,
     driveConnected,
     driveFiles,
@@ -93,6 +107,7 @@ export default function App() {
     emitTelemetry,
     emitMirrorFrame,
     pairDevice,
+    deleteDevice,
     bulkAction,
     applyPreset,
     updateDevicePolicy,
@@ -133,18 +148,24 @@ export default function App() {
 
   const effectiveSelectedId = selectedDevice?.id || '';
 
-  const filteredChildren = useMemo(() => {
+  const matchingChildren = useMemo(() => {
     const q = childSearch.trim().toLowerCase();
-    if (!q) return devices.slice(0, 35);
-    return devices
-      .filter(
-        (d) =>
-          d.childName.toLowerCase().includes(q) ||
-          d.id.toLowerCase().includes(q) ||
-          d.phone.toLowerCase().includes(q)
-      )
-      .slice(0, 35);
+    if (!q) return devices;
+    return devices.filter(
+      (d) =>
+        d.childName.toLowerCase().includes(q) ||
+        d.id.toLowerCase().includes(q) ||
+        d.phone.toLowerCase().includes(q) ||
+        d.groupName.toLowerCase().includes(q)
+    );
   }, [devices, childSearch]);
+
+  const filteredChildren = useMemo(() => {
+    if (showAllChildren || childSearch.trim().length > 0) {
+      return matchingChildren;
+    }
+    return matchingChildren.slice(0, 60);
+  }, [matchingChildren, showAllChildren, childSearch]);
 
   const handleJumpToLiveScreen = (deviceId: string) => {
     setSelectedDeviceId(deviceId);
@@ -153,13 +174,12 @@ export default function App() {
     void sendCommandWithAck(deviceId, 'START_CAST');
   };
 
-  // Strict Signed-Out UX: wait for auth check first, then require real Google Sign-In before exposing ANY workspace!
   if (isCheckingAuth) {
     return (
-      <div className="flex min-h-screen items-center justify-center px-4 text-slate-900">
-        <div className="crystal-panel flex items-center gap-3 rounded-3xl px-6 py-5 text-sm font-bold text-slate-800">
-          <div className="h-5 w-5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
-          Checking Google Account &amp; Cloud Sync...
+      <div className="flex min-h-screen items-center justify-center px-4 text-[#241242]">
+        <div className="crystal-panel flex items-center gap-3 rounded-3xl px-6 py-5 text-sm font-bold text-[#241242]">
+          <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#9b26df] border-t-transparent" />
+          Checking Account &amp; Live Sync...
         </div>
       </div>
     );
@@ -173,17 +193,29 @@ export default function App() {
         onGoogleSignIn={signInWithGoogle}
         onGoogleSignInCloudOnly={signInWithGoogleCloudOnly}
         onGoogleSignInRedirect={signInWithGoogleRedirect}
+        onServerEmailLogin={signInWithServerEmail}
+        onRegisterAccount={registerServerAccount}
+        onGetAuthCapabilities={getAuthCapabilities}
+        onCheckRegistrationAvailable={checkRegistrationAvailable}
+        onCheckRegisteredPhone={checkRegisteredPhone}
+        onSendServerOtp={sendServerPhoneOtp}
+        onVerifyServerOtp={verifyServerPhoneOtp}
+        onSendFirebaseOtp={sendPhoneOtp}
+        onConfirmFirebaseOtp={confirmPhoneOtp}
+        onRegisterWithFirebasePhone={registerWithFirebasePhone}
+        onCompletePhoneLogin={completePhoneLogin}
         onSwitchRoleMode={() => setRoleMode((m) => (m === 'child' ? 'parent' : 'child'))}
       />
     );
   }
 
-  // Dedicated Child App Mode (signed in with the exact same Google email!)
+  // Dedicated Child App Mode (linked to the exact same Parent account)
   if (roleMode === 'child') {
     return (
       <>
         <StandaloneChildApp
           parentEmail={user.email}
+          parentPhone={user.phone}
           devices={devices}
           activeChildId={activeChildId || effectiveSelectedId}
           onSelectChildId={(id) => {
@@ -210,12 +242,12 @@ export default function App() {
   const renderNoChildPrompt = (tabTitle: string) => (
     <section className="crystal-panel rounded-[2rem] p-6 text-center">
       <Google1Logo size="lg" className="mx-auto" />
-      <h2 className="mt-3 font-display text-base font-extrabold text-slate-900">
-        No Children Linked to {user.email} Yet
+      <h2 className="mt-3 font-display text-base font-extrabold text-[#241242]">
+        No Children Linked to {user.phone || user.email} Yet
       </h2>
-      <p className="mx-auto mt-1.5 max-w-sm text-xs leading-relaxed text-slate-600">
-        Add your first child device to unlock live {tabTitle} synced across Google Cloud Firestore
-        and Google Drive.
+      <p className="mx-auto mt-1.5 max-w-sm text-xs leading-relaxed text-[#52357d]">
+        Add your first child device to unlock live {tabTitle} synced automatically across your
+        Control+ parent account.
       </p>
       <button
         type="button"
@@ -229,8 +261,8 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen overflow-x-hidden pb-28 text-slate-900">
-      {/* Flagship AirDroid Frosted Porcelain Top Bar */}
+    <div className="min-h-screen overflow-x-hidden pb-28 text-[#241242]">
+      {/* Luminous Translucent Crystal Top Bar */}
       <header className="crystal-nav-bar sticky top-0 z-30">
         <div className="mx-auto flex h-16 w-full max-w-[680px] items-center justify-between gap-1.5 px-2.5 sm:gap-2 sm:px-5">
           {/* Left: Brand Badge + Active Child Switcher */}
@@ -242,13 +274,16 @@ export default function App() {
           >
             <Google1Logo size="sm" className="sm:h-10 sm:w-10" />
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1">
-                <span className="truncate font-display text-[13px] font-extrabold text-slate-900 sm:text-[15px]">
-                  {selectedDevice ? selectedDevice.childName : 'Google 1'}
+              <div className="flex items-center gap-1.5">
+                <span className="truncate font-display text-[13px] font-extrabold text-[#241242] sm:text-[15px]">
+                  {selectedDevice ? selectedDevice.childName : 'Control+'}
                 </span>
-                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+                <span className="crystal-btn-emerald hidden rounded-full px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider sm:inline-flex">
+                  FREE
+                </span>
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#8c24d0]" />
               </div>
-              <div className="font-mono-num flex items-center gap-1.5 text-[10px] font-semibold text-slate-500">
+              <div className="font-mono-num flex items-center gap-1.5 text-[10px] font-semibold text-[#5a3a8a]">
                 <span
                   className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${
                     cloudConnected ? 'bg-emerald-500' : 'bg-amber-500'
@@ -257,12 +292,12 @@ export default function App() {
                 <span className="truncate">
                   {selectedDevice ? (
                     <>
-                      <span className="hidden sm:inline">Google 1 · Cloud Live · </span>
+                      <span className="hidden sm:inline">Control+ · Live ({devices.length}) · </span>
                       {selectedDevice.battery}% ·{' '}
                       {selectedDevice.accuracy > 0 ? `±${selectedDevice.accuracy}m` : 'Awaiting GPS'}
                     </>
                   ) : (
-                    `Google 1 · ${user.email}`
+                    `Control+ · ${user.email || user.phone}`
                   )}
                 </span>
               </div>
@@ -282,7 +317,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setRoleMode('child')}
-                className="rounded-[14px] px-2.5 py-1.5 text-[11px] font-bold text-slate-600 transition hover:text-blue-600 whitespace-nowrap sm:px-3"
+                className="rounded-[14px] px-2.5 py-1.5 text-[11px] font-bold text-[#52357d] transition hover:text-[#7c1bd0] whitespace-nowrap sm:px-3"
               >
                 Child<span className="hidden sm:inline"> App</span>
               </button>
@@ -302,7 +337,7 @@ export default function App() {
               type="button"
               onClick={() => setDrawer('menu')}
               aria-label="Open command menu"
-              className="crystal-btn-ice inline-flex h-9 w-9 items-center justify-center rounded-2xl text-slate-700 sm:h-10 sm:w-10"
+              className="crystal-btn-ice inline-flex h-9 w-9 items-center justify-center rounded-2xl text-[#3f2269] sm:h-10 sm:w-10"
             >
               <Menu className="h-4 w-4" />
             </button>
@@ -316,6 +351,8 @@ export default function App() {
           <DualAirDroidHub
             parentName={user.name}
             parentEmail={user.email}
+            parentPhone={user.phone}
+            authProvider={user.provider}
             cloudSyncLoaded={cloudSyncLoaded}
             devices={devices}
             alerts={alerts}
@@ -436,6 +473,7 @@ export default function App() {
             onSendCommand={sendCommandWithAck}
             onBulkAction={bulkAction}
             onPairDevice={pairDevice}
+            onDeleteDevice={deleteDevice}
           />
         )}
 
@@ -468,13 +506,13 @@ export default function App() {
               onClick={() => setActiveNav(item.id)}
               className={`flex min-h-[50px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[18px] px-1 py-1.5 text-[10px] font-bold tracking-tight transition sm:min-h-[52px] sm:gap-1 sm:rounded-[20px] sm:px-1.5 sm:text-[11px] ${
                 isActive
-                  ? 'crystal-dock-active text-blue-600'
-                  : 'border border-transparent text-slate-500 hover:bg-slate-100/80 hover:text-slate-900'
+                  ? 'crystal-dock-active text-[#7c1bd0]'
+                  : 'border border-transparent text-[#5a3a8a] hover:bg-white/45 hover:text-[#241242]'
               }`}
             >
               <Icon
                 className={`h-[18px] w-[18px] shrink-0 transition sm:h-[19px] sm:w-[19px] ${
-                  isActive ? 'text-blue-600' : 'text-slate-500'
+                  isActive ? 'text-[#7c1bd0]' : 'text-[#5a3a8a]'
                 }`}
               />
               <span className="max-w-full truncate">{item.label}</span>
@@ -483,27 +521,28 @@ export default function App() {
         })}
       </nav>
 
-      {/* Unified AirDroid Porcelain Sheet: Child Switcher / Live Alerts / Command Menu */}
+      {/* Unified Luminous Crystal Sheet: Child Switcher / Live Alerts / Command Menu */}
       {drawer !== 'none' && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          className="crystal-modal-backdrop fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
           onClick={() => setDrawer('none')}
         >
           <div
             className="crystal-panel max-h-[86vh] w-full max-w-[520px] overflow-y-auto rounded-t-[2rem] p-5 sm:rounded-[2rem]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mx-auto mb-3.5 h-1.5 w-10 rounded-full bg-slate-200 sm:hidden" />
+            <div className="mx-auto mb-3.5 h-1.5 w-10 rounded-full bg-white/75 sm:hidden" />
 
             {drawer === 'children' && (
               <div className="space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0 flex-1">
-                    <h3 className="truncate font-display text-base font-extrabold text-slate-900">
+                    <h3 className="truncate font-display text-base font-extrabold text-[#241242]">
                       Children ({devices.length})
                     </h3>
-                    <p className="truncate text-[11px] text-slate-500">
-                      Synced live to {user.email}
+                    <p className="truncate text-[11px] text-[#5a3a8a]">
+                      Synced live to {user.email || user.phone} · Showing {filteredChildren.length} of{' '}
+                      {matchingChildren.length}
                     </p>
                   </div>
                   <button
@@ -512,7 +551,7 @@ export default function App() {
                       setDrawer('none');
                       setShowAddChildModal(true);
                     }}
-                    className="crystal-btn-emerald inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap"
+                    className="crystal-btn-amber inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-extrabold whitespace-nowrap"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Add Child
@@ -521,12 +560,12 @@ export default function App() {
 
                 {devices.length > 0 && (
                   <div className="relative">
-                    <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-blue-600" />
+                    <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[#8c24d0]" />
                     <input
                       type="text"
                       value={childSearch}
                       onChange={(e) => setChildSearch(e.target.value)}
-                      placeholder="Search child name, ID, or phone..."
+                      placeholder={`Search all ${devices.length} child profiles by name, ID, or phone...`}
                       className="crystal-input h-10 w-full rounded-2xl pl-10 pr-3 text-xs"
                     />
                   </div>
@@ -534,44 +573,75 @@ export default function App() {
 
                 <div className="max-h-[54vh] space-y-2 overflow-y-auto pr-1">
                   {filteredChildren.length === 0 ? (
-                    <div className="crystal-tile rounded-2xl p-5 text-center text-xs text-slate-600">
-                      No children registered under <strong>{user.email}</strong> yet. Tap{' '}
-                      <strong>Add Child</strong> above to link your first child phone.
+                    <div className="crystal-tile rounded-2xl p-5 text-center text-xs text-[#52357d]">
+                      {devices.length === 0 ? (
+                        <>
+                          No children registered under <strong>{user.email || user.phone}</strong>{' '}
+                          yet. Tap <strong>Add Child</strong> above to link your first child phone.
+                        </>
+                      ) : (
+                        <>No child profiles matched &ldquo;{childSearch}&rdquo;.</>
+                      )}
                     </div>
                   ) : (
-                    filteredChildren.map((child) => (
-                      <button
-                        key={child.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedDeviceId(child.id);
-                          setActiveChildId(child.id);
-                          setDrawer('none');
-                        }}
-                        className={`flex min-h-[60px] w-full items-center justify-between gap-3 rounded-2xl p-3 text-left transition ${
-                          child.id === effectiveSelectedId ? 'crystal-chip-sky' : 'crystal-tile'
-                        }`}
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <img
-                            src={child.avatarUrl}
-                            alt={child.childName}
-                            className="h-10 w-10 shrink-0 rounded-full border border-slate-200 object-cover"
-                          />
-                          <div className="min-w-0">
-                            <div className="truncate text-xs font-extrabold text-slate-900">
-                              {child.childName}
+                    <>
+                      {filteredChildren.map((child) => (
+                        <div
+                          key={child.id}
+                          className={`flex min-h-[60px] w-full items-center justify-between gap-2 rounded-2xl p-3 transition ${
+                            child.id === effectiveSelectedId ? 'crystal-chip-sky' : 'crystal-tile'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedDeviceId(child.id);
+                              setActiveChildId(child.id);
+                              setDrawer('none');
+                            }}
+                            className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                          >
+                            <img
+                              src={child.avatarUrl}
+                              alt={child.childName}
+                              className="h-10 w-10 shrink-0 rounded-full border border-white/85 object-cover"
+                            />
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-extrabold text-[#241242]">
+                                {child.childName}
+                              </div>
+                              <div className="font-mono-num truncate text-[11px] text-[#5a3a8a]">
+                                {child.id} · {child.phone || child.locationLabel}
+                              </div>
                             </div>
-                            <div className="font-mono-num truncate text-[11px] text-slate-500">
-                              {child.id} · {child.locationLabel}
-                            </div>
+                          </button>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <span className="font-mono-num text-xs font-bold text-[#8c24d0]">
+                              {child.battery}%
+                            </span>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${child.childName}`}
+                              onClick={() => void deleteDevice(child.id)}
+                              className="crystal-btn-ice flex h-8 w-8 items-center justify-center rounded-xl text-rose-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
                           </div>
                         </div>
-                        <span className="font-mono-num shrink-0 text-xs font-bold text-blue-600">
-                          {child.battery}%
-                        </span>
-                      </button>
-                    ))
+                      ))}
+                      {!showAllChildren &&
+                        childSearch.trim().length === 0 &&
+                        matchingChildren.length > filteredChildren.length && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAllChildren(true)}
+                            className="crystal-btn-ice mt-2 flex min-h-[42px] w-full items-center justify-center rounded-2xl text-xs font-bold"
+                          >
+                            Show All {matchingChildren.length} Child Profiles
+                          </button>
+                        )}
+                    </>
                   )}
                 </div>
               </div>
@@ -592,21 +662,38 @@ export default function App() {
 
             {drawer === 'menu' && (
               <div className="space-y-3 pb-2">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
+                <div className="flex items-start justify-between gap-2 border-b border-white/60 pb-3.5">
                   <div className="flex min-w-0 items-center gap-3">
                     <img
                       src={user.avatarUrl}
                       alt={user.name}
                       referrerPolicy="no-referrer"
-                      className="h-10 w-10 shrink-0 rounded-full border border-slate-200 object-cover"
+                      className="h-11 w-11 shrink-0 rounded-full border border-white/85 object-cover"
                     />
-                    <div className="min-w-0">
-                      <div className="truncate font-display text-sm font-extrabold text-slate-900">
-                        {user.name}
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate font-display text-sm font-extrabold text-[#241242]">
+                          {user.name}
+                        </span>
+                        <span className="crystal-chip-emerald rounded-md px-1.5 py-0.5 text-[9px] font-extrabold uppercase">
+                          {user.provider === 'phone'
+                            ? 'Phone OTP'
+                            : user.provider === 'google'
+                              ? 'Google'
+                              : 'Email'}
+                        </span>
                       </div>
-                      <div className="truncate text-[11px] font-semibold text-blue-600">
-                        {user.email}
-                      </div>
+                      {user.email && (
+                        <div className="truncate text-[11px] font-semibold text-[#8c24d0]">
+                          {user.email}
+                        </div>
+                      )}
+                      {user.phone && (
+                        <div className="font-mono-num flex items-center gap-1 truncate text-[11px] font-bold text-emerald-700">
+                          <Phone className="h-3 w-3 shrink-0" />
+                          <span>{user.phone}</span>
+                        </div>
+                      )}
                     </div>
                   </div>
                   <button
@@ -625,10 +712,10 @@ export default function App() {
                     setDrawer('none');
                     setShowAddChildModal(true);
                   }}
-                  className="crystal-btn-emerald flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl text-xs font-bold"
+                  className="crystal-btn-amber flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl text-xs font-extrabold"
                 >
                   <Plus className="h-4 w-4" />
-                  Add Child to {user.email}
+                  Add Child to {user.phone || user.email}
                 </button>
 
                 <div className="grid grid-cols-2 gap-2.5">
@@ -651,7 +738,7 @@ export default function App() {
                     }}
                     className="crystal-btn-ice flex min-h-[48px] items-center justify-center gap-1.5 rounded-2xl text-xs font-bold"
                   >
-                    <Users className="h-4 w-4 text-blue-600" />
+                    <Users className="h-4 w-4 text-[#8c24d0]" />
                     All Children ({devices.length})
                   </button>
                   <button
@@ -674,7 +761,7 @@ export default function App() {
                     }}
                     className="crystal-btn-ice flex min-h-[48px] items-center justify-center gap-1.5 rounded-2xl text-xs font-bold"
                   >
-                    <HardDrive className="h-4 w-4 text-blue-600" />
+                    <HardDrive className="h-4 w-4 text-[#8c24d0]" />
                     Sync Drive Vault
                   </button>
                 </div>
@@ -703,6 +790,8 @@ export default function App() {
       <AddChildWizardModal
         isOpen={showAddChildModal}
         parentEmail={user.email}
+        parentPhone={user.phone}
+        authProvider={user.provider}
         onClose={() => setShowAddChildModal(false)}
         onPairDevice={pairDevice}
         onOpenStandaloneChild={(newId) => {

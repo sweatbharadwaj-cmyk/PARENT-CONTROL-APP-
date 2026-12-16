@@ -44,6 +44,7 @@ import { StealthCalculatorDisguise } from './StealthCalculatorDisguise';
 
 interface StandaloneChildAppProps {
   parentEmail: string;
+  parentPhone?: string;
   devices: FleetDevice[];
   activeChildId: string;
   onSelectChildId: (deviceId: string) => void;
@@ -113,6 +114,7 @@ const PRESET_LABELS: Record<string, string> = {
 
 export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
   parentEmail,
+  parentPhone,
   devices,
   activeChildId,
   onSelectChildId,
@@ -322,7 +324,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
       // Notify Parent immediately on unauthorized uninstall attempt
       void onTriggerSos(
         device.id,
-        `Tamper Alert: Failed Admin PIN attempt to uninstall Google 1 from ${device.childName}'s phone`
+        `Tamper Alert: Failed Admin PIN attempt to uninstall Control+ from ${device.childName}'s phone`
       );
       return;
     }
@@ -333,7 +335,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
     setShowUninstallGate(false);
     setUninstallPinInput('');
     setUninstallNotice(
-      'Admin PIN verified: Google 1 uninstall lock is temporarily unlocked for authorized removal.'
+      'Admin PIN verified: Control+ uninstall lock is temporarily unlocked for authorized removal.'
     );
   };
 
@@ -486,7 +488,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
       setSyncContactDigits('');
       setSyncContactSubmitted(false);
       setShowManualContactSync(false);
-      setSyncNotice(`Saved ${cleanName} (${phoneCheck.formatted}) to Cloud Firestore.`);
+      setSyncNotice(`Saved ${cleanName} (${phoneCheck.formatted}) to Control+ Cloud.`);
     } catch (err) {
       setSyncContactError(err instanceof Error ? err.message : 'Unable to sync contact.');
     }
@@ -525,16 +527,17 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
 
   if (!device) {
     return (
-      <div className="min-h-screen overflow-x-hidden pb-10 text-slate-900">
+      <div className="min-h-screen overflow-x-hidden pb-10 text-[#241242]">
         <header className="crystal-nav-bar sticky top-0 z-30">
           <div className="mx-auto flex h-16 w-full max-w-[680px] items-center justify-between gap-2 px-3 sm:px-5">
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
               <Google1Logo size="sm" />
               <div className="min-w-0 flex-1">
-                <div className="truncate font-display text-sm font-extrabold text-slate-900">
-                  Google 1 Child App
+                <div className="truncate font-display text-sm font-extrabold text-[#241242]">
+                  Control+ Child App
                 </div>
-                <div className="truncate text-[10px] font-semibold text-emerald-600">
+                <div className="truncate text-[10px] font-semibold text-emerald-700">
+                  {parentPhone ? `${parentPhone} · ` : ''}
                   {parentEmail} · 0 children registered yet
                 </div>
               </div>
@@ -544,7 +547,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
               onClick={onReturnToParentConsole}
               className="crystal-btn-ice inline-flex h-9 shrink-0 items-center gap-1 rounded-xl px-2.5 text-[11px] font-bold whitespace-nowrap"
             >
-              <ArrowLeft className="h-3.5 w-3.5 text-blue-600" />
+              <ArrowLeft className="h-3.5 w-3.5 text-[#8c24d0]" />
               Parent App
             </button>
           </div>
@@ -552,18 +555,21 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
 
         <div className="mx-auto w-full max-w-[520px] px-3 pt-6 sm:px-4">
           <section className="crystal-panel rounded-[28px] p-4 sm:p-6">
-            <h2 className="font-display text-lg font-extrabold text-slate-900">
+            <h2 className="font-display text-lg font-extrabold text-[#241242]">
               Register This Child Phone
             </h2>
-            <p className="mt-1 text-xs leading-relaxed text-slate-600">
-              Signed in as <strong className="break-all text-blue-600">{parentEmail}</strong>. Register this
-              phone now and it will immediately appear in your Parent Control App &amp; sync live
-              via Cloud Firestore.
+            <p className="mt-1 text-xs leading-relaxed text-[#52357d]">
+              Signed in as{' '}
+              {parentPhone ? (
+                <strong className="text-emerald-700">{parentPhone} · </strong>
+              ) : null}
+              <strong className="break-all text-[#8c24d0]">{parentEmail}</strong>. Register this
+              phone now and it will immediately appear in your Parent Control App &amp; sync live.
             </p>
 
             <form onSubmit={handlePairSubmit} noValidate className="mt-4 space-y-3.5">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-[#3b2069]">
                   Child Name <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -589,7 +595,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
               />
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-[#3b2069]">
                   Phone Model
                 </label>
                 <input
@@ -612,7 +618,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                 disabled={pairBusy}
                 className="crystal-btn-emerald h-11 w-full rounded-2xl text-sm font-bold"
               >
-                {pairBusy ? 'Registering Child Phone...' : 'Register & Link to Google Account'}
+                {pairBusy ? 'Registering Child Phone...' : 'Register & Link to Parent Account'}
               </button>
             </form>
           </section>
@@ -676,20 +682,23 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
   }
 
   return (
-    <div className="min-h-screen overflow-x-hidden pb-10 text-slate-900">
-      {/* Sticky AirDroid Frosted Porcelain Child App Header */}
+    <div className="min-h-screen overflow-x-hidden pb-10 text-[#241242]">
+      {/* Sticky Transparent Crystal Child App Header */}
       <header className="crystal-nav-bar sticky top-0 z-30">
         <div className="mx-auto flex h-16 w-full max-w-[680px] items-center justify-between gap-1.5 px-2.5 sm:gap-2 sm:px-5">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
             <Google1Logo size="sm" />
             <div className="min-w-0">
-              <div className="truncate font-display text-[13px] font-extrabold text-slate-900 sm:text-sm">
-                <span className="sm:hidden">Google 1</span>
-                <span className="hidden sm:inline">Google 1 Child App</span>
+              <div className="truncate font-display text-[13px] font-extrabold text-[#241242] sm:text-sm">
+                <span className="sm:hidden">Control+</span>
+                <span className="hidden sm:inline">Control+ Child App</span>
               </div>
-              <div className="truncate text-[10px] font-semibold text-emerald-600">
+              <div className="truncate text-[10px] font-semibold text-emerald-700">
                 {device.childName}
-                <span className="hidden sm:inline"> · {parentEmail}</span>
+                <span className="hidden sm:inline">
+                  {' '}
+                  · {parentPhone || parentEmail}
+                </span>
               </div>
             </div>
           </div>
@@ -700,15 +709,15 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
               onClick={onReturnToParentConsole}
               className="crystal-btn-ice inline-flex h-9 items-center gap-1 rounded-xl px-2 text-[11px] font-bold whitespace-nowrap sm:px-2.5"
             >
-              <ArrowLeft className="h-3.5 w-3.5 text-blue-600" />
+              <ArrowLeft className="h-3.5 w-3.5 text-[#8c24d0]" />
               Parent<span className="hidden sm:inline"> App</span>
             </button>
             <button
               type="button"
               onClick={() => setPairedMode(pairedMode === 'pair' ? 'active' : 'pair')}
-              className="crystal-btn-ice inline-flex h-9 items-center gap-1 rounded-xl px-2 text-[11px] font-semibold whitespace-nowrap sm:px-2.5"
+              className="crystal-btn-amber inline-flex h-9 items-center gap-1 rounded-xl px-2 text-[11px] font-bold whitespace-nowrap sm:px-2.5"
             >
-              <Plus className="h-3.5 w-3.5 text-emerald-600" />
+              <Plus className="h-3.5 w-3.5" />
               {pairedMode === 'pair' ? 'Screen' : 'Add'}
             </button>
             <button
@@ -721,7 +730,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                 }
               }}
               className={`${
-                adminUnlocked ? 'crystal-btn-violet' : 'crystal-btn-amber'
+                adminUnlocked ? 'crystal-btn-violet' : 'crystal-btn-primary'
               } inline-flex h-9 items-center gap-1 rounded-xl px-2 text-[11px] font-bold whitespace-nowrap sm:px-2.5`}
             >
               <KeyRound className="h-3.5 w-3.5" />
@@ -734,8 +743,8 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
       <div className="mx-auto w-full max-w-[680px] space-y-4 px-3.5 pt-4 sm:px-5">
         {devices.length > 1 && pairedMode !== 'pair' && (
           <div className="crystal-panel flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5">
-            <span className="text-[11px] font-bold text-slate-600">
-              Linked under {parentEmail}:
+            <span className="truncate text-[11px] font-bold text-[#52357d]">
+              Linked under {parentPhone || parentEmail}:
             </span>
             <select
               aria-label="Select which child phone this device is"
@@ -754,16 +763,16 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
 
         {pairedMode === 'pair' ? (
           <section className="crystal-panel mx-auto max-w-md rounded-[28px] p-4 sm:p-6">
-            <h2 className="font-display text-lg font-extrabold text-slate-900">
-              Register Child Under {parentEmail}
+            <h2 className="font-display text-lg font-extrabold text-[#241242]">
+              Register Child Under {parentPhone || parentEmail}
             </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              Adds this child phone directly to your Google account in Cloud Firestore.
+            <p className="mt-1 text-xs text-[#52357d]">
+              Adds this child phone directly to your Control+ parent account.
             </p>
 
             <form onSubmit={handlePairSubmit} noValidate className="mt-4 space-y-3.5">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-[#3b2069]">
                   Parent Pairing OTP or Group Code <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -775,7 +784,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-[#3b2069]">
                   Child Name <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -801,7 +810,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
               />
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-[#3b2069]">
                   Phone Model
                 </label>
                 <input
@@ -830,15 +839,15 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
           </section>
         ) : (
           <div className="space-y-4">
-            {/* Vertical Ceramic Child Phone Shell */}
+            {/* Vertical Iridescent Crystal Child Phone Shell */}
             <section className="crystal-phone-shell relative mx-auto w-full max-w-[460px] overflow-hidden rounded-[34px] p-4 sm:p-5">
-              {/* Ceramic Status Strip */}
-              <div className="mb-3 flex items-center justify-between px-1 text-[11px] font-semibold text-slate-500">
+              {/* Crystal Status Strip */}
+              <div className="mb-3 flex items-center justify-between px-1 text-[11px] font-semibold text-[#52357d]">
                 <span className="truncate">{device.deviceModel}</span>
                 <div className="font-mono-num flex shrink-0 items-center gap-2">
                   <span>{device.networkType}</span>
                   <span aria-hidden="true">·</span>
-                  <span className="font-bold text-slate-800">{device.battery}%</span>
+                  <span className="font-bold text-[#241242]">{device.battery}%</span>
                 </div>
               </div>
 
@@ -849,7 +858,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                     <Google1Logo size="md" />
                     <div className="min-w-0">
                       <div className="truncate font-display text-sm font-extrabold text-white sm:text-base">
-                        Google 1 · {presetLabel}
+                        Control+ · {presetLabel}
                       </div>
                       <div className="truncate text-[11px] font-medium text-emerald-50/95">
                         {device.childName} ·{' '}
@@ -923,10 +932,10 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                       CST Time Bank
                     </span>
                   </div>
-                  <div className="font-mono-num mt-2 text-lg font-extrabold text-slate-900">
+                  <div className="font-mono-num mt-2 text-lg font-extrabold text-[#241242]">
                     {creditBalanceMin}m left
                   </div>
-                  <div className="mt-0.5 truncate text-[10px] font-semibold text-slate-500">
+                  <div className="mt-0.5 truncate text-[10px] font-semibold text-[#52357d]">
                     Daily screen credits
                   </div>
                 </div>
@@ -940,14 +949,14 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                       Acutis Local VPN
                     </span>
                   </div>
-                  <div className="font-mono-num mt-2 truncate text-lg font-extrabold text-slate-900">
+                  <div className="font-mono-num mt-2 truncate text-lg font-extrabold text-[#241242]">
                     {restrictions.localDnsVpnActive
                       ? restrictions.dnsBlockedQueriesCount > 0
                         ? `${restrictions.dnsBlockedQueriesCount} Blocked`
                         : 'Active'
                       : 'Paused'}
                   </div>
-                  <div className="mt-0.5 truncate text-[10px] font-semibold text-slate-500">
+                  <div className="mt-0.5 truncate text-[10px] font-semibold text-[#52357d]">
                     {restrictions.localDnsVpnActive
                       ? 'DNS sinkhole protecting'
                       : 'Local filter disabled'}
@@ -958,13 +967,13 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
               {/* 3D Crystal Parent Synced Schedule Strip */}
               {(schoolSched || bedtimeSched) && (
                 <div className="crystal-tile mt-2.5 flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-[11px]">
-                  <span className="inline-flex shrink-0 items-center gap-2 font-extrabold text-slate-700">
-                    <span className="airdroid-badge-sky flex h-7 w-7 shrink-0 items-center justify-center rounded-full">
+                  <span className="inline-flex shrink-0 items-center gap-2 font-extrabold text-[#3b2069]">
+                    <span className="airdroid-badge-violet flex h-7 w-7 shrink-0 items-center justify-center rounded-full">
                       <Clock className="h-3.5 w-3.5" />
                     </span>
                     Schedules
                   </span>
-                  <span className="crystal-pill font-mono-num truncate rounded-full px-3 py-1 text-[11px] font-extrabold text-slate-900">
+                  <span className="crystal-pill font-mono-num truncate rounded-full px-3 py-1 text-[11px] font-extrabold text-[#241242]">
                     {schoolSched?.enabled
                       ? `School ${schoolSched.startTime}–${schoolSched.endTime}`
                       : 'School Off'}
@@ -1054,11 +1063,11 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
               {/* Study Focus Timer */}
               <div className="crystal-tile mt-3 rounded-2xl p-3.5">
                 <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
-                    <BookOpen className="h-4 w-4 text-blue-600" />
+                  <span className="flex items-center gap-1.5 text-xs font-extrabold text-[#241242]">
+                    <BookOpen className="h-4 w-4 text-[#8c24d0]" />
                     Study Focus Timer
                   </span>
-                  <span className="font-mono-num flex items-center gap-1 text-[11px] font-semibold text-slate-600">
+                  <span className="font-mono-num flex items-center gap-1 text-[11px] font-semibold text-[#52357d]">
                     <BatteryCharging className="h-3.5 w-3.5 text-emerald-600" />
                     {device.battery}%
                   </span>
@@ -1074,8 +1083,8 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                       label={`${mins}:${secs}`}
                     />
                     <div>
-                      <div className="text-xs font-bold text-slate-900">Focus Session</div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="text-xs font-bold text-[#241242]">Focus Session</div>
+                      <div className="text-[11px] text-[#52357d]">
                         {focusRunning ? 'Running' : 'Tap play to start'}
                       </div>
                     </div>
@@ -1098,7 +1107,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                       aria-label="Reset study timer"
                       className="crystal-btn-ice inline-flex h-9 w-9 items-center justify-center rounded-xl"
                     >
-                      <RotateCcw className="h-4 w-4 text-blue-600" />
+                      <RotateCcw className="h-4 w-4 text-[#8c24d0]" />
                     </button>
                   </div>
                 </div>
@@ -1106,12 +1115,12 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
 
               {/* Installed Apps Launcher (Respects OwnDroid Hide & Suspend!) */}
               <div className="mt-3">
-                <div className="mb-2 flex items-center justify-between text-[11px] font-semibold text-slate-500">
+                <div className="mb-2 flex items-center justify-between text-[11px] font-semibold text-[#52357d]">
                   <span>
                     Installed Apps ({visibleApps.length}
                     {hiddenAppsCount > 0 ? ` · ${hiddenAppsCount} hidden` : ''})
                   </span>
-                  <span className="flex items-center gap-1 font-bold text-blue-600">
+                  <span className="flex items-center gap-1 font-bold text-[#8c24d0]">
                     <Wifi className="h-3 w-3" /> {device.networkType}
                   </span>
                 </div>
@@ -1128,7 +1137,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                               name: app.appName,
                               reason: restrictions.kioskNavButtonsDisabled
                                 ? 'CST Kiosk Lock active: Home, Back & Recents disabled · Media auto-paused.'
-                                : 'Blocked by Google 1 Parent Policy.',
+                                : 'Blocked by Control+ Parent Policy.',
                             });
                           } else if (app.suspended) {
                             setBlockedOverlayApp({
@@ -1148,7 +1157,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                         }`}
                       >
                         <AppBrand3DIcon appName={app.appName} size="sm" />
-                        <span className="mt-1.5 w-full truncate text-[11px] font-bold text-slate-900">
+                        <span className="mt-1.5 w-full truncate text-[11px] font-bold text-[#241242]">
                           {app.appName}
                         </span>
                         <span
@@ -1157,7 +1166,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                               ? 'text-rose-600'
                               : app.suspended
                                 ? 'text-amber-700'
-                                : 'text-emerald-600'
+                                : 'text-emerald-700'
                           }`}
                         >
                           {app.blocked
@@ -1173,14 +1182,14 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
               </div>
 
               {/* Footer inside Child App */}
-              <div className="mt-4 flex items-center justify-between border-t border-slate-200/80 pt-3">
-                <span className="text-[11px] font-semibold text-slate-500">
+              <div className="mt-4 flex items-center justify-between border-t border-white/55 pt-3">
+                <span className="text-[11px] font-semibold text-[#52357d]">
                   Admin Settings PIN Locked
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowPinPrompt(true)}
-                  className="crystal-btn-ice inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-blue-600"
+                  className="crystal-btn-ice inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-[#8c24d0]"
                 >
                   <Lock className="h-3 w-3" />
                   Admin PIN
@@ -1189,14 +1198,14 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
 
               {/* Parent Remote Lock Overlay */}
               {device.screenLocked && (
-                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-blue-950/75 p-6 text-center backdrop-blur-2xl">
+                <div className="crystal-phone-overlay absolute inset-0 z-20 flex flex-col items-center justify-center p-6 text-center">
                   <div className="airdroid-badge-rose flex h-14 w-14 items-center justify-center rounded-full">
                     <Lock className="h-7 w-7 text-white" />
                   </div>
                   <h3 className="mt-4 font-display text-lg font-extrabold text-white">
                     Device Locked by Parent
                   </h3>
-                  <p className="mt-1.5 text-xs text-blue-100">
+                  <p className="mt-1.5 text-xs text-fuchsia-100">
                     {presetLabel} active via OwnDroid Device Admin.
                     {restrictions.kioskNavButtonsDisabled
                       ? ' Home, Back & Recents disabled · Media auto-paused.'
@@ -1215,20 +1224,20 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
 
               {/* App Blocked / Suspended Overlay */}
               {blockedOverlayApp && !device.screenLocked && (
-                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-blue-950/75 p-6 text-center backdrop-blur-2xl">
+                <div className="crystal-phone-overlay absolute inset-0 z-20 flex flex-col items-center justify-center p-6 text-center">
                   <div className="airdroid-badge-amber flex h-12 w-12 items-center justify-center rounded-full">
                     <AlertTriangle className="h-6 w-6 text-white" />
                   </div>
                   <h3 className="mt-3 font-display text-base font-extrabold text-white">
                     {blockedOverlayApp.name} Restricted
                   </h3>
-                  <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-blue-100">
+                  <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-fuchsia-100">
                     {blockedOverlayApp.reason}
                   </p>
                   <button
                     type="button"
                     onClick={() => setBlockedOverlayApp(null)}
-                    className="crystal-btn-primary mt-4 rounded-xl px-4 py-2 text-xs font-bold"
+                    className="crystal-btn-hero-white mt-4 rounded-xl px-4 py-2 text-xs font-bold"
                   >
                     Return to Study Screen
                   </button>
@@ -1244,10 +1253,10 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                     <Lock className="h-5 w-5 text-white" />
                   </div>
                   <div>
-                    <h2 className="font-display text-sm font-extrabold text-slate-900 sm:text-base">
-                      Google 1 Admin &amp; Anti-Uninstall Vault
+                    <h2 className="font-display text-sm font-extrabold text-[#241242] sm:text-base">
+                      Control+ Admin &amp; Anti-Uninstall Vault
                     </h2>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-[#52357d]">
                       {restrictions.uninstallBlocked !== false
                         ? 'Cannot be deleted without Admin PIN (OwnDroid Device Owner Locked)'
                         : 'Uninstall lock temporarily opened — re-lock anytime'}
@@ -1262,8 +1271,8 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                       className="flex items-center justify-between gap-2.5 py-2.5 text-xs"
                     >
                       <div className="min-w-0">
-                        <span className="font-bold text-slate-900">{perm.label}</span>
-                        <span className="ml-1.5 text-slate-500">· {perm.detail}</span>
+                        <span className="font-bold text-[#241242]">{perm.label}</span>
+                        <span className="ml-1.5 text-[#52357d]">· {perm.detail}</span>
                       </div>
                       <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                     </div>
@@ -1277,9 +1286,9 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                 )}
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-white/60 pt-4">
-                  <span className="inline-flex items-center gap-1.5 text-xs text-slate-600">
+                  <span className="inline-flex items-center gap-1.5 text-xs text-[#52357d]">
                     Admin PIN:{' '}
-                    <span className="crystal-pill font-mono-num rounded-full px-2.5 py-0.5 font-extrabold text-blue-700">
+                    <span className="crystal-pill font-mono-num rounded-full px-2.5 py-0.5 font-extrabold text-[#8c24d0]">
                       {stealthPin}
                     </span>
                   </span>
@@ -1294,7 +1303,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                       className="crystal-btn-rose inline-flex h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold"
                     >
                       <Lock className="h-3.5 w-3.5" />
-                      Uninstall Google 1
+                      Uninstall Control+
                     </button>
                     <button
                       type="button"
@@ -1309,12 +1318,12 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
               </section>
             ) : (
               <section className="crystal-panel space-y-4 rounded-[26px] p-4 sm:p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/55 pb-3">
                   <div className="min-w-0 flex-1">
-                    <h2 className="truncate font-display text-base font-extrabold text-slate-900">
+                    <h2 className="truncate font-display text-base font-extrabold text-[#241242]">
                       Parent Admin Area Unlocked ({device.childName})
                     </h2>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-[#52357d]">
                       Sync real browser GNSS GPS, device contacts, live screen &amp; battery telemetry
                     </p>
                   </div>
@@ -1324,7 +1333,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                     onChange={(e) => onSelectChildId(e.target.value)}
                     className="crystal-btn-ice h-9 w-full min-w-0 max-w-full rounded-xl px-3 text-xs font-semibold sm:w-auto"
                   >
-                    {devices.slice(0, 25).map((d) => (
+                    {devices.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.childName} ({d.id})
                       </option>
@@ -1332,7 +1341,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                   </select>
                 </div>
 
-                {/* AirDroid Stealth Mode (App Hide) Control Inside Parent Admin Vault */}
+                {/* Stealth Mode (App Hide) Control Inside Parent Admin Vault */}
                 <div
                   className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3.5 ${
                     isStealthHidden ? 'crystal-chip-violet' : 'crystal-tile'
@@ -1341,19 +1350,19 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <div
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
-                        isStealthHidden ? 'airdroid-badge-violet' : 'crystal-pill text-slate-700'
+                        isStealthHidden ? 'airdroid-badge-violet' : 'crystal-pill text-[#3b2069]'
                       }`}
                     >
                       {isStealthHidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </div>
                     <div className="min-w-0">
-                      <div className="text-xs font-extrabold text-slate-900">
+                      <div className="text-xs font-extrabold text-[#241242]">
                         App Hide &amp; Calculator Disguise ({isStealthHidden ? 'ON' : 'OFF'})
                       </div>
-                      <div className="text-[11px] text-slate-600">
+                      <div className="text-[11px] text-[#52357d]">
                         {isStealthHidden
                           ? `Icon hidden from child. Lock admin to return to Calculator (Unlock: ${stealthPin}=)`
-                          : 'Hides Google 1 behind System Calculator & locks APK icon'}
+                          : 'Hides Control+ behind System Calculator & locks APK icon'}
                       </div>
                     </div>
                   </div>
@@ -1396,11 +1405,11 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                         <ShieldCheck className="h-4 w-4 text-white" />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-xs font-extrabold text-slate-900">
+                        <div className="text-xs font-extrabold text-[#241242]">
                           Anti-Uninstall Lock ({restrictions.uninstallBlocked !== false ? 'ACTIVE — PIN Required' : 'Temporarily Unlocked'})
                         </div>
-                        <div className="text-[11px] text-slate-600">
-                          Google 1 cannot be deleted until Admin PIN ({stealthPin}) is entered.
+                        <div className="text-[11px] text-[#52357d]">
+                          Control+ cannot be deleted until Admin PIN ({stealthPin}) is entered.
                         </div>
                       </div>
                     </div>
@@ -1462,7 +1471,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                     </button>
                   </form>
                   {pinUpdateMsg && (
-                    <div className="text-[11px] font-bold text-blue-700">{pinUpdateMsg}</div>
+                    <div className="text-[11px] font-bold text-[#8c24d0]">{pinUpdateMsg}</div>
                   )}
                 </div>
 
@@ -1481,7 +1490,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                     onClick={() => void handleRealBatteryAndNetworkSync()}
                     className="crystal-btn-ice inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold whitespace-nowrap"
                   >
-                    <Radio className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+                    <Radio className="h-3.5 w-3.5 shrink-0 text-[#8c24d0]" />
                     Sync Battery &amp; Network
                   </button>
 
@@ -1510,7 +1519,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                     noValidate
                     className="crystal-tile space-y-2.5 rounded-2xl p-3.5"
                   >
-                    <div className="text-xs font-extrabold text-slate-900">
+                    <div className="text-xs font-extrabold text-[#241242]">
                       Sync a Verified Phone Contact to Parent Cloud
                     </div>
                     <input
@@ -1546,8 +1555,8 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                 )}
 
                 <div className="crystal-tile flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 text-xs">
-                  <span className="font-semibold text-slate-600">GPS Sensor Status:</span>
-                  <span className="font-mono-num font-bold text-emerald-600">{gpsStatusMsg}</span>
+                  <span className="font-semibold text-[#52357d]">GPS Sensor Status:</span>
+                  <span className="font-mono-num font-bold text-emerald-700">{gpsStatusMsg}</span>
                 </div>
 
                 {syncNotice && (
@@ -1556,13 +1565,13 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/55 pt-3">
                   <button
                     type="button"
                     onClick={() => setShowKotlinDocs((v) => !v)}
                     className="crystal-btn-ice inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold"
                   >
-                    <Code2 className="h-3.5 w-3.5 text-blue-600" />
+                    <Code2 className="h-3.5 w-3.5 text-[#8c24d0]" />
                     {showKotlinDocs ? 'Hide Kotlin APK Code' : 'View Kotlin APK Code'}
                   </button>
 
@@ -1577,7 +1586,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                 </div>
 
                 {showKotlinDocs && (
-                  <div className="space-y-2 border-t border-slate-100 pt-3">
+                  <div className="space-y-2 border-t border-white/55 pt-3">
                     <div className="flex flex-wrap gap-1.5">
                       {CHILD_ANDROID_DOCS.map((doc, i) => (
                         <button
@@ -1592,7 +1601,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                         </button>
                       ))}
                     </div>
-                    <pre className="font-mono-num max-h-56 overflow-auto rounded-2xl border border-slate-200 bg-slate-900 p-3 text-[11px] text-sky-200">
+                    <pre className="crystal-code-surface font-mono-num max-h-56 overflow-auto rounded-2xl p-3 text-[11px]">
                       <code>{activeDoc.code}</code>
                     </pre>
                   </div>
@@ -1605,13 +1614,13 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
 
       {/* Parent Admin PIN Prompt Modal */}
       {showPinPrompt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-sm sm:p-4">
+        <div className="crystal-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
           <div className="crystal-panel max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-[28px] p-4 sm:p-6">
-            <h3 className="font-display text-base font-extrabold text-slate-900">
+            <h3 className="font-display text-base font-extrabold text-[#241242]">
               Parent Admin PIN Verification
             </h3>
-            <p className="mt-1 text-xs text-slate-500">
-              Enter your Parent Admin PIN (default: 2468) to unlock Google 1 Child Admin &amp;
+            <p className="mt-1 text-xs text-[#52357d]">
+              Enter your Parent Admin PIN (default: 2468) to unlock Control+ Child Admin &amp;
               Anti-Uninstall settings.
             </p>
             <form onSubmit={handleVerifyAdminPin} className="mt-4 space-y-3">
@@ -1655,21 +1664,21 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
 
       {/* Strict Anti-Uninstall PIN Gate Modal */}
       {showUninstallGate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-sm sm:p-4">
+        <div className="crystal-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
           <div className="crystal-panel max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-[28px] p-5">
             <div className="flex items-center gap-3">
               <Google1Logo size="md" />
               <div>
-                <h3 className="font-display text-base font-extrabold text-slate-900">
-                  Google 1 Uninstall Locked
+                <h3 className="font-display text-base font-extrabold text-[#241242]">
+                  Control+ Uninstall Locked
                 </h3>
                 <p className="text-[11px] font-semibold text-rose-600">
                   Admin PIN required before app can be deleted
                 </p>
               </div>
             </div>
-            <p className="mt-3 text-xs leading-relaxed text-slate-600">
-              Nothing can remove or disable <strong>Google 1</strong> until the exact Parent Admin
+            <p className="mt-3 text-xs leading-relaxed text-[#52357d]">
+              Nothing can remove or disable <strong>Control+</strong> until the exact Parent Admin
               PIN is entered. Failed attempts immediately alert the Parent App.
             </p>
             <form onSubmit={handleUninstallAttemptWithPin} className="mt-4 space-y-3">
