@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.GuardianChild.GoldenLuxe" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#FBBF24</item>
+        <item name="colorOnPrimary">#2C1804</item>
+        <item name="colorSecondary">#FB923C</item>
+        <item name="android:windowBackground">#7B540D</item>
+        <item name="android:statusBarColor">#7B540D</item>
+        <item name="android:navigationBarColor">#5A3B09</item>
+    </style>
+</resources>

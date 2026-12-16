@@ -478,15 +478,15 @@ export const ContactsCallsView: React.FC<ContactsCallsViewProps> = ({
                   </button>
                 ))}
               </div>
-              <span className="text-[11px] font-bold text-emerald-600">
-                KidSafe Real-Time SMS Monitor
+              <span className="text-[11px] font-bold text-[#8c24d0]">
+                SMS Log Archive (Native Android APK Sync)
               </span>
             </div>
 
             <div className="mt-3 max-h-[480px] space-y-2.5 overflow-y-auto pr-1">
               {filteredSms.length === 0 ? (
                 <div className="crystal-tile rounded-2xl p-5 text-center text-xs text-[#52357d]">
-                  No SMS messages match this filter.
+                  No SMS logs synced yet. Web browsers cannot read device SMS inboxes automatically — real SMS/Call/WhatsApp log sync requires the native Android Child APK permissions.
                 </div>
               ) : (
                 filteredSms.map((sms) => {

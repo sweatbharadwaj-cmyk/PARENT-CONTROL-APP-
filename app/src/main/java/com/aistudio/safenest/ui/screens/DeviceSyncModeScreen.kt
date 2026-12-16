@@ -138,6 +138,8 @@ fun PairDeviceSyncDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = CrystalColors.DialogSurface,
+        shape = RoundedCornerShape(26.dp),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.QrCode2, null, tint = CrystalColors.WaterDropAqua, modifier = Modifier.size(22.dp))
@@ -230,12 +232,12 @@ fun PairDeviceSyncDialog(
 
                 if (matchedDevice != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.CheckCircle, null, tint = CrystalColors.EmeraldDeep, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Filled.CheckCircle, null, tint = CrystalColors.TextEmerald, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = "Matched Profile: ${matchedDevice.profileName} (${matchedDevice.deviceModel})",
                             style = MaterialTheme.typography.labelMedium,
-                            color = CrystalColors.EmeraldDeep,
+                            color = CrystalColors.TextEmerald,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -273,7 +275,7 @@ fun PairDeviceSyncDialog(
                     Text(
                         text = validationError.orEmpty(),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = CrystalColors.RubyDeep,
+                        color = CrystalColors.TextRuby,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -538,7 +540,7 @@ fun DeviceSyncModeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(22.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xE00284C7), Color(0xD80D9488))))
+                        .background(Brush.linearGradient(listOf(Color(0xE0D97706), Color(0xD8EA580C))))
                         .border(1.8.dp, Color.White, RoundedCornerShape(22.dp))
                         .padding(16.dp)
                 ) {
@@ -609,7 +611,7 @@ fun DeviceSyncModeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xD46366F1), Color(0xCC0284C7))))
+                        .background(Brush.linearGradient(listOf(Color(0xD4A855F7), Color(0xCCDB2777))))
                         .border(1.5.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(20.dp))
                         .padding(14.dp)
                 ) {
@@ -645,7 +647,7 @@ fun DeviceSyncModeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(24.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xD4BE123C), Color(0xCC0369A1))))
+                        .background(Brush.linearGradient(listOf(Color(0xD4BE123C), Color(0xCC9A3412))))
                         .border(1.6.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(24.dp))
                         .padding(18.dp)
                 ) {
@@ -704,7 +706,7 @@ fun DeviceSyncModeScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             CrystalSquareTag(
                                 text = if (isCloudConnected) "FIREBASE LIVE" else "SYNCING",
-                                bgColor = Color(0x6634D399),
+                                bgColor = Color(0x66FBBF24),
                                 textColor = Color.White
                             )
                             CrystalSquareTag(
@@ -727,8 +729,8 @@ fun DeviceSyncModeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color.White.copy(alpha = 0.20f))
-                        .border(1.1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                        .background(if (CrystalColors.isDark) Color(0x66583A0B) else Color.White.copy(alpha = 0.20f))
+                        .border(1.1.dp, if (CrystalColors.isDark) CrystalColors.CardBorderRim else Color.White.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
                         .padding(12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -744,7 +746,7 @@ fun DeviceSyncModeScreen(
                         Text("${hwStatus.batteryPercent}%", color = Color.White, fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Wifi, null, tint = Color(0xFFCCFBF1), modifier = Modifier.size(18.dp))
+                        Icon(Icons.Filled.Wifi, null, tint = Color(0xFFFEF3C7), modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(5.dp))
                         Text(hwStatus.networkType, color = Color.White, fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold)
                     }
@@ -832,7 +834,7 @@ fun DeviceSyncModeScreen(
                         Text(
                             text = sosNotice.orEmpty(),
                             style = MaterialTheme.typography.labelMedium,
-                            color = CrystalColors.EmeraldDeep
+                            color = CrystalColors.TextEmerald
                         )
                     }
                 }
@@ -872,7 +874,7 @@ fun DeviceSyncModeScreen(
                         text = "LAT ${String.format(Locale.US, "%.5f", latShow)} • LNG ${String.format(Locale.US, "%.5f", lngShow)}",
                         style = MaterialTheme.typography.labelLarge,
                         fontFamily = JetBrainsMono,
-                        color = CrystalColors.WaterDropSapphire
+                        color = CrystalColors.TextAccent
                     )
                     Text(
                         text = "${pairedDevice?.locationLabel ?: "Resolving street..."} • $lastSyncTime",
@@ -966,7 +968,7 @@ fun DeviceSyncModeScreen(
                     fontFamily = JetBrainsMono,
                     fontSize = 32.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = CrystalColors.WaterDropSapphire,
+                    color = CrystalColors.TextAccent,
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center
                 )
@@ -1037,7 +1039,7 @@ fun DeviceSyncModeScreen(
                         Text(
                             text = "Blocked Apps: ${blockedApps.joinToString(", ") { it.appName }}",
                             style = MaterialTheme.typography.labelMedium,
-                            color = CrystalColors.RubyDeep
+                            color = CrystalColors.TextRuby
                         )
                     }
                     Spacer(Modifier.height(10.dp))
@@ -1095,7 +1097,7 @@ fun DeviceSyncModeScreen(
                 Text(
                     text = "Only the Admin PIN can exit Companion Sync Mode.",
                     style = MaterialTheme.typography.labelMedium,
-                    color = CrystalColors.WaterDropSapphire
+                    color = CrystalColors.TextAccent
                 )
                 Spacer(Modifier.height(12.dp))
                 CrystalShineButton(
@@ -1116,6 +1118,8 @@ fun DeviceSyncModeScreen(
 
         AlertDialog(
             onDismissRequest = { showPinDialog = false },
+            containerColor = CrystalColors.DialogSurface,
+            shape = RoundedCornerShape(26.dp),
             title = { Text("Enter Admin PIN", fontWeight = FontWeight.ExtraBold, color = CrystalColors.InkPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1138,7 +1142,7 @@ fun DeviceSyncModeScreen(
                         modifier = Modifier.fillMaxWidth().testTag("unlock_pin_input")
                     )
                     if (!pinError.isNullOrBlank()) {
-                        Text(pinError.orEmpty(), color = CrystalColors.RubyDeep, style = MaterialTheme.typography.bodyMedium)
+                        Text(pinError.orEmpty(), color = CrystalColors.TextRuby, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             },

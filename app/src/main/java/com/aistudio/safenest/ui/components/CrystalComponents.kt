@@ -42,6 +42,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
@@ -57,10 +58,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aistudio.safenest.ui.theme.CrystalColors
 import com.aistudio.safenest.ui.theme.JetBrainsMono
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
- * Ambient Liquid Waterdrop Backdrop with floating soft glacial light domes & refractive water rings
- * so every crystal-transparent glass card, pill, and button visibly refracts depth behind it.
+ * Ambient Backdrop with starlit emerald/golden glints & brushed-gold orbital arcs in Dark Luxe mode,
+ * or luminous floating waterdrop domes in Light Crystal mode.
  */
 @Composable
 fun WaterdropAmbientBackdrop(
@@ -68,35 +71,37 @@ fun WaterdropAmbientBackdrop(
     alertTint: Boolean = false
 ) {
     val theme = CrystalColors.activeTheme
+    val isDark = theme.isDarkTheme
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
         drawRect(
             brush = Brush.verticalGradient(
                 colors = if (alertTint) {
-                    listOf(Color(0xFFFFE4EC), theme.bgMid, theme.bgBot)
+                    if (isDark) listOf(Color(0xFF4C0D1D), theme.bgMid, theme.bgBot)
+                    else listOf(Color(0xFFFFE4EC), theme.bgMid, theme.bgBot)
                 } else {
                     listOf(theme.bgTop, theme.bgMid, theme.bgBot)
                 }
             )
         )
-        // Upper-left luminous primary waterdrop dome
+        // Upper-left luminous dome
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(theme.orb1, theme.ice.copy(alpha = 0.14f), Color.Transparent),
+                colors = listOf(theme.orb1, theme.ice.copy(alpha = if (isDark) 0.08f else 0.14f), Color.Transparent),
                 center = Offset(w * 0.14f, h * 0.08f),
                 radius = w * 0.68f
             )
         )
-        // Upper-right iridescent secondary dewdrop light pool
+        // Upper-right secondary light pool
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(theme.orb2, theme.orb2.copy(alpha = 0.12f), Color.Transparent),
+                colors = listOf(theme.orb2, theme.orb2.copy(alpha = 0.10f), Color.Transparent),
                 center = Offset(w * 0.90f, h * 0.22f),
                 radius = w * 0.58f
             )
         )
-        // Mid-left crystal prism droplet glow
+        // Mid-left prism glow
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(theme.orb3, Color.Transparent),
@@ -104,38 +109,89 @@ fun WaterdropAmbientBackdrop(
                 radius = w * 0.52f
             )
         )
-        // Bottom-right warm sunlit caustic refraction
+        // Bottom-right caustic refraction
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(theme.orb4, theme.orb4.copy(alpha = 0.12f), Color.Transparent),
+                colors = listOf(theme.orb4, theme.orb4.copy(alpha = 0.10f), Color.Transparent),
                 center = Offset(w * 0.84f, h * 0.86f),
                 radius = w * 0.65f
             )
         )
-        // Subtle floating specular water rings
-        drawCircle(
-            color = Color.White.copy(alpha = 0.42f),
-            radius = w * 0.24f,
-            center = Offset(w * 0.88f, h * 0.14f),
-            style = Stroke(width = 1.5.dp.toPx())
-        )
-        drawCircle(
-            color = Color.White.copy(alpha = 0.32f),
-            radius = w * 0.16f,
-            center = Offset(w * 0.10f, h * 0.72f),
-            style = Stroke(width = 1.2.dp.toPx())
-        )
+
+        if (isDark) {
+            // Subtle brushed-gold orbital arcs
+            drawCircle(
+                color = Color(0x36F3D47E),
+                radius = w * 0.28f,
+                center = Offset(w * 0.88f, h * 0.14f),
+                style = Stroke(width = 1.4.dp.toPx())
+            )
+            drawCircle(
+                color = Color(0x2AF3D47E),
+                radius = w * 0.20f,
+                center = Offset(w * 0.08f, h * 0.74f),
+                style = Stroke(width = 1.2.dp.toPx())
+            )
+            // Starlight dust glints & diamond sparkles
+            val stars = listOf(
+                Triple(0.08f, 0.12f, 2.2f),
+                Triple(0.24f, 0.05f, 1.5f),
+                Triple(0.45f, 0.14f, 1.9f),
+                Triple(0.68f, 0.07f, 2.4f),
+                Triple(0.86f, 0.18f, 1.8f),
+                Triple(0.16f, 0.34f, 1.6f),
+                Triple(0.58f, 0.39f, 2.1f),
+                Triple(0.91f, 0.44f, 2.6f),
+                Triple(0.09f, 0.62f, 2.0f),
+                Triple(0.36f, 0.68f, 1.5f),
+                Triple(0.75f, 0.64f, 2.2f),
+                Triple(0.22f, 0.88f, 2.4f),
+                Triple(0.61f, 0.91f, 1.7f),
+                Triple(0.89f, 0.82f, 2.0f)
+            )
+            stars.forEachIndexed { idx, (sx, sy, rDp) ->
+                val cx = w * sx
+                val cy = h * sy
+                drawCircle(
+                    color = if (idx % 2 == 0) Color(0xB8FFF8DC) else Color(0x88F3D47E),
+                    radius = rDp.dp.toPx(),
+                    center = Offset(cx, cy)
+                )
+                if (idx % 4 == 0) {
+                    val arm = (rDp * 3.4f).dp.toPx()
+                    val diamond = Path().apply {
+                        moveTo(cx, cy - arm)
+                        lineTo(cx + arm * 0.24f, cy - arm * 0.24f)
+                        lineTo(cx + arm, cy)
+                        lineTo(cx + arm * 0.24f, cy + arm * 0.24f)
+                        lineTo(cx, cy + arm)
+                        lineTo(cx - arm * 0.24f, cy + arm * 0.24f)
+                        lineTo(cx - arm, cy)
+                        lineTo(cx - arm * 0.24f, cy - arm * 0.24f)
+                        close()
+                    }
+                    drawPath(diamond, color = Color(0x88FFF6CF))
+                }
+            }
+        } else {
+            drawCircle(
+                color = Color.White.copy(alpha = 0.42f),
+                radius = w * 0.24f,
+                center = Offset(w * 0.88f, h * 0.14f),
+                style = Stroke(width = 1.5.dp.toPx())
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.32f),
+                radius = w * 0.16f,
+                center = Offset(w * 0.10f, h * 0.72f),
+                style = Stroke(width = 1.2.dp.toPx())
+            )
+        }
     }
 }
 
 /**
- * True Crystal-Clear Liquid Waterdrop Button (ZERO heavy solid flat blocks).
- * Renders like a real polished transparent water droplet with:
- * - Translucent frosted aqua/tinted liquid body (refractable glass alpha)
- * - Upper curved specular water meniscus arc + upper-left glistening pearl highlight dot
- * - Bottom internal caustic light bounce glow
- * - Luminous double-bevel waterdrop glass rim
- * - Springy water-bounce press physics
+ * Frosted Crystal / Obsidian Gold Liquid Pill Button.
  */
 @Composable
 fun CrystalShineButton(
@@ -150,6 +206,7 @@ fun CrystalShineButton(
     cornerRadius: Dp = 999.dp,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
 ) {
+    val isDark = CrystalColors.isDark
     val shape = RoundedCornerShape(cornerRadius)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -159,27 +216,62 @@ fun CrystalShineButton(
         label = "waterdropBtnScale"
     )
     val isNeutral = topColor == CrystalColors.QuartzBright || bottomColor == CrystalColors.QuartzDeep
+    val isExplicitWhite = topColor == Color.White
     val alphaFactor = if (enabled) 1f else 0.50f
 
-    // Transparent liquid waterdrop body colors (never heavy solid paint)
-    val liquidTop = remember(topColor, isNeutral) {
-        if (isNeutral) Color.White.copy(alpha = 0.68f)
-        else lerp(topColor, Color.White, 0.58f).copy(alpha = 0.44f)
+    val liquidTop = remember(topColor, isNeutral, isDark, isExplicitWhite) {
+        when {
+            isExplicitWhite -> Color.White.copy(alpha = 0.96f)
+            isDark && isNeutral -> Color(0xD8875E18)
+            isDark -> lerp(topColor, Color(0xFF6B4811), 0.32f).copy(alpha = 0.86f)
+            isNeutral -> Color.White.copy(alpha = 0.68f)
+            else -> lerp(topColor, Color.White, 0.58f).copy(alpha = 0.44f)
+        }
     }
-    val liquidMid = remember(topColor, bottomColor, isNeutral) {
-        if (isNeutral) Color(0xFFE6F4FE).copy(alpha = 0.46f)
-        else lerp(topColor, bottomColor, 0.42f).copy(alpha = 0.28f)
+    val liquidMid = remember(topColor, bottomColor, isNeutral, isDark, isExplicitWhite) {
+        when {
+            isExplicitWhite -> Color(0xFFFFF8EE).copy(alpha = 0.90f)
+            isDark && isNeutral -> Color(0xDE6E4A11)
+            isDark -> lerp(topColor, bottomColor, 0.48f).copy(alpha = 0.82f)
+            isNeutral -> Color(0xFFFFF1F8).copy(alpha = 0.46f)
+            else -> lerp(topColor, bottomColor, 0.42f).copy(alpha = 0.28f)
+        }
     }
-    val liquidBot = remember(bottomColor, isNeutral) {
-        if (isNeutral) Color(0xFFCDE9FC).copy(alpha = 0.52f)
-        else lerp(bottomColor, Color.White, 0.28f).copy(alpha = 0.42f)
+    val liquidBot = remember(bottomColor, isNeutral, isDark, isExplicitWhite) {
+        when {
+            isExplicitWhite -> bottomColor.copy(alpha = 0.88f)
+            isDark && isNeutral -> Color(0xE857390B)
+            isDark -> lerp(bottomColor, Color(0xFF4D320A), 0.42f).copy(alpha = 0.90f)
+            isNeutral -> Color(0xFFFCE7F3).copy(alpha = 0.52f)
+            else -> lerp(bottomColor, Color.White, 0.28f).copy(alpha = 0.42f)
+        }
     }
 
-    val resolvedInk = contentColor ?: if (isNeutral) {
-        CrystalColors.InkSecondary
+    val resolvedInk = when {
+        isExplicitWhite -> CrystalColors.HeroWhiteBtnInk
+        isDark && isNeutral -> Color(0xFFF1F5F9)
+        isDark -> Color.White
+        contentColor != null -> contentColor
+        isNeutral -> CrystalColors.InkSecondary
+        else -> lerp(bottomColor, CrystalColors.InkPrimary, 0.48f)
+    }
+
+    val rimBrush = if (isDark && !isExplicitWhite) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color(0xD9F3D47E),
+                topColor.copy(alpha = 0.55f),
+                Color(0x99D8B25D)
+            )
+        )
     } else {
-        // Crisp deep readable water-ink harmonized with button tint
-        lerp(bottomColor, CrystalColors.InkPrimary, 0.48f)
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.96f),
+                topColor.copy(alpha = if (isNeutral) 0.32f else 0.48f),
+                Color.White.copy(alpha = 0.84f)
+            )
+        )
     }
 
     Box(
@@ -189,7 +281,7 @@ fun CrystalShineButton(
             .shadow(
                 elevation = if (!enabled) 1.dp else if (isPressed) 3.dp else 10.dp,
                 shape = shape,
-                ambientColor = bottomColor.copy(alpha = 0.22f),
+                ambientColor = if (isDark) Color(0x44000000) else bottomColor.copy(alpha = 0.22f),
                 spotColor = topColor.copy(alpha = 0.26f)
             )
             .clip(shape)
@@ -205,12 +297,11 @@ fun CrystalShineButton(
             .drawWithContent {
                 val inset = 2.dp.toPx()
                 val cr = (minOf(size.height / 2f, cornerRadius.toPx()) - inset).coerceAtLeast(4f)
-                // Glossy curved waterdrop top meniscus reflection
                 drawRoundRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = 0.82f),
-                            Color.White.copy(alpha = 0.26f),
+                            Color.White.copy(alpha = if (isDark && !isExplicitWhite) 0.28f else 0.82f),
+                            Color.White.copy(alpha = if (isDark && !isExplicitWhite) 0.08f else 0.26f),
                             Color.Transparent
                         ),
                         startY = inset,
@@ -220,18 +311,16 @@ fun CrystalShineButton(
                     size = Size((size.width - inset * 3f).coerceAtLeast(0f), size.height * 0.48f),
                     cornerRadius = CornerRadius(cr, cr)
                 )
-                // Tiny crisp waterdrop specular pinpoint gleam (upper-left)
                 drawOval(
-                    color = Color.White.copy(alpha = 0.90f),
+                    color = Color.White.copy(alpha = if (isDark && !isExplicitWhite) 0.48f else 0.90f),
                     topLeft = Offset(size.width * 0.08f, size.height * 0.14f),
                     size = Size(size.height * 0.22f, size.height * 0.11f)
                 )
-                // Bottom internal caustic refraction glow (signature liquid-drop polish)
                 drawRoundRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            Color.White.copy(alpha = 0.46f)
+                            Color.White.copy(alpha = if (isDark && !isExplicitWhite) 0.14f else 0.46f)
                         ),
                         startY = size.height * 0.68f,
                         endY = size.height - inset
@@ -242,17 +331,7 @@ fun CrystalShineButton(
                 )
                 drawContent()
             }
-            .border(
-                width = 1.4.dp,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.96f),
-                        topColor.copy(alpha = if (isNeutral) 0.32f else 0.48f),
-                        Color.White.copy(alpha = 0.84f)
-                    )
-                ),
-                shape = shape
-            )
+            .border(width = 1.4.dp, brush = rimBrush, shape = shape)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -289,8 +368,7 @@ fun CrystalShineButton(
 }
 
 /**
- * Primary Liquid Crystal Waterdrop Action Pill CTA.
- * Luminous translucent aqua-sapphire crystal drop with shimmering top meniscus & bright white ink.
+ * Primary Liquid Action Pill CTA (Glossy Olive-Gold Pill in Emerald Jewel, Luminous Gold in Golden Luxe, Crystal Drop in Light Themes).
  */
 @Composable
 fun RainbowCrystalButton(
@@ -302,6 +380,10 @@ fun RainbowCrystalButton(
     cornerRadius: Dp = 999.dp,
     contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 13.dp)
 ) {
+    val isDark = CrystalColors.isDark
+    val ctaColors = CrystalColors.activeTheme.ctaGradient
+    val avgLum = ctaColors.map { it.luminance() }.average()
+    val ctaInk = if (avgLum > 0.52) CrystalColors.HeroWhiteBtnInk else Color.White
     val shape = RoundedCornerShape(cornerRadius)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -322,19 +404,16 @@ fun RainbowCrystalButton(
             )
             .clip(shape)
             .background(
-                Brush.linearGradient(
-                    colors = CrystalColors.activeTheme.ctaGradient
-                )
+                Brush.verticalGradient(colors = ctaColors)
             )
             .drawWithContent {
                 val inset = 2.dp.toPx()
                 val cr = (minOf(size.height / 2f, cornerRadius.toPx()) - inset).coerceAtLeast(4f)
-                // Liquid glass meniscus reflection arc
                 drawRoundRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = 0.68f),
-                            Color.White.copy(alpha = 0.16f),
+                            Color.White.copy(alpha = 0.56f),
+                            Color.White.copy(alpha = 0.14f),
                             Color.Transparent
                         ),
                         startY = inset,
@@ -344,16 +423,14 @@ fun RainbowCrystalButton(
                     size = Size((size.width - inset * 3f).coerceAtLeast(0f), size.height * 0.48f),
                     cornerRadius = CornerRadius(cr, cr)
                 )
-                // Upper-left glistening waterdrop specular oval
                 drawOval(
-                    color = Color.White.copy(alpha = 0.85f),
+                    color = Color.White.copy(alpha = 0.78f),
                     topLeft = Offset(size.width * 0.07f, size.height * 0.14f),
                     size = Size(size.height * 0.24f, size.height * 0.11f)
                 )
-                // Bottom aqua caustic bounce
                 drawRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, Color(0x55CCFBF1)),
+                        colors = listOf(Color.Transparent, Color(0x44FEF3C7)),
                         startY = size.height * 0.72f,
                         endY = size.height
                     )
@@ -363,11 +440,8 @@ fun RainbowCrystalButton(
             .border(
                 width = 1.6.dp,
                 brush = Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.96f),
-                        Color(0x88BAE6FD),
-                        Color.White.copy(alpha = 0.78f)
-                    )
+                    if (isDark) CrystalColors.GoldRimList
+                    else listOf(Color.White.copy(alpha = 0.96f), Color(0x88F9A8D4), Color.White.copy(alpha = 0.78f))
                 ),
                 shape = shape
             )
@@ -386,12 +460,12 @@ fun RainbowCrystalButton(
             horizontalArrangement = Arrangement.Center
         ) {
             if (icon != null) {
-                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
+                Icon(icon, contentDescription = null, tint = ctaInk, modifier = Modifier.size(19.dp))
                 Spacer(Modifier.width(8.dp))
             }
             Text(
                 text = text,
-                color = Color.White,
+                color = ctaInk,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
@@ -402,8 +476,7 @@ fun RainbowCrystalButton(
 }
 
 /**
- * 360-Degree Transparent Spherical Waterdrop Button.
- * Looks like an actual clear crystalline water droplet with specular dome, gleam dot, and caustic bottom.
+ * 360-Degree Gold-Bezeled Obsidian Orb (Dark Luxe) / Spherical Waterdrop Button (Light Crystal).
  */
 @Composable
 fun CrystalCircleButton(
@@ -416,6 +489,7 @@ fun CrystalCircleButton(
     badgeCount: Int = 0,
     content: @Composable () -> Unit
 ) {
+    val isDark = CrystalColors.isDark
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -437,27 +511,37 @@ fun CrystalCircleButton(
                 .shadow(
                     elevation = if (isPressed) 3.dp else 10.dp,
                     shape = CircleShape,
-                    ambientColor = bottomColor.copy(alpha = 0.28f),
+                    ambientColor = if (isDark) Color(0x66000000) else bottomColor.copy(alpha = 0.28f),
                     spotColor = topColor.copy(alpha = 0.34f)
                 )
                 .clip(CircleShape)
                 .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.72f),
-                            topColor.copy(alpha = 0.32f),
-                            bottomColor.copy(alpha = 0.56f)
-                        ),
-                        center = Offset(28f, 20f)
-                    )
+                    if (isDark) {
+                        Brush.radialGradient(
+                            colors = listOf(
+                                lerp(topColor, Color(0xFF7B5416), 0.45f),
+                                Color(0xEA63420D),
+                                Color(0xFA52360A)
+                            ),
+                            center = Offset(24f, 18f)
+                        )
+                    } else {
+                        Brush.radialGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.72f),
+                                topColor.copy(alpha = 0.32f),
+                                bottomColor.copy(alpha = 0.56f)
+                            ),
+                            center = Offset(28f, 20f)
+                        )
+                    }
                 )
                 .drawWithContent {
-                    // Spherical waterdrop meniscus dome
                     drawOval(
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.88f),
-                                Color.White.copy(alpha = 0.22f),
+                                Color.White.copy(alpha = if (isDark) 0.34f else 0.88f),
+                                Color.White.copy(alpha = if (isDark) 0.08f else 0.22f),
                                 Color.Transparent
                             ),
                             startY = this.size.height * 0.04f,
@@ -466,16 +550,17 @@ fun CrystalCircleButton(
                         topLeft = Offset(this.size.width * 0.14f, this.size.height * 0.05f),
                         size = Size(this.size.width * 0.72f, this.size.height * 0.42f)
                     )
-                    // Specular pearl pinpoint
                     drawCircle(
-                        color = Color.White.copy(alpha = 0.95f),
+                        color = Color.White.copy(alpha = if (isDark) 0.55f else 0.95f),
                         radius = this.size.minDimension * 0.075f,
                         center = Offset(this.size.width * 0.28f, this.size.height * 0.24f)
                     )
-                    // Bottom water caustic refraction glow
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color.White.copy(alpha = 0.62f), Color.Transparent),
+                            colors = listOf(
+                                (if (isDark) Color(0x44F3D47E) else Color.White.copy(alpha = 0.62f)),
+                                Color.Transparent
+                            ),
                             center = Offset(this.size.width * 0.54f, this.size.height * 0.90f),
                             radius = this.size.minDimension * 0.46f
                         )
@@ -483,14 +568,18 @@ fun CrystalCircleButton(
                     drawContent()
                 }
                 .border(
-                    width = 1.6.dp,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.98f),
-                            topColor.copy(alpha = 0.45f),
-                            Color.White.copy(alpha = 0.86f)
+                    width = if (isDark) 1.8.dp else 1.6.dp,
+                    brush = if (isDark) {
+                        Brush.sweepGradient(CrystalColors.GoldRimList)
+                    } else {
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.98f),
+                                topColor.copy(alpha = 0.45f),
+                                Color.White.copy(alpha = 0.86f)
+                            )
                         )
-                    ),
+                    },
                     shape = CircleShape
                 )
                 .clickable(
@@ -532,7 +621,7 @@ fun CrystalCircleButton(
 }
 
 /**
- * 360-Degree Polished Liquid Waterdrop Avatar / Icon Sphere.
+ * 360-Degree Brushed-Gold Bezeled Medallion Avatar / Icon Sphere.
  */
 @Composable
 fun CrystalCircleThumbnail(
@@ -543,33 +632,42 @@ fun CrystalCircleThumbnail(
     size: Dp = 46.dp,
     icon: ImageVector? = null
 ) {
+    val isDark = CrystalColors.isDark
     val isLight = topColor.luminance() > 0.72f
-    val fgColor = if (isLight) CrystalColors.InkPrimary else Color.White
+    val fgColor = if (isLight && !isDark) Color(0xFF2D123D) else Color.White
     Box(
         modifier = modifier
             .size(size)
             .shadow(
                 elevation = 9.dp,
                 shape = CircleShape,
-                ambientColor = bottomColor.copy(alpha = 0.28f),
+                ambientColor = if (isDark) Color(0x554A2C06) else bottomColor.copy(alpha = 0.28f),
                 spotColor = topColor.copy(alpha = 0.32f)
             )
             .clip(CircleShape)
             .background(
                 Brush.linearGradient(
-                    colors = listOf(
-                        lerp(topColor, Color.White, 0.26f).copy(alpha = 0.78f),
-                        topColor.copy(alpha = 0.68f),
-                        bottomColor.copy(alpha = 0.82f)
-                    )
+                    colors = if (isDark) {
+                        listOf(
+                            lerp(topColor, Color(0xFF7B5416), 0.28f),
+                            lerp(topColor, bottomColor, 0.55f),
+                            lerp(bottomColor, Color(0xFF4D320A), 0.35f)
+                        )
+                    } else {
+                        listOf(
+                            lerp(topColor, Color.White, 0.26f).copy(alpha = 0.78f),
+                            topColor.copy(alpha = 0.68f),
+                            bottomColor.copy(alpha = 0.82f)
+                        )
+                    }
                 )
             )
             .drawWithContent {
                 drawOval(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = 0.78f),
-                            Color.White.copy(alpha = 0.16f),
+                            Color.White.copy(alpha = if (isDark) 0.42f else 0.78f),
+                            Color.White.copy(alpha = 0.12f),
                             Color.Transparent
                         ),
                         startY = this.size.height * 0.04f,
@@ -579,13 +677,16 @@ fun CrystalCircleThumbnail(
                     size = Size(this.size.width * 0.72f, this.size.height * 0.40f)
                 )
                 drawCircle(
-                    color = Color.White.copy(alpha = 0.90f),
+                    color = Color.White.copy(alpha = if (isDark) 0.68f else 0.90f),
                     radius = this.size.minDimension * 0.065f,
                     center = Offset(this.size.width * 0.28f, this.size.height * 0.24f)
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.48f), Color.Transparent),
+                        colors = listOf(
+                            (if (isDark) Color(0x55F3D47E) else Color.White.copy(alpha = 0.48f)),
+                            Color.Transparent
+                        ),
                         center = Offset(this.size.width * 0.50f, this.size.height * 0.90f),
                         radius = this.size.minDimension * 0.44f
                     )
@@ -593,10 +694,14 @@ fun CrystalCircleThumbnail(
                 drawContent()
             }
             .border(
-                width = 1.6.dp,
-                brush = Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.96f), topColor.copy(alpha = 0.36f), Color.White.copy(alpha = 0.80f))
-                ),
+                width = if (isDark) 2.dp else 1.6.dp,
+                brush = if (isDark) {
+                    Brush.sweepGradient(CrystalColors.GoldRimList)
+                } else {
+                    Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.96f), topColor.copy(alpha = 0.36f), Color.White.copy(alpha = 0.80f))
+                    )
+                },
                 shape = CircleShape
             ),
         contentAlignment = Alignment.Center
@@ -620,9 +725,9 @@ fun CrystalCircleThumbnail(
 }
 
 /**
- * Translucent Crystal Waterdrop Glass Card.
- * Replaces heavy solid white cards with authentic frosted crystal transparency, specular top light edge,
- * and delicate refractive water-glass rim.
+ * Translucent Frosted Glass Card:
+ * Deep obsidian-emerald frosted glass with brushed gold rim in Dark Luxe mode,
+ * or glacial waterdrop glass in Light Crystal mode.
  */
 @Composable
 fun CrystalCard(
@@ -631,43 +736,53 @@ fun CrystalCard(
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val isDark = CrystalColors.isDark
     val shape = RoundedCornerShape(cornerRadius)
     Column(
         modifier = modifier
             .fillMaxWidth()
             .shadow(
-                elevation = 10.dp,
+                elevation = 12.dp,
                 shape = shape,
-                ambientColor = CrystalColors.WaterDropAqua.copy(alpha = 0.14f),
-                spotColor = CrystalColors.WaterDropCyan.copy(alpha = 0.16f)
+                ambientColor = if (isDark) Color(0x66000000) else CrystalColors.WaterDropAqua.copy(alpha = 0.14f),
+                spotColor = if (isDark) Color(0x44000000) else CrystalColors.WaterDropCyan.copy(alpha = 0.16f)
             )
             .clip(shape)
             .background(
                 Brush.linearGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.68f),
-                        Color(0xFFECF9FF).copy(alpha = 0.52f),
-                        Color(0xFFE0F4FF).copy(alpha = 0.42f)
-                    )
+                    colors = if (isDark) {
+                        listOf(
+                            Color(0xD8875E18),
+                            Color(0xD46E4A11),
+                            Color(0xDC57390B)
+                        )
+                    } else {
+                        listOf(
+                            Color.White.copy(alpha = 0.72f),
+                            Color(0xFFFFF5FA).copy(alpha = 0.56f),
+                            Color(0xFFFFEDF7).copy(alpha = 0.46f)
+                        )
+                    }
                 )
             )
             .drawWithContent {
-                // Curved crystal glass meniscus sheen along upper edge
                 drawRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = 0.62f),
-                            Color.White.copy(alpha = 0.12f),
+                            Color.White.copy(alpha = if (isDark) 0.14f else 0.62f),
+                            Color.White.copy(alpha = if (isDark) 0.03f else 0.12f),
                             Color.Transparent
                         ),
                         startY = 0f,
                         endY = size.height * 0.28f
                     )
                 )
-                // Delicate bottom water refraction highlight
                 drawRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.30f)),
+                        colors = listOf(
+                            Color.Transparent,
+                            (if (isDark) Color(0x26F3D47E) else Color.White.copy(alpha = 0.30f))
+                        ),
                         startY = size.height * 0.84f,
                         endY = size.height
                     )
@@ -677,12 +792,21 @@ fun CrystalCard(
             .border(
                 width = 1.4.dp,
                 brush = Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.96f),
-                        CrystalColors.WaterDropIce.copy(alpha = 0.55f),
-                        Color.White.copy(alpha = 0.84f),
-                        CrystalColors.WaterDropCyan.copy(alpha = 0.36f)
-                    )
+                    if (isDark) {
+                        listOf(
+                            Color(0xAAFFF4D2),
+                            Color(0x66D8B25D),
+                            Color(0x99F3D47E),
+                            Color(0x44D8B25D)
+                        )
+                    } else {
+                        listOf(
+                            Color.White.copy(alpha = 0.96f),
+                            CrystalColors.WaterDropIce.copy(alpha = 0.55f),
+                            Color.White.copy(alpha = 0.84f),
+                            CrystalColors.WaterDropCyan.copy(alpha = 0.36f)
+                        )
+                    }
                 ),
                 shape = shape
             )
@@ -692,9 +816,7 @@ fun CrystalCard(
 }
 
 /**
- * Luminous Liquid Waterdrop Glass Hero Card.
- * Translucent crystalline sapphire-aqua water dome with specular arcs, droplet highlights,
- * and floating glass depth (replaces the heavy solid red/orange/magenta hero).
+ * Luminous Hero Card with brushed gold bevel in Dark Luxe mode or liquid waterdrop glass in Light Crystal mode.
  */
 @Composable
 fun CrystalHeroCard(
@@ -702,6 +824,7 @@ fun CrystalHeroCard(
     cornerRadius: Dp = 28.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val isDark = CrystalColors.isDark
     val shape = RoundedCornerShape(cornerRadius)
     Column(
         modifier = modifier
@@ -709,8 +832,8 @@ fun CrystalHeroCard(
             .shadow(
                 elevation = 16.dp,
                 shape = shape,
-                ambientColor = CrystalColors.WaterDropAqua.copy(alpha = 0.32f),
-                spotColor = CrystalColors.WaterDropSapphire.copy(alpha = 0.36f)
+                ambientColor = if (isDark) Color(0x88000000) else CrystalColors.WaterDropAqua.copy(alpha = 0.32f),
+                spotColor = if (isDark) Color(0x55D8B25D) else CrystalColors.WaterDropSapphire.copy(alpha = 0.36f)
             )
             .clip(shape)
             .background(
@@ -719,33 +842,30 @@ fun CrystalHeroCard(
                 )
             )
             .drawWithContent {
-                // Upper-right luminous lavender-aqua water caustic bloom
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0x6CE9D5FF),
-                            Color(0x2A67E8F9),
-                            Color.Transparent
-                        ),
+                        colors = if (isDark) {
+                            listOf(Color(0x3CF3D47E), Color(0x24FB923C), Color.Transparent)
+                        } else {
+                            listOf(Color(0x6CE9D5FF), Color(0x2AF9A8D4), Color.Transparent)
+                        },
                         center = Offset(size.width * 0.88f, size.height * 0.10f),
                         radius = size.width * 0.62f
                     )
                 )
-                // Lower-left crystalline mint-emerald refraction
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0x52A7F3D0),
+                            Color(if (isDark) 0x33FBBF24 else 0x52FDE68A),
                             Color.Transparent
                         ),
                         center = Offset(size.width * 0.10f, size.height * 0.94f),
                         radius = size.width * 0.52f
                     )
                 )
-                // Curved mirror-water top meniscus gloss
                 drawRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.36f), Color.Transparent),
+                        colors = listOf(Color.White.copy(alpha = if (isDark) 0.18f else 0.36f), Color.Transparent),
                         startY = 0f,
                         endY = size.height * 0.32f
                     )
@@ -755,11 +875,19 @@ fun CrystalHeroCard(
             .border(
                 width = 1.6.dp,
                 brush = Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.94f),
-                        Color(0x99BAE6FD),
-                        Color.White.copy(alpha = 0.68f)
-                    )
+                    if (isDark) {
+                        listOf(
+                            Color(0xE6FFF4D2),
+                            Color(0x99D8B25D),
+                            Color(0xCCF3D47E)
+                        )
+                    } else {
+                        listOf(
+                            Color.White.copy(alpha = 0.94f),
+                            Color(0x99F9A8D4),
+                            Color.White.copy(alpha = 0.68f)
+                        )
+                    }
                 ),
                 shape = shape
             )
@@ -769,7 +897,7 @@ fun CrystalHeroCard(
 }
 
 /**
- * Polished Translucent Waterdrop Pill Badge (true liquid glass pill with meniscus gleam).
+ * Polished Tag Badge with automatic contrast lifting when dark luxe themes are active.
  */
 @Composable
 fun CrystalSquareTag(
@@ -778,23 +906,35 @@ fun CrystalSquareTag(
     textColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val isDark = CrystalColors.isDark
+    val resolvedBgTop = if (isDark) {
+        lerp(bgColor, Color(0xFF68460F), 0.48f).copy(alpha = 0.86f)
+    } else {
+        lerp(bgColor, Color.White, 0.35f).copy(alpha = (bgColor.alpha + 0.18f).coerceAtMost(0.76f))
+    }
+    val resolvedBgBot = if (isDark) {
+        lerp(bgColor, Color(0xFF4A3008), 0.56f).copy(alpha = 0.92f)
+    } else {
+        bgColor.copy(alpha = bgColor.alpha.coerceIn(0.22f, 0.52f))
+    }
+    val resolvedText = if (isDark && textColor.luminance() < 0.42f) {
+        lerp(textColor, Color.White, 0.74f)
+    } else {
+        textColor
+    }
+
     val shape = CircleShape
     Box(
         modifier = modifier
-            .shadow(3.dp, shape, ambientColor = textColor.copy(alpha = 0.16f))
+            .shadow(3.dp, shape, ambientColor = resolvedText.copy(alpha = 0.16f))
             .clip(shape)
             .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        lerp(bgColor, Color.White, 0.35f).copy(alpha = (bgColor.alpha + 0.18f).coerceAtMost(0.76f)),
-                        bgColor.copy(alpha = bgColor.alpha.coerceIn(0.22f, 0.52f))
-                    )
-                )
+                Brush.verticalGradient(colors = listOf(resolvedBgTop, resolvedBgBot))
             )
             .drawWithContent {
                 drawRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.64f), Color.Transparent),
+                        colors = listOf(Color.White.copy(alpha = if (isDark) 0.16f else 0.64f), Color.Transparent),
                         startY = 0f,
                         endY = size.height * 0.54f
                     )
@@ -804,7 +944,8 @@ fun CrystalSquareTag(
             .border(
                 width = 1.1.dp,
                 brush = Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.92f), textColor.copy(alpha = 0.34f))
+                    if (isDark) listOf(Color(0x99F3D47E), resolvedText.copy(alpha = 0.34f))
+                    else listOf(Color.White.copy(alpha = 0.92f), resolvedText.copy(alpha = 0.34f))
                 ),
                 shape = shape
             )
@@ -813,7 +954,7 @@ fun CrystalSquareTag(
     ) {
         Text(
             text = text,
-            color = textColor,
+            color = resolvedText,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.ExtraBold,
             maxLines = 1,
@@ -823,7 +964,7 @@ fun CrystalSquareTag(
 }
 
 /**
- * Interactive Translucent Waterdrop Filter / Mode Pill with optional icon and active glass gleam.
+ * Interactive Filter / Mode Pill with glossy Olive-Lime active pill in Dark Luxe mode.
  */
 @Composable
 fun WaterdropPill(
@@ -834,6 +975,7 @@ fun WaterdropPill(
     icon: ImageVector? = null,
     accentColor: Color = CrystalColors.WaterDropAqua
 ) {
+    val isDark = CrystalColors.isDark
     val shape = CircleShape
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -842,7 +984,12 @@ fun WaterdropPill(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "waterdropPillScale"
     )
-    val ink = if (selected) lerp(accentColor, CrystalColors.InkPrimary, 0.42f) else CrystalColors.InkSecondary
+    val ink = when {
+        isDark && selected -> Color.White
+        isDark -> Color(0xFFF6E2B3)
+        selected -> lerp(accentColor, Color(0xFF2D123D), 0.42f)
+        else -> CrystalColors.InkSecondary
+    }
     Box(
         modifier = modifier
             .scale(scale)
@@ -855,24 +1002,42 @@ fun WaterdropPill(
             .clip(shape)
             .background(
                 Brush.verticalGradient(
-                    colors = if (selected) {
-                        listOf(
-                            Color.White.copy(alpha = 0.72f),
-                            accentColor.copy(alpha = 0.30f),
-                            accentColor.copy(alpha = 0.42f)
-                        )
+                    colors = if (isDark) {
+                        if (selected) {
+                            listOf(
+                                lerp(accentColor, Color(0xFFE69D18), 0.35f).copy(alpha = 0.94f),
+                                lerp(accentColor, Color(0xFFC67C0C), 0.50f).copy(alpha = 0.96f),
+                                lerp(accentColor, Color(0xFF9A5B06), 0.55f).copy(alpha = 0.96f)
+                            )
+                        } else {
+                            listOf(
+                                Color(0xC8755013),
+                                Color(0xD857390B)
+                            )
+                        }
                     } else {
-                        listOf(
-                            Color.White.copy(alpha = 0.62f),
-                            Color(0xFFE0F2FE).copy(alpha = 0.34f)
-                        )
+                        if (selected) {
+                            listOf(
+                                Color.White.copy(alpha = 0.72f),
+                                accentColor.copy(alpha = 0.30f),
+                                accentColor.copy(alpha = 0.42f)
+                            )
+                        } else {
+                            listOf(
+                                Color.White.copy(alpha = 0.62f),
+                                Color(0xFFFCE7F3).copy(alpha = 0.34f)
+                            )
+                        }
                     }
                 )
             )
             .drawWithContent {
                 drawRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.78f), Color.Transparent),
+                        colors = listOf(
+                            Color.White.copy(alpha = if (isDark) 0.22f else 0.78f),
+                            Color.Transparent
+                        ),
                         startY = 0f,
                         endY = size.height * 0.52f
                     )
@@ -882,10 +1047,17 @@ fun WaterdropPill(
             .border(
                 width = if (selected) 1.5.dp else 1.1.dp,
                 brush = Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.96f),
-                        if (selected) accentColor.copy(alpha = 0.62f) else Color.White.copy(alpha = 0.55f)
-                    )
+                    if (isDark) {
+                        listOf(
+                            if (selected) Color(0xE6FFF4D2) else Color(0x70D8B25D),
+                            if (selected) accentColor.copy(alpha = 0.72f) else Color(0x36D8B25D)
+                        )
+                    } else {
+                        listOf(
+                            Color.White.copy(alpha = 0.96f),
+                            if (selected) accentColor.copy(alpha = 0.62f) else Color.White.copy(alpha = 0.55f)
+                        )
+                    }
                 ),
                 shape = shape
             )
@@ -916,7 +1088,7 @@ fun WaterdropPill(
 }
 
 /**
- * Smooth Circular Liquid Waterdrop Telemetry Gauge.
+ * 4-Gauge Dark-Radial Cockpit Telemetry Dial (with radial well & perimeter ticks in Dark Luxe mode).
  */
 @Composable
 fun CrystalCircularGauge(
@@ -928,14 +1100,55 @@ fun CrystalCircularGauge(
     textColor: Color = Color.White,
     size: Dp = 74.dp
 ) {
+    val isDark = CrystalColors.isDark
     val clamped = progress.coerceIn(0f, 1f)
     Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = this.size.width
+            val h = this.size.height
+            val cx = w / 2f
+            val cy = h / 2f
             val stroke = 7.dp.toPx()
             val inset = stroke / 2f
-            val arcSize = Size(this.size.width - stroke, this.size.height - stroke)
+            val arcSize = Size(w - stroke, h - stroke)
+
+            if (isDark) {
+                // Burnished bronze radial cockpit dial well
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xFF684514), Color(0xFF462C0B), Color(0xFF2F1D06)),
+                        center = Offset(cx, cy),
+                        radius = w * 0.5f
+                    )
+                )
+                // Brushed-gold outer cockpit hairline
+                drawCircle(
+                    color = Color(0x99FDE68A),
+                    radius = (w / 2f) - 1.dp.toPx(),
+                    center = Offset(cx, cy),
+                    style = Stroke(width = 1.2.dp.toPx())
+                )
+                // 12 radial instrument ticks
+                val outerR = (w / 2f) - stroke - 1.5.dp.toPx()
+                val innerR = outerR - 3.5.dp.toPx()
+                for (i in 0 until 12) {
+                    val deg = i * 30.0
+                    val rad = Math.toRadians(deg)
+                    val x1 = cx + (cos(rad) * innerR).toFloat()
+                    val y1 = cy + (sin(rad) * innerR).toFloat()
+                    val x2 = cx + (cos(rad) * outerR).toFloat()
+                    val y2 = cy + (sin(rad) * outerR).toFloat()
+                    drawLine(
+                        color = Color(0x55FFF4D2),
+                        start = Offset(x1, y1),
+                        end = Offset(x2, y2),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                }
+            }
+
             drawArc(
-                color = trackColor,
+                color = if (isDark) Color.White.copy(alpha = 0.16f) else trackColor,
                 startAngle = -90f,
                 sweepAngle = 360f,
                 useCenter = false,
@@ -945,7 +1158,8 @@ fun CrystalCircularGauge(
             )
             drawArc(
                 brush = Brush.sweepGradient(
-                    colors = listOf(Color.White, ringColor, Color(0xFF34D399), Color.White)
+                    colors = if (isDark) listOf(Color(0xFFF3D47E), ringColor, Color(0xFFFB923C), Color(0xFFF3D47E))
+                    else listOf(Color.White, ringColor, Color(0xFFFB923C), Color.White)
                 ),
                 startAngle = -90f,
                 sweepAngle = 360f * clamped,
@@ -971,3 +1185,4 @@ fun CrystalCircularGauge(
         }
     }
 }
+

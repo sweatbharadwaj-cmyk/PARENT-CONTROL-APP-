@@ -1,18 +1,14 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Camera,
   Columns2,
   Download,
   Lock,
   Maximize2,
-  Mic,
-  MicOff,
   MonitorPlay,
   MonitorStop,
-  ScreenShare,
   Trash2,
   Unlock,
-  Video,
   X,
 } from 'lucide-react';
 import type { FleetDevice, ParentCommandType, SnapshotEntry } from '../shared/types';
@@ -30,18 +26,6 @@ interface QuadScreenCastViewProps {
   onDeleteSnapshot: (snapshotId: string) => Promise<unknown>;
 }
 
-function captureVideoFrame(video: HTMLVideoElement, maxWidth = 720): string {
-  const vw = video.videoWidth || 480;
-  const vh = video.videoHeight || 640;
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.min(maxWidth, vw);
-  canvas.height = Math.round(canvas.width * (vh / Math.max(1, vw)));
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return '';
-  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL('image/png');
-}
-
 export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
   devices,
   quadSlots,
@@ -56,26 +40,13 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
 }) => {
   const [layoutMode, setLayoutMode] = useState<'quad' | 'single'>('single');
   const [lightboxSnap, setLightboxSnap] = useState<SnapshotEntry | null>(null);
-  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [streamNotice, setStreamNotice] = useState<string>('');
   const [liveTick, setLiveTick] = useState(() => Date.now());
-  const localVideoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     const t = window.setInterval(() => setLiveTick(Date.now()), 1000);
     return () => window.clearInterval(t);
   }, []);
-
-  useEffect(() => {
-    if (localVideoRef.current) {
-      localVideoRef.current.srcObject = localStream;
-    }
-    return () => {
-      if (localStream) {
-        localStream.getTracks().forEach((tr) => tr.stop());
-      }
-    };
-  }, [localStream]);
 
   const deviceMap = useMemo(() => {
     const map = new Map<string, FleetDevice>();
@@ -104,70 +75,20 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
     await onUpdateQuadSlots(next);
   };
 
-  const handleCaptureSnap = async (device: FleetDevice, mode: 'screen' | 'frontcam' = 'screen') => {
+  const handleCaptureSnap = async (device: FleetDevice) => {
     setStreamNotice('');
-    if (mode === 'frontcam') {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        setStreamNotice('Camera capture is not supported in this browser.');
-        return;
-      }
-      try {
-        const camStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'user' },
-          audio: false,
-        });
-        const video = document.createElement('video');
-        video.srcObject = camStream;
-        video.muted = true;
-        await video.play();
-        await new Promise((res) => window.setTimeout(res, 250));
-        const dataUrl = captureVideoFrame(video, 640);
-        camStream.getTracks().forEach((tr) => tr.stop());
-        if (dataUrl) {
-          await onSendCommand(device.id, 'CAPTURE_FRONT_CAM');
-          await onSaveSnapshot(device.id, dataUrl);
-        }
-      } catch {
-        setStreamNotice('Camera access denied or unavailable in this browser.');
-      }
-      return;
-    }
+    const liveFrame = mirrorFrames[device.id];
+    const hasFreshFrame = Boolean(liveFrame?.frameUrl && liveTick - liveFrame.timestamp < 60_000);
 
-    const liveFrameUrl = mirrorFrames[device.id]?.frameUrl;
-    const localVideoUrl =
-      localStream && localVideoRef.current && localVideoRef.current.videoWidth > 0
-        ? captureVideoFrame(localVideoRef.current, 720)
-        : '';
-    const dataUrl = localVideoUrl || liveFrameUrl;
-
-    if (!dataUrl) {
+    if (!hasFreshFrame || !liveFrame?.frameUrl) {
       setStreamNotice(
-        'No live screen stream frame available yet — start Share Live Screen or push a screen frame from the Child App.'
+        `No real screen frame received from ${device.childName} yet. Open the Child App (/?mode=child) on the child device and tap "Share Real Screen Frame" (supported on desktop Chrome/Edge; silent remote screenshots require the native Android Child APK).`
       );
       return;
     }
     await onSendCommand(device.id, 'TAKE_SCREENSHOT');
-    await onSaveSnapshot(device.id, dataUrl);
-  };
-
-  const handleToggleBrowserScreenShare = async () => {
-    setStreamNotice('');
-    if (localStream) {
-      localStream.getTracks().forEach((tr) => tr.stop());
-      setLocalStream(null);
-      return;
-    }
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-      setStreamNotice('Live browser screen capture is unavailable in this browser.');
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
-      stream.getVideoTracks()[0]?.addEventListener('ended', () => setLocalStream(null));
-      setLocalStream(stream);
-    } catch {
-      setStreamNotice('Screen share permission cancelled or blocked by browser.');
-    }
+    await onSaveSnapshot(device.id, liveFrame.frameUrl);
+    setStreamNotice(`Saved incoming screen frame from ${device.childName} to the Snapshot Vault.`);
   };
 
   const handleDownloadSnap = (snap: SnapshotEntry) => {
@@ -184,25 +105,14 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 className="font-display text-base font-extrabold text-white sm:text-lg">
-              Live Screen Mirror, Ambient Audio &amp; Camera
+              Live Screen Mirror &amp; Snapshot Vault
             </h2>
             <p className="mt-0.5 text-xs text-fuchsia-100">
-              Watch live child screens, listen to one-way ambient audio, check front cam, or archive snapshots
+              Receives screen frames pushed from the Child App over Socket.IO. Remote mic &amp; camera require native Android APK.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleToggleBrowserScreenShare}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-bold whitespace-nowrap ${
-                localStream ? 'crystal-btn-rose' : 'crystal-btn-hero-glass'
-              }`}
-            >
-              <ScreenShare className="h-3.5 w-3.5" />
-              {localStream ? 'Stop Local Mirror' : 'Share Live Screen'}
-            </button>
-
             <div className="flex items-center gap-1 rounded-xl border border-white/25 bg-white/15 p-0.5 backdrop-blur-md">
               <button
                 type="button"
@@ -234,7 +144,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
       </section>
 
       {streamNotice && (
-        <div className="crystal-chip-sky rounded-2xl px-4 py-2.5 text-xs font-semibold">
+        <div className="crystal-chip-amber rounded-2xl px-4 py-2.5 text-xs font-semibold leading-relaxed">
           {streamNotice}
         </div>
       )}
@@ -244,7 +154,6 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
         {activeSlots.map((device, idx) => {
           const liveFrame = mirrorFrames[device.id];
           const hasRecentFrame = liveFrame && liveTick - liveFrame.timestamp < 15_000;
-          const showLocalStreamHere = idx === 0 && Boolean(localStream);
 
           return (
             <div
@@ -255,7 +164,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
                 <div className="flex min-w-0 flex-1 items-center gap-2">
                   <span
                     className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                      device.castActive || showLocalStreamHere ? 'bg-emerald-500' : 'bg-fuchsia-300'
+                      hasRecentFrame ? 'bg-amber-400' : device.castActive ? 'bg-orange-400' : 'bg-fuchsia-300'
                     }`}
                   />
                   {layoutMode === 'quad' ? (
@@ -288,27 +197,17 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
                 </div>
 
                 <span className="font-mono-num shrink-0 text-[11px] font-bold text-[#8c24d0]">
-                  {showLocalStreamHere
-                    ? 'LIVE BROWSER STREAM'
-                    : hasRecentFrame
-                      ? 'LIVE WEBSOCKET STREAM'
-                      : device.castActive
-                        ? 'AWAITING CHILD STREAM'
-                        : 'CAST STANDBY'}
+                  {hasRecentFrame
+                    ? 'CHILD FRAME RECEIVED'
+                    : device.castActive
+                      ? 'AWAITING CHILD FRAME'
+                      : 'CAST STANDBY'}
                 </span>
               </div>
 
               {/* Screen Surface */}
               <div className="mt-3 flex min-h-[290px] flex-1 flex-col items-center justify-center overflow-hidden rounded-2xl border border-white/80 bg-gradient-to-b from-white/55 to-fuchsia-100/45 p-4">
-                {showLocalStreamHere ? (
-                  <video
-                    ref={localVideoRef}
-                    autoPlay
-                    playsInline
-                    muted
-                    className="max-h-[340px] w-full rounded-xl object-contain shadow-lg"
-                  />
-                ) : hasRecentFrame ? (
+                {hasRecentFrame ? (
                   <img
                     src={liveFrame.frameUrl}
                     alt={`Live screen stream from ${device.childName}`}
@@ -331,10 +230,8 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
 
                     <div className="crystal-chip-sky mt-3 rounded-2xl p-3.5">
                       <div className="flex items-center justify-between text-[11px] font-bold text-[#8c24d0]">
-                        <span>{device.castActive ? 'Live Foreground Feed' : 'Foreground App'}</span>
-                        {device.ambientAudioActive && (
-                          <span className="text-emerald-600">Audio Live</span>
-                        )}
+                        <span>{device.castActive ? 'Cast Requested' : 'Telemetry Status'}</span>
+                        <span className="text-[#52357d]">Web Mode</span>
                       </div>
                       <div className="mt-1 font-display text-base font-extrabold text-[#241242]">
                         {device.activeApp}
@@ -354,15 +251,15 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
 
                     <p className="mt-3 text-center text-[11px] text-[#52357d]">
                       {device.castActive
-                        ? 'Cast requested · Open Child App and tap Share Real Screen Frame'
-                        : 'Tap Cast to request live screen stream'}
+                        ? 'Waiting for Child App to push a real frame (Share Real Screen Frame)'
+                        : 'Tap Cast to signal screen mirror request'}
                     </p>
                   </div>
                 )}
               </div>
 
-              {/* 5 Precision AirDroid Mirror Controls */}
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {/* Mirror Controls */}
+              <div className="mt-3 grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() =>
@@ -383,43 +280,12 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => handleCaptureSnap(device, 'screen')}
-                  aria-label={`Capture snapshot for ${device.childName}`}
+                  onClick={() => void handleCaptureSnap(device)}
+                  aria-label={`Save incoming frame snapshot for ${device.childName}`}
                   className="crystal-btn-ice inline-flex h-10 items-center justify-center gap-1 rounded-xl px-2 text-xs font-bold whitespace-nowrap"
                 >
-                  <Camera className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                  Snap
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    onSendCommand(
-                      device.id,
-                      device.ambientAudioActive ? 'STOP_AMBIENT_AUDIO' : 'START_AMBIENT_AUDIO'
-                    )
-                  }
-                  aria-label={`Toggle ambient audio for ${device.childName}`}
-                  className={`inline-flex h-10 items-center justify-center gap-1 rounded-xl px-2 text-xs font-bold whitespace-nowrap ${
-                    device.ambientAudioActive ? 'crystal-btn-emerald' : 'crystal-btn-ice'
-                  }`}
-                >
-                  {device.ambientAudioActive ? (
-                    <MicOff className="h-3.5 w-3.5 shrink-0" />
-                  ) : (
-                    <Mic className="h-3.5 w-3.5 shrink-0 text-[#8c24d0]" />
-                  )}
-                  Audio
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleCaptureSnap(device, 'frontcam')}
-                  aria-label={`Front camera safety check for ${device.childName}`}
-                  className="crystal-btn-ice inline-flex h-10 items-center justify-center gap-1 rounded-xl px-2 text-xs font-bold whitespace-nowrap"
-                >
-                  <Video className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
-                  Cam
+                  <Camera className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                  Save Frame
                 </button>
 
                 <button
@@ -428,7 +294,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
                     onSendCommand(device.id, device.screenLocked ? 'UNLOCK_DEVICE' : 'LOCK_DEVICE')
                   }
                   aria-label={`Mirror lock toggle for ${device.childName}`}
-                  className={`col-span-2 inline-flex h-10 items-center justify-center gap-1 rounded-xl px-2 text-xs font-bold whitespace-nowrap sm:col-span-1 ${
+                  className={`inline-flex h-10 items-center justify-center gap-1 rounded-xl px-2 text-xs font-bold whitespace-nowrap ${
                     device.screenLocked ? 'crystal-btn-rose' : 'crystal-btn-ice'
                   }`}
                 >
@@ -491,7 +357,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
                       type="button"
                       onClick={() => handleDownloadSnap(snap)}
                       aria-label={`Download snapshot ${snap.id}`}
-                      className="rounded-lg p-1 text-[#52357d] hover:bg-white/60 hover:text-[#8c24d0]"
+                      className="rounded-lg p-1 text-[#52357d] hover:bg-white/10 hover:text-[#f3d47e]"
                     >
                       <Download className="h-3.5 w-3.5" />
                     </button>
@@ -499,7 +365,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
                       type="button"
                       onClick={() => onDeleteSnapshot(snap.id)}
                       aria-label={`Delete snapshot ${snap.id}`}
-                      className="rounded-lg p-1 text-[#52357d] hover:bg-rose-50 hover:text-rose-600"
+                      className="rounded-lg p-1 text-[#52357d] hover:bg-rose-500/20 hover:text-rose-400"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -521,7 +387,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
             className="crystal-panel max-h-[90vh] w-full max-w-lg overflow-hidden rounded-[28px] p-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-white/55 pb-3">
+            <div className="flex items-center justify-between border-b border-white/25 pb-3">
               <div>
                 <h4 className="font-display text-sm font-extrabold text-[#241242]">
                   {lightboxSnap.childName} · {lightboxSnap.activeApp}
@@ -540,7 +406,7 @@ export const QuadScreenCastView: React.FC<QuadScreenCastViewProps> = ({
               </button>
             </div>
 
-            <div className="mt-3 flex justify-center rounded-2xl border border-white/80 bg-white/45 p-3">
+            <div className="crystal-surface-sub mt-3 flex justify-center rounded-2xl p-3">
               <img
                 src={lightboxSnap.dataUrl}
                 alt={`Full preview of ${lightboxSnap.childName}`}

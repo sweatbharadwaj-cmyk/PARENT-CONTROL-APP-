@@ -248,7 +248,7 @@ fun MovementMapScreen(
                     Text(
                         text = permissionNotice.orEmpty(),
                         style = MaterialTheme.typography.labelMedium,
-                        color = CrystalColors.RubyDeep,
+                        color = CrystalColors.TextRuby,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(Modifier.height(8.dp))
@@ -464,7 +464,7 @@ fun MovementMapScreen(
                         Text(
                             text = timeFmt.format(Date(pt.timestampMs.takeIf { it > 0 } ?: System.currentTimeMillis())),
                             style = MaterialTheme.typography.labelMedium,
-                            color = CrystalColors.WaterDropSapphire
+                            color = CrystalColors.TextAccent
                         )
                     }
                 }
@@ -540,9 +540,9 @@ fun MovementMapScreen(
                                 text = distLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontFamily = JetBrainsMono,
-                                color = if (insideZone && !isRestricted) CrystalColors.EmeraldDeep
-                                else if (insideZone && isRestricted) CrystalColors.RubyDeep
-                                else CrystalColors.WaterDropSapphire
+                                color = if (insideZone && !isRestricted) CrystalColors.TextEmerald
+                                else if (insideZone && isRestricted) CrystalColors.TextRuby
+                                else CrystalColors.TextAccent
                             )
                         }
                     }
@@ -557,7 +557,7 @@ fun MovementMapScreen(
                         )
                     )
                     IconButton(onClick = { onDeleteGeofence(zone.id) }) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Delete zone", tint = CrystalColors.RubyDeep)
+                        Icon(Icons.Filled.Delete, contentDescription = "Delete zone", tint = CrystalColors.TextRuby)
                     }
                 }
             }
@@ -571,7 +571,7 @@ fun MovementMapScreen(
 
         AlertDialog(
             onDismissRequest = { showAddZoneDialog = false },
-            containerColor = Color(0xF5F4FBFF),
+            containerColor = CrystalColors.DialogSurface,
             shape = RoundedCornerShape(26.dp),
             title = { Text("Create Geofence Zone", fontWeight = FontWeight.Bold, color = CrystalColors.InkPrimary) },
             text = {
@@ -674,7 +674,7 @@ private fun SpeedMetricChip(label: String, value: String, modifier: Modifier = M
             style = MaterialTheme.typography.titleMedium,
             fontFamily = JetBrainsMono,
             fontWeight = FontWeight.ExtraBold,
-            color = CrystalColors.WaterDropSapphire,
+            color = CrystalColors.TextAccent,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

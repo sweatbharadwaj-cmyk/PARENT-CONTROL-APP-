@@ -207,22 +207,25 @@ fun HomeScreen(
                         val isSelected = prof.id == device?.id
                         val (orbTop, orbBot) = waterOrbPairs[idx % waterOrbPairs.size]
                         val initials = prof.profileName.split(" ").take(2).joinToString("") { it.take(1) }.ifBlank { "P" }
+                        val isDark = CrystalColors.isDark
                         Column(
                             modifier = Modifier
                                 .width(78.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(
                                     Brush.verticalGradient(
-                                        if (isSelected) {
-                                            listOf(Color.White.copy(alpha = 0.85f), CrystalColors.WaterDropAqua.copy(alpha = 0.24f))
+                                        if (isDark) {
+                                            if (isSelected) listOf(Color(0xE08C5E14), Color(0xE863420C))
+                                            else listOf(Color(0xC8734E12), Color(0xD854370A))
                                         } else {
-                                            listOf(Color.White.copy(alpha = 0.52f), Color(0xFFE0F2FE).copy(alpha = 0.30f))
+                                            if (isSelected) listOf(Color.White.copy(alpha = 0.85f), CrystalColors.WaterDropAqua.copy(alpha = 0.24f))
+                                            else listOf(Color.White.copy(alpha = 0.52f), Color(0xFFFCE7F3).copy(alpha = 0.30f))
                                         }
                                     )
                                 )
                                 .border(
                                     width = if (isSelected) 1.6.dp else 1.1.dp,
-                                    color = if (isSelected) CrystalColors.WaterDropAqua.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.85f),
+                                    color = if (isSelected) CrystalColors.WaterDropAqua else CrystalColors.CardBorderRim,
                                     shape = RoundedCornerShape(20.dp)
                                 )
                                 .clickable { onSelectDevice(prof.id) }
@@ -251,7 +254,7 @@ fun HomeScreen(
                                 text = prof.profileName.substringBefore(" "),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                color = if (isSelected) CrystalColors.WaterDropSapphire else CrystalColors.InkPrimary,
+                                color = if (isSelected) CrystalColors.TextAccent else CrystalColors.InkPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -259,16 +262,18 @@ fun HomeScreen(
                     }
 
                     item {
+                        val isDark = CrystalColors.isDark
                         Column(
                             modifier = Modifier
                                 .width(78.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(
                                     Brush.verticalGradient(
-                                        listOf(Color.White.copy(alpha = 0.65f), CrystalColors.EmeraldSoftBg)
+                                        if (isDark) listOf(Color(0xCC7B5416), Color(0xDD583A0B))
+                                        else listOf(Color.White.copy(alpha = 0.65f), CrystalColors.GoldSoftBg)
                                     )
                                 )
-                                .border(1.3.dp, Color.White.copy(alpha = 0.90f), RoundedCornerShape(20.dp))
+                                .border(1.3.dp, CrystalColors.CardBorderRim, RoundedCornerShape(20.dp))
                                 .clickable(onClick = onOpenLinkDevice)
                                 .padding(vertical = 8.dp, horizontal = 4.dp)
                                 .testTag("carousel_add_profile_btn"),
@@ -288,7 +293,7 @@ fun HomeScreen(
                                 text = "Add New",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = CrystalColors.EmeraldDeep,
+                                color = CrystalColors.TextEmerald,
                                 maxLines = 1
                             )
                         }
@@ -303,7 +308,7 @@ fun HomeScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CrystalCircleThumbnail(
                             initials = "",
-                            topColor = Color(0xFF67E8F9),
+                            topColor = Color(0xFFFDE68A),
                             bottomColor = CrystalColors.WaterDropSapphire,
                             icon = Icons.Filled.PersonAdd,
                             size = 54.dp
@@ -350,7 +355,7 @@ fun HomeScreen(
                 ) {
                     CrystalCircleThumbnail(
                         initials = device.profileName.split(" ").take(2).joinToString("") { it.take(1) }.ifBlank { "D" },
-                        topColor = Color(0xFFBAE6FD),
+                        topColor = Color(0xFFFDE68A),
                         bottomColor = CrystalColors.WaterDropSapphire,
                         size = 54.dp
                     )
@@ -377,7 +382,7 @@ fun HomeScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             CrystalSquareTag(
                                 text = if (device.online) "LIVE ONLINE" else "READY TO PAIR",
-                                bgColor = if (device.online) Color(0x6634D399) else Color.White.copy(alpha = 0.24f),
+                                bgColor = if (device.online) Color(0x66FBBF24) else Color.White.copy(alpha = 0.24f),
                                 textColor = Color.White
                             )
                             CrystalSquareTag(
@@ -391,7 +396,7 @@ fun HomeScreen(
                         progress = if (device.battery > 0) (device.battery / 100f).coerceIn(0.08f, 1f) else (1f - usageRatio * 0.5f),
                         centerValue = if (device.battery > 0) "${device.battery}%" else "--",
                         centerSubtitle = device.networkType,
-                        ringColor = if (device.battery > 20 || device.battery == 0) Color(0xFF67E8F9) else CrystalColors.RubyBright,
+                        ringColor = if (device.battery > 20 || device.battery == 0) Color(0xFFFDE047) else CrystalColors.RubyBright,
                         size = 72.dp
                     )
                 }
@@ -403,8 +408,8 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
-                        .background(Color.White.copy(alpha = 0.20f))
-                        .border(1.2.dp, Color.White.copy(alpha = 0.52f), RoundedCornerShape(18.dp))
+                        .background(if (CrystalColors.isDark) Color(0x66583A0B) else Color.White.copy(alpha = 0.20f))
+                        .border(1.2.dp, CrystalColors.CardBorderRim, RoundedCornerShape(18.dp))
                         .padding(12.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -414,7 +419,7 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Filled.GridView, null, tint = Color(0xFFCCFBF1), modifier = Modifier.size(16.dp))
+                                Icon(Icons.Filled.GridView, null, tint = Color(0xFFFEF3C7), modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     text = "Now: ${device.activeApp} (${device.totalMinutesUsedToday}m used)",
@@ -826,7 +831,7 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.NotificationsActive, null, tint = CrystalColors.WaterDropSapphire, modifier = Modifier.size(19.dp))
+                        Icon(Icons.Filled.NotificationsActive, null, tint = CrystalColors.TextAccent, modifier = Modifier.size(19.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = "Live Safety Timeline (${alerts.size})",
@@ -896,7 +901,7 @@ fun HomeScreen(
                             Text(
                                 text = "All Clear — No Unresolved Alerts",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = CrystalColors.EmeraldDeep
+                                color = CrystalColors.TextEmerald
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
@@ -979,21 +984,30 @@ private fun QuickCrystalModuleTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isDark = CrystalColors.isDark
     val shape = RoundedCornerShape(22.dp)
     Column(
         modifier = modifier
-            .shadow(8.dp, shape, ambientColor = topColor.copy(alpha = 0.16f), spotColor = bottomColor.copy(alpha = 0.18f))
+            .shadow(8.dp, shape, ambientColor = if (isDark) Color(0x66000000) else topColor.copy(alpha = 0.16f), spotColor = bottomColor.copy(alpha = 0.18f))
             .clip(shape)
             .background(
                 Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.72f),
-                        Color(0xFFECF9FF).copy(alpha = 0.50f),
-                        topColor.copy(alpha = 0.14f)
-                    )
+                    if (isDark) {
+                        listOf(
+                            Color(0xD8875E18),
+                            Color(0xD46E4A11),
+                            topColor.copy(alpha = 0.20f)
+                        )
+                    } else {
+                        listOf(
+                            Color.White.copy(alpha = 0.72f),
+                            Color(0xFFFFF5FA).copy(alpha = 0.54f),
+                            topColor.copy(alpha = 0.14f)
+                        )
+                    }
                 )
             )
-            .border(1.3.dp, Color.White.copy(alpha = 0.92f), shape)
+            .border(1.3.dp, CrystalColors.CardBorderRim, shape)
             .clickable(onClick = onClick)
             .padding(14.dp)
     ) {

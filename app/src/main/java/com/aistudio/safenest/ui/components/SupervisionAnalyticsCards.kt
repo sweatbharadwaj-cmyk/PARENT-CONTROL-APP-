@@ -137,8 +137,8 @@ fun WeeklyScreenTimeAnalyticsCard(
                     .fillMaxWidth()
                     .height(112.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Color.White.copy(alpha = 0.50f))
-                    .border(1.dp, CrystalColors.WaterDropIce.copy(alpha = 0.65f), RoundedCornerShape(18.dp))
+                    .background(CrystalColors.SubSurface)
+                    .border(1.1.dp, CrystalColors.CardBorderRim, RoundedCornerShape(18.dp))
                     .padding(horizontal = 10.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.Bottom
@@ -154,7 +154,7 @@ fun WeeklyScreenTimeAnalyticsCard(
                             text = "${pt.minutes}m",
                             style = MaterialTheme.typography.labelSmall,
                             fontFamily = JetBrainsMono,
-                            color = if (pt.isToday) CrystalColors.WaterDropSapphire else CrystalColors.InkMuted,
+                            color = if (pt.isToday) CrystalColors.TextAccent else CrystalColors.InkMuted,
                             maxLines = 1
                         )
                         Spacer(Modifier.height(3.dp))
@@ -188,7 +188,7 @@ fun WeeklyScreenTimeAnalyticsCard(
             if (r.newlyInstalledApps.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.NewReleases, null, tint = CrystalColors.GoldDeep, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Filled.NewReleases, null, tint = CrystalColors.TextGold, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = "Newly Installed (Last 7 Days: ${r.newlyInstalledApps.size})",
@@ -204,7 +204,7 @@ fun WeeklyScreenTimeAnalyticsCard(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(CrystalColors.GoldSoftBg)
-                                .border(1.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(12.dp))
+                                .border(1.dp, CrystalColors.CardBorderRim, RoundedCornerShape(12.dp))
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
@@ -213,7 +213,7 @@ fun WeeklyScreenTimeAnalyticsCard(
                                 Text(app.appName, style = MaterialTheme.typography.labelLarge, color = CrystalColors.InkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("${app.category} • ${app.packageName}", style = MaterialTheme.typography.labelSmall, color = CrystalColors.InkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            CrystalSquareTag(app.installedAgoLabel, Color.White.copy(alpha = 0.72f), CrystalColors.GoldDeep)
+                            CrystalSquareTag(app.installedAgoLabel, CrystalColors.SubSurface, CrystalColors.TextGold)
                         }
                     }
                 }
@@ -290,8 +290,8 @@ fun TripsAndPlaceStopsCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color.White.copy(alpha = 0.56f))
-                            .border(1.dp, CrystalColors.WaterDropIce.copy(alpha = 0.65f), RoundedCornerShape(16.dp))
+                            .background(CrystalColors.SubSurface)
+                            .border(1.dp, CrystalColors.CardBorderRim, RoundedCornerShape(16.dp))
                             .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -362,7 +362,7 @@ fun SmartPresetsAndShareCard(
                 Spacer(Modifier.width(8.dp))
                 Column {
                     Text("One-Tap Safety Presets", style = MaterialTheme.typography.titleMedium, color = CrystalColors.InkPrimary)
-                    Text("Last heartbeat: $lastSeenLabel", style = MaterialTheme.typography.labelSmall, color = if (stale) CrystalColors.GoldDeep else CrystalColors.EmeraldDeep)
+                    Text("Last heartbeat: $lastSeenLabel", style = MaterialTheme.typography.labelSmall, color = if (stale) CrystalColors.TextGold else CrystalColors.TextEmerald)
                 }
             }
             CrystalShineButton(
@@ -496,8 +496,8 @@ private fun AnalyticsMetricBox(label: String, value: String, modifier: Modifier 
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.56f))
-            .border(1.dp, CrystalColors.WaterDropIce.copy(alpha = 0.72f), RoundedCornerShape(14.dp))
+            .background(CrystalColors.SubSurface)
+            .border(1.dp, CrystalColors.CardBorderRim, RoundedCornerShape(14.dp))
             .padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = CrystalColors.InkSecondary, maxLines = 1)

@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources>
-    <string name="firestore_database_id" translatable="false">ai-studio-android-parentco-edb4fab1-0dff-4826-9e9c-0fc0b33f5de0</string>
+    <string name="firestore_database_id" translatable="false">ai-studio-parentcontrolapp-fb4abb6d-5509-4398-ab9a-bf8f7325ed1a</string>
 </resources>

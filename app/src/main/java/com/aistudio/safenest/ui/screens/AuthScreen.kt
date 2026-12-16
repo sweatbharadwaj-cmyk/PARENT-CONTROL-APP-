@@ -266,8 +266,8 @@ fun AuthScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color.White.copy(alpha = 0.52f))
-                        .border(1.1.dp, CrystalColors.WaterDropIce.copy(alpha = 0.65f), RoundedCornerShape(16.dp))
+                        .background(CrystalColors.SubSurface)
+                        .border(1.1.dp, CrystalColors.CardBorderRim, RoundedCornerShape(16.dp))
                         .padding(11.dp)
                 ) {
                     Text(
@@ -289,7 +289,7 @@ fun AuthScreen(
                     ) {
                         Text(
                             text = errorMessage.orEmpty(),
-                            color = CrystalColors.RubyDeep,
+                            color = CrystalColors.TextRuby,
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -305,7 +305,7 @@ fun AuthScreen(
                 Icon(
                     imageVector = Icons.Filled.VerifiedUser,
                     contentDescription = null,
-                    tint = CrystalColors.EmeraldDeep,
+                    tint = CrystalColors.TextEmerald,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(Modifier.width(6.dp))

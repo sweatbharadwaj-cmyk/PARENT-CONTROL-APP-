@@ -81,10 +81,10 @@ fun MirrorScreen(
     }
 
     val waterViewportGradients = listOf(
-        listOf(Color(0x9E0284C7), Color(0x9E06B6D4)),
-        listOf(Color(0x9E0891B2), Color(0x9E10B981)),
-        listOf(Color(0x9E0EA5E9), Color(0x9E0369A1)),
-        listOf(Color(0x9E0D9488), Color(0x9E0284C7))
+        listOf(Color(0x9EF97316), Color(0x9EC2410C)),
+        listOf(Color(0x9EE11D74), Color(0x9E9D174D)),
+        listOf(Color(0x9EA855F7), Color(0x9E7E22CE)),
+        listOf(Color(0x9EF59E0B), Color(0x9EB45309))
     )
 
     LazyColumn(

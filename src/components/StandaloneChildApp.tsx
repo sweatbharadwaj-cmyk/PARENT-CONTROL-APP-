@@ -16,6 +16,7 @@ import {
   Lock,
   MapPin,
   MonitorPlay,
+  Palette,
   Pause,
   PhoneCall,
   Play,
@@ -36,6 +37,7 @@ import {
   verifyChildAdminPin,
 } from '../shared/safetyRules';
 import type { DeviceSystemRestrictions, FleetDevice } from '../shared/types';
+import { LUXE_THEME_OPTIONS, useLuxeUiPrefs } from '../theme/luxeTheme';
 import { AppBrand3DIcon } from './AppBrand3DIcon';
 import { CircularProgressRing } from './CircularProgressRing';
 import { Google1Logo } from './Google1Logo';
@@ -128,6 +130,12 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
   onUpdateRestrictions,
   onReturnToParentConsole,
 }) => {
+  const [luxePrefs, updateLuxePrefs] = useLuxeUiPrefs();
+  const cycleNextTheme = () => {
+    const idx = LUXE_THEME_OPTIONS.findIndex((t) => t.id === luxePrefs.theme);
+    const next = LUXE_THEME_OPTIONS[(idx + 1) % LUXE_THEME_OPTIONS.length];
+    updateLuxePrefs({ theme: next.id });
+  };
   const urlCode = new URLSearchParams(window.location.search).get('code') || '';
   const [pairedMode, setPairedMode] = useState<'active' | 'pair'>(() => {
     const saved = localStorage.getItem('guardianshield_child_device_id');
@@ -687,7 +695,9 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
       <header className="crystal-nav-bar sticky top-0 z-30">
         <div className="mx-auto flex h-16 w-full max-w-[680px] items-center justify-between gap-1.5 px-2.5 sm:gap-2 sm:px-5">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
-            <Google1Logo size="sm" />
+            <span className="luxe-gold-ring-thin inline-flex shrink-0 rounded-full">
+              <Google1Logo size="sm" />
+            </span>
             <div className="min-w-0">
               <div className="truncate font-display text-[13px] font-extrabold text-[#241242] sm:text-sm">
                 <span className="sm:hidden">Control+</span>
@@ -704,6 +714,16 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
           </div>
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+            <button
+              type="button"
+              onClick={cycleNextTheme}
+              aria-label="Switch theme colorway"
+              className="luxe-gold-ring-thin inline-flex h-9 w-9 items-center justify-center rounded-full transition hover:scale-105"
+            >
+              <span className="flex h-full w-full items-center justify-center rounded-full bg-[#7a5216] text-amber-200">
+                <Palette className="h-3.5 w-3.5" />
+              </span>
+            </button>
             <button
               type="button"
               onClick={onReturnToParentConsole}
@@ -855,7 +875,9 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
               <div className="crystal-hero-emerald rounded-[26px] p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    <Google1Logo size="md" />
+                    <span className="luxe-gold-ring inline-flex shrink-0 rounded-full">
+                      <Google1Logo size="md" />
+                    </span>
                     <div className="min-w-0">
                       <div className="truncate font-display text-sm font-extrabold text-white sm:text-base">
                         Control+ · {presetLabel}
@@ -906,10 +928,8 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                     aria-label="Toggle Hide App Icon Stealth Mode"
                     disabled={stealthBusy}
                     onClick={() => void handleToggleAppHide(!isStealthHidden)}
-                    className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition duration-200 ${
-                      isStealthHidden
-                        ? 'border-amber-200 bg-amber-400/90 shadow-[inset_0_1.5px_1px_rgba(255,255,255,0.6)]'
-                        : 'border-white/55 bg-white/25 shadow-[inset_0_1.5px_2px_rgba(0,0,0,0.12)]'
+                    className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full transition duration-200 ${
+                      isStealthHidden ? 'luxe-olive-switch-pill' : 'luxe-olive-switch-pill-off'
                     }`}
                   >
                     <span
@@ -1081,6 +1101,7 @@ export const StandaloneChildApp: React.FC<StandaloneChildAppProps> = ({
                       strokeWidth={5}
                       tone="emerald"
                       label={`${mins}:${secs}`}
+                      dialStyle="luxe-radial"
                     />
                     <div>
                       <div className="text-xs font-bold text-[#241242]">Focus Session</div>

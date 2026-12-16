@@ -15,9 +15,12 @@ import {
   createDefaultSystemRestrictions,
   createEmptyFleetState,
   evaluateGeofenceStatus,
+  ingestSyncedAppUsage,
   isValidIndividualOtp,
   isValidMasterGroupCode,
+  normalizeCallDirection,
   scanMessageForRisk,
+  type SyncedAppUsageInput,
   validateInternationalPhone,
 } from './src/shared/safetyRules.ts';
 import type {
@@ -562,25 +565,37 @@ function applyCommandToDevice(
       break;
     }
     case 'TAKE_SCREENSHOT':
-      status = 'SCREENSHOT_REQUESTED';
+      status = 'SCREENSHOT_FRAME_REQUESTED';
       break;
     case 'REQUEST_GPS_PING':
-      status = 'HIGH_ACCURACY_GPS_PING_SENT';
+      status = 'GPS_PING_REQUESTED';
       break;
     case 'REQUEST_WHATSAPP_SYNC':
       status = 'WHATSAPP_AUDIT_SYNC_REQUESTED';
       break;
     case 'START_AMBIENT_AUDIO':
-      device.ambientAudioActive = true;
-      status = 'AMBIENT_AUDIO_STREAMING';
-      break;
+      device.ambientAudioActive = false;
+      return {
+        ok: false,
+        deviceId: device.id,
+        command,
+        status: 'REQUIRES_NATIVE_ANDROID_AUDIO_STREAM',
+        executedAt,
+        error: 'Live ambient microphone streaming requires the native Android Child APK WebRTC channel.',
+      };
     case 'STOP_AMBIENT_AUDIO':
       device.ambientAudioActive = false;
       status = 'AMBIENT_AUDIO_STOPPED';
       break;
     case 'CAPTURE_FRONT_CAM':
-      status = 'REMOTE_CAMERA_CHECK_CAPTURED';
-      break;
+      return {
+        ok: false,
+        deviceId: device.id,
+        command,
+        status: 'REQUIRES_NATIVE_ANDROID_CAMERA_STREAM',
+        executedAt,
+        error: 'Remote child front-camera capture requires the native Android Child APK camera service.',
+      };
     default:
       return {
         ok: false,
@@ -743,11 +758,19 @@ async function startServer() {
     const ownerId = verified?.id || null;
 
     if (!ownerId) {
-      // Allow Firebase-authenticated browser clients only for lightweight mirror/join when explicitly sent,
-      // never joining server-account rooms without a verified server token.
+      // Allow Firebase-authenticated browser clients to join only their own device mirror rooms,
+      // never broadcasting frames globally across unrelated sessions.
+      socket.on('mirror:join', (data: { deviceIds?: string[] }) => {
+        if (!Array.isArray(data?.deviceIds)) return;
+        for (const rawId of data.deviceIds.slice(0, 250)) {
+          const cleanId = String(rawId || '').trim();
+          if (cleanId) socket.join(`mirror:${cleanId}`);
+        }
+      });
+
       socket.on('mirror:frame', (data: { deviceId: string; frameUrl: string; activeApp?: string; timestamp?: number }) => {
         if (!data?.deviceId || !data?.frameUrl) return;
-        socket.broadcast.emit('mirror:frame', {
+        socket.to(`mirror:${data.deviceId}`).emit('mirror:frame', {
           deviceId: data.deviceId,
           frameUrl: data.frameUrl,
           activeApp: data.activeApp || 'Live Screen',
@@ -808,8 +831,10 @@ async function startServer() {
         lat?: number;
         lng?: number;
         accuracy?: number;
+        speedKmh?: number;
         activeApp?: string;
         locationLabel?: string;
+        appUsage?: SyncedAppUsageInput[];
       }) => {
         const userState = getOrCreateUserFleet(ownerId);
         const device = findUserDevice(userState, payload.deviceId);
@@ -824,12 +849,21 @@ async function startServer() {
         if (payload.networkType) device.networkType = payload.networkType;
         if (payload.activeApp) device.activeApp = payload.activeApp;
 
+        const hasSyncedUsage = Array.isArray(payload.appUsage) && payload.appUsage.length > 0;
+        if (hasSyncedUsage) {
+          ingestSyncedAppUsage(device, payload.appUsage!);
+        }
+
         if (typeof payload.lat === 'number' && typeof payload.lng === 'number') {
           device.lat = Number(payload.lat.toFixed(6));
           device.lng = Number(payload.lng.toFixed(6));
           if (typeof payload.accuracy === 'number') {
             device.accuracy = Math.max(1, Math.round(payload.accuracy));
           }
+          const resolvedSpeedKmh =
+            typeof payload.speedKmh === 'number' && Number.isFinite(payload.speedKmh)
+              ? Math.max(0, Math.min(250, Math.round(payload.speedKmh * 10) / 10))
+              : 0;
 
           const geoResult = evaluateGeofenceStatus(
             device.lat,
@@ -847,7 +881,7 @@ async function startServer() {
               lat: device.lat,
               lng: device.lng,
               accuracy: device.accuracy,
-              speedKmh: 12,
+              speedKmh: resolvedSpeedKmh,
               timestamp: Date.now(),
               label: device.locationLabel,
             },
@@ -896,6 +930,13 @@ async function startServer() {
           alarmRinging: device.alarmRinging,
           castActive: device.castActive,
           lastSeenAt: device.lastSeenAt,
+          ...(hasSyncedUsage
+            ? {
+                screenTimeUsedMin: device.screenTimeUsedMin,
+                creditBalanceMin: device.creditBalanceMin,
+                apps: device.apps,
+              }
+            : {}),
         });
       }
     );
@@ -1011,7 +1052,7 @@ async function startServer() {
       )
       .run(userId, name, email, phoneCheck.e164, passwordHash, provider, DEFAULT_AVATAR, now);
 
-    // Seed 200 full parental control child profiles in SQLite for this new registered account
+    // Initialize empty fleet in SQLite for this new registered account (capacity up to 500 profiles)
     getOrCreateUserFleet(userId);
 
     const safeUser: ParentUser = {
@@ -1717,7 +1758,9 @@ async function startServer() {
       packageName: req.body?.packageName,
       blocked: req.body?.blocked,
     });
-    res.status(ack.ok ? 200 : 400).json(ack);
+    const isClientError =
+      ack.status === 'DEVICE_NOT_FOUND' || ack.status === 'UNSUPPORTED_COMMAND';
+    res.status(isClientError ? 400 : 200).json(ack);
   });
 
   app.patch('/api/devices/:id/apps/:appId', requireServerUser, (req: AuthenticatedRequest, res) => {
@@ -2011,13 +2054,7 @@ async function startServer() {
       for (const call of req.body.callLogs) {
         const phone = String(call?.phone || '').trim();
         if (!phone) continue;
-        const dirNum = Number(call?.direction);
-        const direction =
-          call?.direction === 'INCOMING' || dirNum === 1
-            ? 'INCOMING'
-            : call?.direction === 'MISSED' || dirNum === 3
-              ? 'MISSED'
-              : 'OUTGOING';
+        const direction = normalizeCallDirection(call?.direction);
         device.callLogs.unshift({
           id: `call-sync-${now}-${Math.random().toString(36).slice(2, 6)}`,
           phone,
@@ -2032,6 +2069,9 @@ async function startServer() {
       }
       device.callLogs = device.callLogs.slice(0, 100);
     }
+    if (Array.isArray(req.body?.appUsage)) {
+      ingestSyncedAppUsage(device, req.body.appUsage);
+    }
     device.lastSeenAt = now;
     persistUserFleetNow(userId);
     io.to(`parent:${userId}`).emit('device:updated', { device, quadSlots: state.quadSlots });
@@ -2039,6 +2079,7 @@ async function startServer() {
       ok: true,
       syncedContacts: device.contacts.length,
       syncedCalls: device.callLogs.length,
+      syncedApps: device.apps.length,
       device,
     });
   });

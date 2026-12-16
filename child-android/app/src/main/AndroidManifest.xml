@@ -26,17 +26,19 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- Contacts & Call Metadata (with visible Parent-Child consent) -->
+    <!-- Contacts, Call & SMS Metadata (with visible Parent-Child consent) -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.BIND_VPN_SERVICE" />
 
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="Google 1"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Material3.Dark.NoActionBar"
+        android:theme="@style/Theme.GuardianChild.GoldenLuxe"
         android:usesCleartextTraffic="false">
 
         <!-- Main Pairing & Protected Admin Activity (opened via Secret Dialer *#*#2468#*#* when hidden) -->
@@ -86,6 +88,16 @@
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="location|mediaProjection" />
+
+        <!-- Acutis Local On-Device VPN DNS Sinkhole -->
+        <service
+            android:name=".LocalDnsVpnService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
 
         <!-- Notification Listener: Local High-Risk Keyword Scan -->
         <service

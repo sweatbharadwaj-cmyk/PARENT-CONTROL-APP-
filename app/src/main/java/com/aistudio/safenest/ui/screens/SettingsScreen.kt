@@ -285,12 +285,12 @@ fun SettingsScreen(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(
-                                    if (selected) preset.ice.copy(alpha = 0.34f)
-                                    else Color.White.copy(alpha = 0.56f)
+                                    if (selected) preset.ice.copy(alpha = if (CrystalColors.isDark) 0.24f else 0.34f)
+                                    else CrystalColors.SubSurface
                                 )
                                 .border(
                                     width = if (selected) 1.8.dp else 1.1.dp,
-                                    color = if (selected) preset.primary else Color.White.copy(alpha = 0.88f),
+                                    color = if (selected) preset.primary else CrystalColors.CardBorderRim,
                                     shape = RoundedCornerShape(18.dp)
                                 )
                                 .clickable { onSelectTheme(preset) }
@@ -298,13 +298,13 @@ fun SettingsScreen(
                                 .testTag("theme_preset_${preset.name.lowercase()}"),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Waterdrop Dual-Tone Color Preview Orb
+                            // Dual-Tone Luxe/Waterdrop Color Preview Orb
                             Box(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(CircleShape)
-                                    .background(Brush.linearGradient(preset.heroGradient))
-                                    .border(1.5.dp, Color.White, CircleShape)
+                                    .background(Brush.linearGradient(listOf(preset.bgTop, preset.primary, preset.bgBot)))
+                                    .border(1.5.dp, Color(0xFFF3D47E), CircleShape)
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -387,8 +387,8 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .height(10.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(Color.White.copy(alpha = 0.62f))
-                        .border(1.dp, CrystalColors.WaterDropIce.copy(alpha = 0.65f), RoundedCornerShape(50))
+                        .background(CrystalColors.SubSurface)
+                        .border(1.dp, CrystalColors.CardBorderRim, RoundedCornerShape(50))
                 ) {
                     Box(
                         modifier = Modifier
@@ -636,7 +636,7 @@ private fun PermissionStatusRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.56f))
+            .background(CrystalColors.SubSurface)
             .border(
                 1.dp,
                 if (granted) CrystalColors.EmeraldBright.copy(alpha = 0.55f) else CrystalColors.GoldBright.copy(alpha = 0.55f),

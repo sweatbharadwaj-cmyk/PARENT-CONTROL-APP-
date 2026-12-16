@@ -317,6 +317,41 @@ test('validateInternationalPhone enforces real country codes and rejects garbage
   assert.equal(isValidDomainName('12345'), false);
 });
 
+test('normalizeCallDirection and ingestSyncedAppUsage handle native Android telemetry payloads', async () => {
+  const { normalizeCallDirection, ingestSyncedAppUsage, createCleanPairedDevice } = await import('./safetyRules.ts');
+
+  assert.equal(normalizeCallDirection(1), 'INCOMING');
+  assert.equal(normalizeCallDirection(2), 'OUTGOING');
+  assert.equal(normalizeCallDirection(3), 'MISSED');
+  assert.equal(normalizeCallDirection(5), 'MISSED'); // Android REJECTED_TYPE
+  assert.equal(normalizeCallDirection(6), 'MISSED'); // Android BLOCKED_TYPE
+  assert.equal(normalizeCallDirection('MISSED'), 'MISSED');
+
+  const device = createCleanPairedDevice({
+    id: 'DEV-777',
+    childName: 'Diya',
+    phone: '+919811022001',
+    deviceModel: 'Pixel 8',
+    groupId: 'grp-family',
+    groupName: 'Family Core',
+    pairingCode: '123456',
+  });
+
+  const updated = ingestSyncedAppUsage(device, [
+    { packageName: 'com.whatsapp', appName: 'WhatsApp', minutesUsed: 42 },
+    { packageName: 'com.roblox.client', appName: 'Roblox', minutesUsed: 25 },
+  ]);
+
+  assert.equal(updated, 2);
+  assert.equal(device.screenTimeUsedMin, 67);
+  assert.equal(device.apps.find((a) => a.packageName === 'com.whatsapp')?.minutesUsedToday, 42);
+  const roblox = device.apps.find((a) => a.packageName === 'com.roblox.client');
+  assert.ok(roblox);
+  assert.equal(roblox.category, 'Gaming');
+  assert.equal(roblox.minutesUsedToday, 25);
+});
+
+
 
 
 

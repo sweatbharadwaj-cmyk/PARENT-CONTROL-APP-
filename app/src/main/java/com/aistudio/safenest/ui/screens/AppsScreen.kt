@@ -754,14 +754,14 @@ fun AppsScreen(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(CrystalColors.RubySoftBg)
-                                    .border(1.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(14.dp))
+                                    .border(1.dp, CrystalColors.CardBorderRim, RoundedCornerShape(14.dp))
                                     .padding(horizontal = 12.dp, vertical = 4.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(domain, style = MaterialTheme.typography.labelLarge, fontFamily = JetBrainsMono, color = CrystalColors.RubyDeep)
+                                Text(domain, style = MaterialTheme.typography.labelLarge, fontFamily = JetBrainsMono, color = CrystalColors.TextRuby)
                                 IconButton(onClick = { onRemoveBlockedDomain(device, domain) }) {
-                                    Icon(Icons.Filled.Close, contentDescription = "Unblock domain", tint = CrystalColors.RubyDeep)
+                                    Icon(Icons.Filled.Close, contentDescription = "Unblock domain", tint = CrystalColors.TextRuby)
                                 }
                             }
                         }
@@ -858,7 +858,7 @@ fun AppsScreen(
         item {
             CrystalCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Key, null, tint = CrystalColors.GoldDeep, modifier = Modifier.size(19.dp))
+                    Icon(Icons.Filled.Key, null, tint = CrystalColors.TextGold, modifier = Modifier.size(19.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Safety Watchlist Keywords", style = MaterialTheme.typography.titleMedium, color = CrystalColors.InkPrimary)
                 }
@@ -895,7 +895,7 @@ fun AppsScreen(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(CrystalColors.MagentaSoftBg)
-                                .border(1.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(14.dp))
+                                .border(1.dp, CrystalColors.CardBorderRim, RoundedCornerShape(14.dp))
                                 .padding(horizontal = 12.dp, vertical = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
@@ -904,10 +904,10 @@ fun AppsScreen(
                                 text = word,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontFamily = JetBrainsMono,
-                                color = CrystalColors.WaterDropSapphire
+                                color = CrystalColors.TextAccent
                             )
                             IconButton(onClick = { onRemoveKeyword(word) }) {
-                                Icon(Icons.Filled.Close, contentDescription = "Remove keyword", tint = CrystalColors.RubyDeep)
+                                Icon(Icons.Filled.Close, contentDescription = "Remove keyword", tint = CrystalColors.TextRuby)
                             }
                         }
                     }
@@ -950,6 +950,8 @@ fun AppsScreen(
 
         AlertDialog(
             onDismissRequest = { showAddAppDialog = false },
+            containerColor = CrystalColors.DialogSurface,
+            shape = RoundedCornerShape(26.dp),
             title = { Text("Add App Policy Rule", fontWeight = FontWeight.Bold, color = CrystalColors.InkPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -355,7 +355,7 @@ private fun ControlPlusRootShell(
                                 Text(
                                     text = "Cloud Sync Error",
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = CrystalColors.RubyDeep
+                                    color = CrystalColors.TextRuby
                                 )
                                 Spacer(Modifier.height(6.dp))
                                 Text(
@@ -549,7 +549,7 @@ private fun ControlPlusRootShell(
     if (showDevicePicker) {
         AlertDialog(
             onDismissRequest = { showDevicePicker = false },
-            containerColor = Color(0xF5F4FBFF),
+            containerColor = CrystalColors.DialogSurface,
             shape = RoundedCornerShape(26.dp),
             title = { Text("All Profiles (${devices.size})", fontWeight = FontWeight.Bold, color = CrystalColors.InkPrimary) },
             text = {
@@ -570,10 +570,10 @@ private fun ControlPlusRootShell(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(if (isSelected) CrystalColors.WaterGlassTint else Color.White.copy(alpha = 0.65f))
+                                .background(if (isSelected) CrystalColors.WaterGlassTint else CrystalColors.SubSurface)
                                 .border(
                                     1.4.dp,
-                                    if (isSelected) CrystalColors.WaterDropAqua else Color.White.copy(alpha = 0.90f),
+                                    if (isSelected) CrystalColors.WaterDropAqua else CrystalColors.CardBorderRim,
                                     RoundedCornerShape(16.dp)
                                 )
                                 .clickable {
@@ -595,7 +595,7 @@ private fun ControlPlusRootShell(
                                 Text(
                                     text = dev.groupName.ifBlank { dev.deviceModel },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = CrystalColors.WaterDropSapphire,
+                                    color = CrystalColors.TextAccent,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -611,7 +611,7 @@ private fun ControlPlusRootShell(
                                 Icon(Icons.Filled.CheckCircle, null, tint = CrystalColors.EmeraldPrimary)
                             } else if (devices.size > 1) {
                                 IconButton(onClick = { viewModel.deleteProfile(dev.id) }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "Remove profile", tint = CrystalColors.RubyDeep)
+                                    Icon(Icons.Filled.Delete, contentDescription = "Remove profile", tint = CrystalColors.TextRuby)
                                 }
                             }
                         }
@@ -650,7 +650,7 @@ private fun ControlPlusRootShell(
 
         AlertDialog(
             onDismissRequest = { showLinkDeviceDialog = false },
-            containerColor = Color(0xF5F4FBFF),
+            containerColor = CrystalColors.DialogSurface,
             shape = RoundedCornerShape(26.dp),
             title = {
                 Column {
@@ -659,7 +659,7 @@ private fun ControlPlusRootShell(
                         Text(
                             text = "$addedCount profile(s) added — add another below",
                             style = MaterialTheme.typography.labelSmall,
-                            color = CrystalColors.EmeraldDeep
+                            color = CrystalColors.TextEmerald
                         )
                     }
                 }
@@ -809,7 +809,7 @@ private fun ControlPlusRootShell(
     if (showAlertsDialog) {
         AlertDialog(
             onDismissRequest = { showAlertsDialog = false },
-            containerColor = Color(0xF5F4FBFF),
+            containerColor = CrystalColors.DialogSurface,
             shape = RoundedCornerShape(26.dp),
             title = { Text("Live Alerts (${alerts.size})", fontWeight = FontWeight.Bold, color = CrystalColors.InkPrimary) },
             text = {
@@ -862,14 +862,14 @@ private fun AlertDialogRow(alert: SafetyAlert, onAck: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.65f))
-            .border(1.1.dp, Color.White.copy(alpha = 0.90f), RoundedCornerShape(16.dp))
+            .background(CrystalColors.SubSurface)
+            .border(1.1.dp, CrystalColors.CardBorderRim, RoundedCornerShape(16.dp))
             .padding(10.dp)
     ) {
         Text(
             text = "${alert.profileName} • ${alert.appName} (${alert.severity})",
             style = MaterialTheme.typography.titleMedium,
-            color = if (alert.severity == "CRITICAL") CrystalColors.RubyDeep else CrystalColors.InkPrimary
+            color = if (alert.severity == "CRITICAL") CrystalColors.TextRuby else CrystalColors.InkPrimary
         )
         Text(
             text = alert.snippet,
@@ -942,14 +942,15 @@ private fun ControlPlusTopBar(
                     text = activeDevice?.profileName ?: userEmail,
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = JetBrainsMono,
-                    color = CrystalColors.WaterDropSapphire,
+                    color = CrystalColors.TextAccent,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
 
-        // Translucent Spherical Waterdrop Quick Actions (Child Mode, Add, Profiles, Alerts, Settings)
+        // Brushed-Gold / Spherical Waterdrop Quick Actions (Child Mode, Add, Profiles, Alerts, Settings)
+        val isDark = CrystalColors.isDark
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -962,7 +963,7 @@ private fun ControlPlusTopBar(
                 bottomColor = CrystalColors.WaterDropSapphire,
                 modifier = Modifier.testTag("corner_companion_mode_btn")
             ) {
-                Icon(Icons.Filled.PhonelinkLock, null, tint = CrystalColors.WaterDropSapphire, modifier = Modifier.size(18.dp))
+                Icon(Icons.Filled.PhonelinkLock, null, tint = if (isDark) Color(0xFFFDE68A) else CrystalColors.WaterDropSapphire, modifier = Modifier.size(18.dp))
             }
 
             CrystalCircleButton(
@@ -973,7 +974,7 @@ private fun ControlPlusTopBar(
                 bottomColor = CrystalColors.EmeraldDeep,
                 modifier = Modifier.testTag("corner_add_profile_btn")
             ) {
-                Icon(Icons.Filled.PersonAdd, null, tint = CrystalColors.EmeraldDeep, modifier = Modifier.size(18.dp))
+                Icon(Icons.Filled.PersonAdd, null, tint = if (isDark) Color(0xFFFDE68A) else CrystalColors.GoldDeep, modifier = Modifier.size(18.dp))
             }
 
             CrystalCircleButton(
@@ -984,7 +985,7 @@ private fun ControlPlusTopBar(
                 bottomColor = CrystalColors.OrangeDeep,
                 modifier = Modifier.testTag("corner_device_selector_btn")
             ) {
-                Icon(Icons.Filled.Devices, null, tint = CrystalColors.OrangeDeep, modifier = Modifier.size(18.dp))
+                Icon(Icons.Filled.Devices, null, tint = if (isDark) Color(0xFFFDBA74) else CrystalColors.OrangeDeep, modifier = Modifier.size(18.dp))
             }
 
             CrystalCircleButton(
@@ -996,7 +997,7 @@ private fun ControlPlusTopBar(
                 badgeCount = unreadAlerts,
                 modifier = Modifier.testTag("corner_alerts_btn")
             ) {
-                Icon(Icons.Filled.Notifications, null, tint = CrystalColors.GoldDeep, modifier = Modifier.size(18.dp))
+                Icon(Icons.Filled.Notifications, null, tint = if (isDark) Color(0xFFFDE68A) else CrystalColors.GoldDeep, modifier = Modifier.size(18.dp))
             }
 
             CrystalCircleButton(
@@ -1007,7 +1008,7 @@ private fun ControlPlusTopBar(
                 bottomColor = CrystalColors.MagentaDeep,
                 modifier = Modifier.testTag("corner_settings_btn")
             ) {
-                Icon(Icons.Filled.Settings, null, tint = CrystalColors.MagentaDeep, modifier = Modifier.size(18.dp))
+                Icon(Icons.Filled.Settings, null, tint = if (isDark) Color(0xFFE9D5FF) else CrystalColors.MagentaDeep, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -1026,6 +1027,7 @@ private fun ControlPlusBottomDock(
     onSelectTab: (ControlTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isDark = CrystalColors.isDark
     val items = listOf(
         WaterDockItem(ControlTab.HOME, Icons.Filled.Home, CrystalColors.WaterDropAqua, CrystalColors.WaterDropSapphire),
         WaterDockItem(ControlTab.CONTACTS, Icons.Filled.ContactPhone, CrystalColors.EmeraldBright, CrystalColors.EmeraldDeep),
@@ -1043,23 +1045,34 @@ private fun ControlPlusBottomDock(
             .shadow(
                 elevation = 16.dp,
                 shape = dockShape,
-                ambientColor = CrystalColors.WaterDropAqua.copy(alpha = 0.24f),
+                ambientColor = if (isDark) Color(0x77000000) else CrystalColors.WaterDropAqua.copy(alpha = 0.24f),
                 spotColor = CrystalColors.WaterDropCyan.copy(alpha = 0.26f)
             )
             .clip(dockShape)
             .background(
                 Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.74f),
-                        Color(0xFFEBF9FF).copy(alpha = 0.60f),
-                        Color(0xFFE0F4FF).copy(alpha = 0.52f)
-                    )
+                    if (isDark) {
+                        listOf(
+                            Color(0xEE7A5216),
+                            Color(0xEA5E3D0D),
+                            Color(0xEE4A3008)
+                        )
+                    } else {
+                        listOf(
+                            Color.White.copy(alpha = 0.78f),
+                            Color(0xFFFFF5FA).copy(alpha = 0.64f),
+                            Color(0xFFFCE7F3).copy(alpha = 0.54f)
+                        )
+                    }
                 )
             )
             .drawWithContent {
                 drawRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.65f), Color.Transparent),
+                        colors = listOf(
+                            Color.White.copy(alpha = if (isDark) 0.14f else 0.65f),
+                            Color.Transparent
+                        ),
                         startY = 0f,
                         endY = size.height * 0.42f
                     )
@@ -1101,16 +1114,24 @@ private fun ControlPlusBottomDock(
                             .clip(CircleShape)
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(Color.White.copy(alpha = 0.72f), item.topColor.copy(alpha = 0.16f))
+                                    if (isDark) {
+                                        listOf(Color(0xCC855B18), Color(0xE05E3D0D))
+                                    } else {
+                                        listOf(Color.White.copy(alpha = 0.72f), item.topColor.copy(alpha = 0.16f))
+                                    }
                                 )
                             )
-                            .border(1.1.dp, Color.White.copy(alpha = 0.88f), CircleShape),
+                            .border(
+                                1.1.dp,
+                                if (isDark) Color(0x88D8B25D) else Color.White.copy(alpha = 0.88f),
+                                CircleShape
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = item.icon,
                             contentDescription = item.tab.label,
-                            tint = item.bottomColor,
+                            tint = if (isDark) Color(0xFFE7C873) else item.bottomColor,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1119,7 +1140,11 @@ private fun ControlPlusBottomDock(
                 Text(
                     text = item.tab.label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (selected) item.bottomColor else CrystalColors.InkSecondary,
+                    color = when {
+                        selected && isDark -> Color(0xFFFDE68A)
+                        selected -> item.bottomColor
+                        else -> CrystalColors.InkSecondary
+                    },
                     fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

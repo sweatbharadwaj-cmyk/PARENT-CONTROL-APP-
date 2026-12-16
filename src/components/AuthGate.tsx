@@ -502,46 +502,44 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           </div>
 
           {/* Auth Method Selector: Google | Email & Password | Phone OTP */}
-          {!isChildMode && (
-            <div className="crystal-track mt-4 grid grid-cols-3 gap-1 rounded-2xl p-1">
-              <button
-                type="button"
-                onClick={() => handleSwitchMethod('google')}
-                className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-[11px] font-bold transition ${
-                  authMethod === 'google'
-                    ? 'crystal-btn-primary'
-                    : 'text-[#52357d] hover:text-[#241242]'
-                }`}
-              >
-                <Cloud className="h-3.5 w-3.5 shrink-0" />
-                <span>Google</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSwitchMethod('email')}
-                className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-[11px] font-bold transition ${
-                  authMethod === 'email'
-                    ? 'crystal-btn-primary'
-                    : 'text-[#52357d] hover:text-[#241242]'
-                }`}
-              >
-                <Mail className="h-3.5 w-3.5 shrink-0" />
-                <span>Email</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSwitchMethod('phone')}
-                className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-[11px] font-bold transition ${
-                  authMethod === 'phone'
-                    ? 'crystal-btn-primary'
-                    : 'text-[#52357d] hover:text-[#241242]'
-                }`}
-              >
-                <Phone className="h-3.5 w-3.5 shrink-0" />
-                <span>Phone OTP</span>
-              </button>
-            </div>
-          )}
+          <div className="crystal-track mt-4 grid grid-cols-3 gap-1 rounded-2xl p-1">
+            <button
+              type="button"
+              onClick={() => handleSwitchMethod('google')}
+              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-[11px] font-bold transition ${
+                authMethod === 'google'
+                  ? 'crystal-btn-primary'
+                  : 'text-[#52357d] hover:text-[#241242]'
+              }`}
+            >
+              <Cloud className="h-3.5 w-3.5 shrink-0" />
+              <span>Google</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSwitchMethod('email')}
+              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-[11px] font-bold transition ${
+                authMethod === 'email'
+                  ? 'crystal-btn-primary'
+                  : 'text-[#52357d] hover:text-[#241242]'
+              }`}
+            >
+              <Mail className="h-3.5 w-3.5 shrink-0" />
+              <span>Email</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSwitchMethod('phone')}
+              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-[11px] font-bold transition ${
+                authMethod === 'phone'
+                  ? 'crystal-btn-primary'
+                  : 'text-[#52357d] hover:text-[#241242]'
+              }`}
+            >
+              <Phone className="h-3.5 w-3.5 shrink-0" />
+              <span>Phone OTP</span>
+            </button>
+          </div>
 
           {/* Error / Notice / Success Banner */}
           {(authNotice || error) && (
@@ -583,7 +581,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           )}
 
           {/* METHOD 1: GOOGLE SIGN-IN / REGISTER */}
-          {(authMethod === 'google' || isChildMode) && (
+          {authMethod === 'google' && (
             <div className="mt-4 space-y-3.5">
               <div>
                 <h2 className="font-display text-lg font-extrabold text-[#241242]">
@@ -595,8 +593,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-[#52357d]">
                   {isChildMode
-                    ? 'Sign in with your Parent Google account so GPS, Screen Time, and SOS sync automatically.'
-                    : 'Works publicly with any Google email address worldwide. Instant cloud sync with zero subscription fees.'}
+                    ? 'Sign in with your Parent Google account so GPS, Screen Time, and SOS sync to Cloud Firestore.'
+                    : 'Works publicly with any Google email address worldwide. Instant Cloud Firestore sync.'}
                 </p>
               </div>
 
@@ -658,19 +656,23 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             </div>
           )}
 
-          {/* METHOD 2: EMAIL & PASSWORD (REGISTER-FIRST ON SERVER) */}
-          {!isChildMode && authMethod === 'email' && (
+          {/* METHOD 2: EMAIL & PASSWORD (REGISTER-FIRST ON SERVER, NO EMAIL VERIFICATION LINK) */}
+          {authMethod === 'email' && (
             <form onSubmit={handleEmailSubmit} noValidate className="mt-4 space-y-3.5">
               <div>
                 <h2 className="font-display text-lg font-extrabold text-[#241242]">
-                  {authTab === 'register'
-                    ? 'Register Free Parent Account'
-                    : 'Sign In with Email & Password'}
+                  {isChildMode
+                    ? 'Sign In Child Phone with Parent Email'
+                    : authTab === 'register'
+                      ? 'Register Free Parent Account'
+                      : 'Sign In with Email & Password'}
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-[#52357d]">
-                  {authTab === 'register'
-                    ? 'Creates your private server account with 200+ child profile slots, live GPS, and SQLite audit backups.'
-                    : 'Enter your registered email address or mobile number along with your password.'}
+                  {isChildMode
+                    ? 'Use the exact Email/Mobile and Password you registered in the Parent Console.'
+                    : authTab === 'register'
+                      ? 'Creates your private server account immediately using password authentication (no email OTP/link verification is sent).'
+                      : 'Enter your registered email address or mobile number along with your password.'}
                 </p>
               </div>
 
@@ -819,19 +821,23 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             </form>
           )}
 
-          {/* METHOD 3: REAL CARRIER SMS PHONE NUMBER + OTP (STRICTLY REGISTER-FIRST) */}
-          {!isChildMode && authMethod === 'phone' && (
+          {/* METHOD 3: CARRIER SMS PHONE NUMBER + OTP (REQUIRES CONFIGURED FIREBASE PHONE AUTH OR TWILIO) */}
+          {authMethod === 'phone' && (
             <div className="mt-4 space-y-3.5">
               <div>
                 <h2 className="font-display text-lg font-extrabold text-[#241242]">
-                  {authTab === 'register'
-                    ? 'Register with Mobile Number & SMS OTP'
-                    : 'Sign In with Mobile SMS OTP'}
+                  {isChildMode
+                    ? 'Sign In Child Phone with Mobile SMS OTP'
+                    : authTab === 'register'
+                      ? 'Register with Mobile Number & SMS OTP'
+                      : 'Sign In with Mobile SMS OTP'}
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-[#52357d]">
-                  {authTab === 'register'
-                    ? 'A real 6-digit SMS code is sent to your mobile number before creating your private server account.'
-                    : 'Only registered mobile numbers can request an SMS passcode. New users must register first.'}
+                  {isChildMode
+                    ? 'Enter your registered Parent mobile number to receive a live SMS OTP (requires Firebase Phone Auth or Twilio enabled).'
+                    : authTab === 'register'
+                      ? 'Sends a live 6-digit SMS code via Firebase Phone Auth or Twilio (must be enabled on the project; no fake OTPs are generated).'
+                      : 'Only registered mobile numbers can request an SMS passcode. Requires live Firebase Phone Auth or Twilio SMS.'}
                 </p>
               </div>
 

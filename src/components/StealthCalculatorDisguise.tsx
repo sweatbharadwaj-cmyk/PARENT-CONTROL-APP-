@@ -131,7 +131,7 @@ export const StealthCalculatorDisguise: React.FC<StealthCalculatorDisguiseProps>
         {justHiddenBanner && (
           <div className="crystal-chip-emerald flex items-start justify-between gap-2.5 rounded-2xl px-3.5 py-3 text-[11px]">
             <div className="leading-relaxed">
-              <span className="font-extrabold text-emerald-900">Stealth Mode Active:</span> App icon
+              <span className="font-extrabold text-amber-200">Stealth Mode Active:</span> App icon
               is hidden behind this Crystal Calculator. Enter PIN{' '}
               <span className="crystal-pill font-mono-num mx-0.5 inline-flex items-center rounded-lg px-1.5 py-0.5 font-extrabold text-[#8c24d0]">
                 {expectedPin} =
@@ -150,24 +150,26 @@ export const StealthCalculatorDisguise: React.FC<StealthCalculatorDisguiseProps>
           </div>
         )}
 
-        {/* 3D/8D Frosted Crystal Calculator Shell — zero black pills */}
+        {/* 3D/8D Frosted Crystal Calculator Shell */}
         <section
           aria-label="Calculator"
           className="crystal-phone-shell rounded-[34px] p-4 sm:p-5"
         >
           <div className="flex items-center justify-between px-1 pb-2.5 text-xs font-extrabold text-[#52357d]">
             <span>Calculator</span>
-            <span className="crystal-pill font-mono-num rounded-xl px-2.5 py-0.5 text-[10px] font-bold text-[#8c24d0]">
-              Standard
+            <span className="luxe-gold-ring-thin rounded-full">
+              <span className="crystal-pill font-mono-num inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold text-[#8c24d0]">
+                Standard
+              </span>
             </span>
           </div>
 
-          {/* Translucent Crystal Glass Readout Display */}
-          <div className="crystal-tile mb-4 rounded-2xl px-4 py-4 text-right">
-            <div className="font-mono-num min-h-[18px] truncate text-xs font-semibold text-[#6c4b9e]">
+          {/* Dark-Radial / Frosted Readout Display */}
+          <div className="luxe-radial-well mb-4 rounded-2xl px-4 py-4 text-right">
+            <div className="font-mono-num min-h-[18px] truncate text-xs font-semibold text-amber-200">
               {expression || '\u00A0'}
             </div>
-            <div className="font-mono-num mt-1 truncate text-4xl font-extrabold tracking-tight text-[#241242]">
+            <div className="font-mono-num mt-1 truncate text-4xl font-extrabold tracking-tight text-white">
               {display}
             </div>
           </div>

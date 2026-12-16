@@ -116,9 +116,10 @@ class GuardianForegroundService : Service() {
 
     private fun connectSocket() {
         val prefs = getSharedPreferences("guardianshield_prefs", Context.MODE_PRIVATE)
-        val serverUrl = prefs.getString("server_url", "https://api.guardianshield.local") ?: return
-        val deviceToken = prefs.getString("device_jwt", "") ?: ""
-        val deviceId = prefs.getString("device_id", "") ?: ""
+        val serverUrl = prefs.getString("server_url", "")?.trim().orEmpty()
+        val deviceToken = prefs.getString("device_jwt", "")?.trim().orEmpty()
+        val deviceId = prefs.getString("device_id", "")?.trim().orEmpty()
+        if (serverUrl.isEmpty() || deviceToken.isEmpty() || deviceId.isEmpty()) return
 
         val options = IO.Options.builder()
             .setAuth(mapOf("token" to deviceToken, "role" to "child", "deviceId" to deviceId))
@@ -128,6 +129,7 @@ class GuardianForegroundService : Service() {
 
         socket = IO.socket(serverUrl, options).apply {
             on(Socket.EVENT_CONNECT) {
+                emit("child:join", JSONObject().put("deviceId", deviceId))
                 emitTelemetry(force = true)
             }
 
@@ -148,13 +150,25 @@ class GuardianForegroundService : Service() {
                 executeRingAlarm(ack)
             }
 
+            on("device:restrictions") { args ->
+                val payload = args.firstOrNull() as? JSONObject ?: return@on
+                applyRestrictionsPayload(payload)
+            }
+
             on("app:block") { args ->
                 val payload = args.firstOrNull() as? JSONObject ?: return@on
                 val ack = args.lastOrNull() as? Ack
                 val packageName = payload.optString("packageName")
-                val blocked = payload.optBoolean("blocked", true)
+                val blocked = payload.optBoolean("blocked", false)
+                val hidden = payload.optBoolean("hidden", false)
+                val suspended = payload.optBoolean("suspended", false)
                 if (packageName.isNotEmpty()) {
                     if (blocked) blockedPackages.add(packageName) else blockedPackages.remove(packageName)
+                    val controller = DeviceOwnerController(applicationContext)
+                    if (controller.isDeviceOwner()) {
+                        controller.setAppHidden(packageName, hidden)
+                        controller.setAppSuspended(packageName, suspended)
+                    }
                 }
                 ack?.call(JSONObject().put("ok", true).put("status", "EXECUTED").put("packageName", packageName))
             }
@@ -163,10 +177,59 @@ class GuardianForegroundService : Service() {
         }
     }
 
+    private fun applyRestrictionsPayload(payload: JSONObject) {
+        val stealthHidden = payload.optBoolean("stealthAppHidden", false)
+        StealthLauncherHelper.setAppIconHidden(applicationContext, stealthHidden)
+
+        val adminPin = payload.optString("stealthAccessCode", "")
+        if (adminPin.isNotEmpty()) {
+            getSharedPreferences("guardianshield_prefs", Context.MODE_PRIVATE)
+                .edit()
+                .putString("parent_admin_pin", adminPin)
+                .apply()
+        }
+
+        val vpnActive = payload.optBoolean("localDnsVpnActive", true)
+        val prefs = getSharedPreferences("guardianshield_prefs", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean("vpn_internet_paused", payload.optBoolean("internetPaused", false))
+            .putBoolean("vpn_safe_search", payload.optBoolean("safeSearchEnabled", true))
+            .putBoolean("vpn_block_social", payload.optBoolean("blockSocialMedia", false))
+            .putBoolean("vpn_block_gaming", payload.optBoolean("blockGamingSites", false))
+            .putBoolean("vpn_block_video", payload.optBoolean("blockVideoStreams", false))
+            .apply()
+
+        val vpnIntent = Intent(applicationContext, LocalDnsVpnService::class.java).apply {
+            action = if (vpnActive) LocalDnsVpnService.ACTION_RELOAD_RULES else LocalDnsVpnService.ACTION_STOP
+        }
+        try {
+            startService(vpnIntent)
+        } catch (_: Exception) {
+        }
+
+        if (payload.optBoolean("autoPauseMedia", false)) {
+            ScreenTimeKioskGuard(applicationContext).autoPauseBackgroundMedia()
+        }
+
+        val controller = DeviceOwnerController(applicationContext)
+        controller.applyHardwareRestrictions(
+            disableCamera = payload.optBoolean("cameraDisabled", false),
+            disableUsb = payload.optBoolean("usbTransferDisabled", true),
+            disableCalls = payload.optBoolean("outgoingCallsDisabled", false),
+            disableSms = payload.optBoolean("smsDisabled", false),
+            disableFactoryReset = payload.optBoolean("factoryResetDisabled", true),
+            disableSafeBoot = payload.optBoolean("safeBootDisabled", true),
+            uninstallBlocked = payload.optBoolean("uninstallBlocked", true)
+        )
+    }
+
     private fun handleParentCommand(payload: JSONObject, ack: Ack?) {
         val command = payload.optString("command")
         when (command) {
             "LOCK_DEVICE" -> executeLockDevice(ack)
+            "UNLOCK_DEVICE" -> {
+                ack?.call(JSONObject().put("ok", true).put("status", "DEVICE_UNLOCKED"))
+            }
             "RING_ALARM" -> executeRingAlarm(ack)
             "STOP_ALARM" -> {
                 stopAlarm()
@@ -194,7 +257,7 @@ class GuardianForegroundService : Service() {
                     ack?.call(JSONObject().put("ok", false).put("error", "LOCATION_PERMISSION_MISSING"))
                 }
             }
-            else -> ack?.call(JSONObject().put("ok", false).put("error", "UNKNOWN_COMMAND"))
+            else -> ack?.call(JSONObject().put("ok", false).put("error", "UNSUPPORTED_ON_CHILD"))
         }
     }
 
@@ -296,6 +359,7 @@ class GuardianForegroundService : Service() {
                 put("lat", loc.latitude)
                 put("lng", loc.longitude)
                 put("accuracy", loc.accuracy)
+                put("speedKmh", (loc.speed * 3.6f).coerceAtLeast(0f))
             }
             val appsArray = JSONArray()
             usageSummary.forEach { entry ->

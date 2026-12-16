@@ -1,0 +1,396 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_emerald_jewel"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:background="@drawable/bg_gold_ring_badge">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:text="C+"
+                    android:textColor="#FFF4D2"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Control+ Child Shield"
+                    android:textColor="#FFFFFF"
+                    android:textSize="21sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="NATIVE TELEMETRY &amp; PROTECTION"
+                    android:letterSpacing="0.08"
+                    android:textColor="#F3D47E"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvStatusSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Not paired yet. Enter Parent Server credentials to connect this phone."
+            android:textColor="#FFF1CC"
+            android:textSize="13sp" />
+
+        <!-- Pairing Form Container -->
+        <LinearLayout
+            android:id="@+id/layoutPairingForm"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_obsidian_glass_card"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="1. SERVER &amp; PARENT LOGIN"
+                android:letterSpacing="0.06"
+                android:textColor="#F3D47E"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/etServerUrl"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_obsidian_input"
+                android:hint="Server URL (https://your-domain.com)"
+                android:inputType="textUri"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#F5DBA0"
+                android:textSize="13sp" />
+
+            <EditText
+                android:id="@+id/etParentIdentifier"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_obsidian_input"
+                android:hint="Parent Registered Email or Mobile"
+                android:inputType="textEmailAddress"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#F5DBA0"
+                android:textSize="13sp" />
+
+            <EditText
+                android:id="@+id/etParentPassword"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_obsidian_input"
+                android:hint="Parent Account Password"
+                android:inputType="textPassword"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#F5DBA0"
+                android:textSize="13sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="2. CHILD PROFILE DETAILS"
+                android:letterSpacing="0.06"
+                android:textColor="#F3D47E"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/etChildName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_obsidian_input"
+                android:hint="Child Full Name (e.g. Aarav)"
+                android:inputType="textPersonName"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#F5DBA0"
+                android:textSize="13sp" />
+
+            <EditText
+                android:id="@+id/etChildPhone"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_obsidian_input"
+                android:hint="Child Mobile (e.g. +919811022001)"
+                android:inputType="phone"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#F5DBA0"
+                android:textSize="13sp" />
+
+            <EditText
+                android:id="@+id/etPairingCode"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_obsidian_input"
+                android:hint="Group Code (e.g. GRP-FAM101) or 6-digit OTP"
+                android:inputType="textCapCharacters"
+                android:text="GRP-FAM101"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#F5DBA0"
+                android:textSize="13sp" />
+
+            <EditText
+                android:id="@+id/etAdminPin"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_obsidian_input"
+                android:hint="Local Admin PIN (default 2468)"
+                android:inputType="numberPassword"
+                android:maxLength="6"
+                android:text="2468"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#F5DBA0"
+                android:textSize="13sp" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnPairDevice"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_glossy_lime_btn"
+                android:stateListAnimator="@null"
+                android:text="Pair &amp; Start Background Protection"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Paired Active Dashboard -->
+        <LinearLayout
+            android:id="@+id/layoutActiveDashboard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_obsidian_glass_card"
+            android:orientation="vertical"
+            android:padding="18dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/tvPairedInfo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Active Child Device"
+                android:textColor="#FDE68A"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnSendSos"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_glossy_ruby_btn"
+                android:stateListAnimator="@null"
+                android:text="SEND EMERGENCY SOS NOW"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnSyncNow"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_glossy_lime_btn"
+                android:stateListAnimator="@null"
+                android:text="Sync Contacts, Calls &amp; App Usage Now"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Native Android System Permissions -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_obsidian_glass_card"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="REQUIRED ANDROID NATIVE PERMISSIONS"
+                android:letterSpacing="0.06"
+                android:textColor="#F3D47E"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvPermissionChecklist"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Checking native permissions..."
+                android:textColor="#FFF1CC"
+                android:textSize="11sp" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnGrantRuntimePerms"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_glossy_lime_btn"
+                android:paddingHorizontal="14dp"
+                android:stateListAnimator="@null"
+                android:text="1. Grant GPS, Contacts, Call Log &amp; Notifications"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnUsageAccess"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_obsidian_pill_btn"
+                android:paddingHorizontal="14dp"
+                android:stateListAnimator="@null"
+                android:text="2. Enable Usage Stats (Screen Time &amp; App Block)"
+                android:textAllCaps="false"
+                android:textColor="#FFF8E1"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnOverlayPerm"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_obsidian_pill_btn"
+                android:paddingHorizontal="14dp"
+                android:stateListAnimator="@null"
+                android:text="3. Allow Display Over Other Apps (Block Overlay)"
+                android:textAllCaps="false"
+                android:textColor="#FFF8E1"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnNotificationAccess"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_obsidian_pill_btn"
+                android:paddingHorizontal="14dp"
+                android:stateListAnimator="@null"
+                android:text="4. Enable Notification Listener (WhatsApp Risk Alerts)"
+                android:textAllCaps="false"
+                android:textColor="#FFF8E1"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnDeviceAdmin"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_obsidian_pill_btn"
+                android:paddingHorizontal="14dp"
+                android:stateListAnimator="@null"
+                android:text="5. Activate Device Admin (Lock &amp; Anti-Uninstall)"
+                android:textAllCaps="false"
+                android:textColor="#FFF8E1"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnEnableVpnFirewall"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_obsidian_pill_btn"
+                android:paddingHorizontal="14dp"
+                android:stateListAnimator="@null"
+                android:text="6. Enable Acutis Local DNS Web Filter VPN"
+                android:textAllCaps="false"
+                android:textColor="#FFF8E1"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- PIN-Protected Reset -->
+        <LinearLayout
+            android:id="@+id/layoutAdminReset"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_obsidian_glass_card"
+            android:orientation="vertical"
+            android:padding="18dp"
+            android:visibility="gone">
+
+            <EditText
+                android:id="@+id/etVerifyPin"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_obsidian_input"
+                android:hint="Enter Admin PIN to Unpair / Show Form"
+                android:inputType="numberPassword"
+                android:maxLength="6"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#F5DBA0"
+                android:textSize="13sp" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnUnpairWithPin"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_obsidian_pill_btn"
+                android:stateListAnimator="@null"
+                android:text="Verify PIN &amp; Unpair Device"
+                android:textAllCaps="false"
+                android:textColor="#FFF4D2"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

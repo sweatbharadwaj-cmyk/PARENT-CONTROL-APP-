@@ -918,6 +918,72 @@ export function createCleanPairedDevice(params: {
   };
 }
 
+export function normalizeCallDirection(rawDirection: unknown): 'INCOMING' | 'OUTGOING' | 'MISSED' {
+  if (rawDirection === 'INCOMING') return 'INCOMING';
+  if (rawDirection === 'MISSED') return 'MISSED';
+  if (rawDirection === 'OUTGOING') return 'OUTGOING';
+  const dirNum = Number(rawDirection);
+  if (dirNum === 1) return 'INCOMING';
+  if (dirNum === 3 || dirNum === 5 || dirNum === 6) return 'MISSED';
+  return 'OUTGOING';
+}
+
+export interface SyncedAppUsageInput {
+  packageName?: string;
+  appName?: string;
+  minutesUsed?: number;
+}
+
+export function ingestSyncedAppUsage(
+  device: Pick<FleetDevice, 'id' | 'apps' | 'screenTimeUsedMin'>,
+  rawEntries: SyncedAppUsageInput[]
+): number {
+  if (!Array.isArray(rawEntries) || rawEntries.length === 0) return 0;
+  let totalMinutes = 0;
+  let updatedCount = 0;
+  for (const entry of rawEntries.slice(0, 30)) {
+    const pkg = String(entry?.packageName || '').trim();
+    const appName = String(entry?.appName || pkg).trim();
+    const minutesUsed = Math.max(0, Math.min(1440, Math.round(Number(entry?.minutesUsed || 0))));
+    if (!pkg) continue;
+    totalMinutes += minutesUsed;
+    updatedCount += 1;
+    const existingApp = device.apps.find((a) => a.packageName === pkg);
+    if (existingApp) {
+      existingApp.minutesUsedToday = minutesUsed;
+      if (appName && !existingApp.appName) existingApp.appName = appName;
+    } else if (device.apps.length < 30) {
+      const lowerPkg = pkg.toLowerCase();
+      const category: 'Browser' | 'Gaming' | 'Messaging' | 'Social' | 'Video' =
+        lowerPkg.includes('whatsapp') || lowerPkg.includes('telegram') || lowerPkg.includes('messaging')
+          ? 'Messaging'
+          : lowerPkg.includes('youtube') || lowerPkg.includes('video') || lowerPkg.includes('netflix')
+            ? 'Video'
+            : lowerPkg.includes('game') || lowerPkg.includes('freefire') || lowerPkg.includes('pubg') || lowerPkg.includes('roblox')
+              ? 'Gaming'
+              : lowerPkg.includes('chrome') || lowerPkg.includes('browser')
+                ? 'Browser'
+                : 'Social';
+      device.apps.push({
+        id: `${device.id}-${pkg.replace(/[^a-zA-Z0-9]+/g, '-')}`,
+        packageName: pkg,
+        appName,
+        category,
+        minutesUsedToday: minutesUsed,
+        dailyLimitMinutes: 60,
+        blocked: false,
+        hidden: false,
+        suspended: false,
+      });
+    }
+  }
+  if (totalMinutes > 0) {
+    device.screenTimeUsedMin = Math.min(1440, totalMinutes);
+  }
+  return updatedCount;
+}
+
+
 
 
 

@@ -14,6 +14,7 @@ import {
   PhoneCall,
   Plus,
   Search,
+  SlidersHorizontal,
   Smartphone,
   Trash2,
   Users,
@@ -29,10 +30,12 @@ import { ContactsCallsView } from './components/ContactsCallsView';
 import { DualAirDroidHub } from './components/DualAirDroidHub';
 import { FleetCommandView } from './components/FleetCommandView';
 import { FleetMapView } from './components/FleetMapView';
+import { LuxeQuickHubModal } from './components/LuxeQuickHubModal';
 import { OfflineBanner, PWAInstallButton } from './components/PWAInstallButton';
 import { QuadScreenCastView } from './components/QuadScreenCastView';
 import { StandaloneChildApp } from './components/StandaloneChildApp';
 import { useGuardianSocket } from './hooks/useGuardianSocket';
+import { useLuxeUiPrefs } from './theme/luxeTheme';
 
 type NavSection = 'dual' | 'contacts' | 'map' | 'mirror' | 'apps' | 'fleet' | 'kotlin';
 
@@ -60,6 +63,8 @@ export default function App() {
     return localStorage.getItem('guardianshield_child_device_id') || '';
   });
   const [showAddChildModal, setShowAddChildModal] = useState(false);
+  const [showQuickHub, setShowQuickHub] = useState(false);
+  const [luxePrefs, updateLuxePrefs] = useLuxeUiPrefs();
   const [drawer, setDrawer] = useState<'none' | 'alerts' | 'children' | 'menu'>('none');
   const [childSearch, setChildSearch] = useState('');
   const [showAllChildren, setShowAllChildren] = useState(false);
@@ -272,7 +277,9 @@ export default function App() {
             aria-label="Switch active child"
             className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-2xl py-1 pr-1 text-left transition hover:opacity-90 active:scale-[0.98] sm:gap-2.5 sm:pr-2"
           >
-            <Google1Logo size="sm" className="sm:h-10 sm:w-10" />
+            <span className="luxe-gold-ring-thin inline-flex shrink-0 rounded-full">
+              <Google1Logo size="sm" className="sm:h-10 sm:w-10" />
+            </span>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <span className="truncate font-display text-[13px] font-extrabold text-[#241242] sm:text-[15px]">
@@ -286,7 +293,7 @@ export default function App() {
               <div className="font-mono-num flex items-center gap-1.5 text-[10px] font-semibold text-[#5a3a8a]">
                 <span
                   className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${
-                    cloudConnected ? 'bg-emerald-500' : 'bg-amber-500'
+                    cloudConnected ? 'bg-amber-300' : 'bg-orange-400'
                   }`}
                 />
                 <span className="truncate">
@@ -322,6 +329,17 @@ export default function App() {
                 Child<span className="hidden sm:inline"> App</span>
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setShowQuickHub(true)}
+              aria-label="Open Controls & Quick Hub"
+              className="luxe-gold-ring-thin inline-flex h-9 w-9 items-center justify-center rounded-full transition hover:scale-105 sm:h-10 sm:w-10"
+            >
+              <span className="flex h-full w-full items-center justify-center rounded-full bg-[#7a5216] text-amber-200">
+                <SlidersHorizontal className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              </span>
+            </button>
 
             <button
               type="button"
@@ -389,6 +407,8 @@ export default function App() {
             onOpenAddChild={() => setShowAddChildModal(true)}
             onOpenStandaloneChild={() => setRoleMode('child')}
             onDownloadWhatsAppDb={downloadWhatsAppAuditDb}
+            luxePrefs={luxePrefs}
+            onOpenQuickHub={() => setShowQuickHub(true)}
           />
         )}
 
@@ -505,16 +525,10 @@ export default function App() {
               type="button"
               onClick={() => setActiveNav(item.id)}
               className={`flex min-h-[50px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[18px] px-1 py-1.5 text-[10px] font-bold tracking-tight transition sm:min-h-[52px] sm:gap-1 sm:rounded-[20px] sm:px-1.5 sm:text-[11px] ${
-                isActive
-                  ? 'crystal-dock-active text-[#7c1bd0]'
-                  : 'border border-transparent text-[#5a3a8a] hover:bg-white/45 hover:text-[#241242]'
+                isActive ? 'crystal-dock-active' : 'crystal-dock-idle'
               }`}
             >
-              <Icon
-                className={`h-[18px] w-[18px] shrink-0 transition sm:h-[19px] sm:w-[19px] ${
-                  isActive ? 'text-[#7c1bd0]' : 'text-[#5a3a8a]'
-                }`}
-              />
+              <Icon className="h-[18px] w-[18px] shrink-0 transition sm:h-[19px] sm:w-[19px]" />
               <span className="max-w-full truncate">{item.label}</span>
             </button>
           );
@@ -766,6 +780,18 @@ export default function App() {
                   </button>
                 </div>
 
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawer('none');
+                    setShowQuickHub(true);
+                  }}
+                  className="crystal-btn-emerald flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl text-xs font-extrabold"
+                >
+                  <SlidersHorizontal className="h-4 w-4" />
+                  Controls, Themes &amp; Quick Hub
+                </button>
+
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <PWAInstallButton label="Install Parent PWA" />
                   <button
@@ -785,6 +811,33 @@ export default function App() {
           </div>
         </div>
       )}
+
+      <LuxeQuickHubModal
+        isOpen={showQuickHub}
+        onClose={() => setShowQuickHub(false)}
+        prefs={luxePrefs}
+        onUpdatePrefs={updateLuxePrefs}
+        device={selectedDevice}
+        devicesCount={devices.length}
+        unreadAlertsCount={openAlertsCount}
+        stealthEnabled={Boolean(selectedDevice?.restrictions?.stealthAppHidden)}
+        driveAutoSync={driveAutoSyncEnabled}
+        onToggleStealth={() => {
+          if (selectedDevice) {
+            void updateRestrictions(selectedDevice.id, {
+              stealthAppHidden: !selectedDevice.restrictions?.stealthAppHidden,
+              uninstallBlocked: true,
+            });
+          }
+        }}
+        onToggleDriveAutoSync={() => {
+          void setDriveAutoSync(!driveAutoSyncEnabled, effectiveSelectedId);
+        }}
+        onNavigate={(section) => setActiveNav(section)}
+        onOpenAddChild={() => setShowAddChildModal(true)}
+        onOpenChildPicker={() => setDrawer('children')}
+        onOpenChildApp={() => setRoleMode('child')}
+      />
 
       {/* Add Child & Child App Setup Wizard */}
       <AddChildWizardModal

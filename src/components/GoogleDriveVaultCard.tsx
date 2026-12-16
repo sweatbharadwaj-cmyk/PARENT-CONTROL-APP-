@@ -286,8 +286,8 @@ export const GoogleDriveVaultCard: React.FC<GoogleDriveVaultCardProps> = ({
 
           {driveLoading ? (
             <div className="space-y-2">
-              <div className="h-12 animate-pulse rounded-2xl bg-white/55" />
-              <div className="h-12 animate-pulse rounded-2xl bg-white/55" />
+              <div className="crystal-tile h-12 animate-pulse rounded-2xl opacity-70" />
+              <div className="crystal-tile h-12 animate-pulse rounded-2xl opacity-70" />
             </div>
           ) : driveFiles.length === 0 ? (
             <div className="crystal-tile rounded-2xl p-4 text-center">

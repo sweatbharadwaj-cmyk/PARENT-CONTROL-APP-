@@ -544,7 +544,7 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
         <div className="crystal-panel overflow-hidden rounded-[26px]">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[660px] text-left text-xs">
-              <thead className="border-b border-white/55 bg-white/50 text-[11px] font-bold uppercase tracking-wider text-[#52357d]">
+              <thead className="crystal-surface-sub border-b text-[11px] font-bold uppercase tracking-wider text-[#52357d]">
                 <tr>
                   <th className="px-4 py-3">Sel</th>
                   <th className="px-4 py-3">Child</th>
@@ -553,11 +553,11 @@ export const FleetCommandView: React.FC<FleetCommandViewProps> = ({
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/50">
+              <tbody className="divide-y divide-white/20">
                 {pagedDevices.map((device) => {
                   const safetyScore = computeSafetyScore(device);
                   return (
-                    <tr key={device.id} className="hover:bg-white/45">
+                    <tr key={device.id} className="hover:bg-white/5">
                       <td className="px-4 py-2.5">
                         <input
                           type="checkbox"

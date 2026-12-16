@@ -407,7 +407,7 @@ fun ContactsExportScreen(
                                     text = contact.phone,
                                     style = MaterialTheme.typography.labelLarge,
                                     fontFamily = JetBrainsMono,
-                                    color = CrystalColors.WaterDropSapphire
+                                    color = CrystalColors.TextAccent
                                 )
                                 Text(
                                     text = "${contact.callCount} logs • ${contact.lastContactedLabel}${if (contact.riskNote.isNotBlank()) " • ${contact.riskNote}" else ""}",
@@ -426,7 +426,7 @@ fun ContactsExportScreen(
                                 bottomColor = CrystalColors.EmeraldDeep,
                                 modifier = Modifier.testTag("dial_contact_${contact.id}")
                             ) {
-                                Icon(Icons.Filled.Call, contentDescription = null, tint = CrystalColors.EmeraldDeep, modifier = Modifier.size(19.dp))
+                                Icon(Icons.Filled.Call, contentDescription = null, tint = CrystalColors.TextEmerald, modifier = Modifier.size(19.dp))
                             }
                         }
 
@@ -535,7 +535,7 @@ fun ContactsExportScreen(
                                     text = call.phone,
                                     style = MaterialTheme.typography.labelLarge,
                                     fontFamily = JetBrainsMono,
-                                    color = CrystalColors.WaterDropSapphire
+                                    color = CrystalColors.TextAccent
                                 )
                                 Text(
                                     text = "${call.direction} • ${call.timestampLabel} • ${call.locationLabel}",
@@ -553,7 +553,7 @@ fun ContactsExportScreen(
                                 topColor = CrystalColors.EmeraldBright,
                                 bottomColor = CrystalColors.EmeraldDeep
                             ) {
-                                Icon(Icons.Filled.Call, contentDescription = null, tint = CrystalColors.EmeraldDeep, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Filled.Call, contentDescription = null, tint = CrystalColors.TextEmerald, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -570,7 +570,7 @@ fun ContactsExportScreen(
 
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            containerColor = Color(0xF5F4FBFF),
+            containerColor = CrystalColors.DialogSurface,
             shape = RoundedCornerShape(26.dp),
             title = { Text("Add Contact to Monitor", fontWeight = FontWeight.Bold, color = CrystalColors.InkPrimary) },
             text = {

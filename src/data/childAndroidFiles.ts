@@ -27,30 +27,23 @@ class DeviceOwnerController(private val context: Context) {
   private val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
   private val admin = ComponentName(context, GuardianDeviceAdmin::class.java)
 
+  fun isDeviceOwner(): Boolean = dpm.isDeviceOwnerApp(context.packageName)
+
   fun setAppHidden(packageName: String, hidden: Boolean) {
+    if (!isDeviceOwner()) return
     dpm.setApplicationHidden(admin, packageName, hidden)
   }
 
   fun setAppSuspended(packageName: String, suspended: Boolean) {
+    if (!isDeviceOwner()) return
     dpm.setPackagesSuspended(admin, arrayOf(packageName), suspended)
   }
 
   fun setUninstallBlocked(packageName: String, blocked: Boolean) {
+    if (!isDeviceOwner()) return
     dpm.setUninstallBlocked(admin, packageName, blocked)
     toggleRestriction(UserManager.DISALLOW_UNINSTALL_APPS, blocked)
     toggleRestriction(UserManager.DISALLOW_APPS_CONTROL, blocked)
-  }
-
-  /**
-   * Uninstall is strictly forbidden until the verified Parent Admin PIN is supplied.
-   */
-  fun authorizeUninstallWithAdminPin(enteredPin: String, expectedPin: String): Boolean {
-    if (enteredPin.trim().length < 4 || enteredPin.trim() != expectedPin.trim()) {
-      setUninstallBlocked(context.packageName, true)
-      return false
-    }
-    setUninstallBlocked(context.packageName, false)
-    return true
   }
 
   fun applyHardwareRestrictions(
@@ -59,16 +52,17 @@ class DeviceOwnerController(private val context: Context) {
     disableCalls: Boolean,
     disableSms: Boolean,
     disableFactoryReset: Boolean,
-    disableSafeBoot: Boolean
+    disableSafeBoot: Boolean,
+    uninstallBlocked: Boolean = true
   ) {
+    if (!isDeviceOwner()) return
     dpm.setCameraDisabled(admin, disableCamera)
     toggleRestriction(UserManager.DISALLOW_USB_FILE_TRANSFER, disableUsb)
     toggleRestriction(UserManager.DISALLOW_OUTGOING_CALLS, disableCalls)
     toggleRestriction(UserManager.DISALLOW_SMS, disableSms)
     toggleRestriction(UserManager.DISALLOW_FACTORY_RESET, disableFactoryReset)
     toggleRestriction(UserManager.DISALLOW_SAFE_BOOT, disableSafeBoot)
-    // Always enforce Control+ anti-uninstall protection until Admin PIN is verified
-    setUninstallBlocked(context.packageName, true)
+    setUninstallBlocked(context.packageName, uninstallBlocked)
   }
 
   private fun toggleRestriction(key: String, enabled: Boolean) {
@@ -81,76 +75,25 @@ class DeviceOwnerController(private val context: Context) {
     path: 'child-android/app/src/main/java/com/guardianshield/child/LocalDnsVpnService.kt',
     title: 'LocalDnsVpnService.kt (Acutis VPN)',
     summary:
-      'Acutis-inspired on-device local VPN & DNS sinkhole blocking adult, gambling, malware, social media & proxy domains with zero external server.',
-    code: `package com.guardianshield.child
-
-import android.net.VpnService
-import android.os.ParcelFileDescriptor
-
-/**
- * Acutis-inspired On-Device Local VPN DNS Firewall:
- * Intercepts UDP/53 DNS queries locally on the child phone and sinkholes
- * Adult, Gambling, Malware, Proxy & Parent-blocked domains to 0.0.0.0.
- */
-class LocalDnsVpnService : VpnService() {
-  private var vpnInterface: ParcelFileDescriptor? = null
-  private val blockedDomains = mutableSetOf("dark-proxy.net", "anon-drop.org")
-
-  fun startLocalFirewall() {
-    val builder = Builder()
-      .setSession("Control+ Acutis Local DNS")
-      .addAddress("10.111.222.1", 32)
-      .addDnsServer("10.111.222.2")
-      .addRoute("10.111.222.2", 32)
-    vpnInterface = builder.establish()
-  }
-
-  fun shouldSinkhole(domain: String): Boolean {
-    val host = domain.lowercase().trim()
-    return blockedDomains.any { host == it || host.endsWith(".$it") }
-  }
-
-  override fun onDestroy() {
-    vpnInterface?.close()
-    super.onDestroy()
-  }
+      'On-device VpnService intercepting UDP/53 DNS queries locally, sinkholing blocked/adult/social/gaming domains to 0.0.0.0, and forwarding allowed queries via protected socket.',
+    code: `class LocalDnsVpnService : VpnService() {
+  // Establishes 10.111.222.1/32 TUN interface with virtual DNS 10.111.222.2
+  // Reads IPv4 UDP/53 packets, extracts QNAME, checks shouldSinkhole(domain)
+  // Replies 0.0.0.0 for blocked queries & forwards allowed queries over protect(DatagramSocket) -> 1.1.1.1
 }`,
   },
   {
     path: 'child-android/app/src/main/java/com/guardianshield/child/ScreenTimeKioskGuard.kt',
     title: 'ScreenTimeKioskGuard.kt (CST)',
     summary:
-      'Child Screen Time (CST) minute-by-minute credit tracker, kiosk overlay disabling Home/Back/Recent buttons when blocked, and AudioManager media auto-pause.',
-    code: `package com.guardianshield.child
-
-import android.app.Activity
-import android.content.Context
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
-import android.media.AudioManager
-
-/**
- * Child Screen Time (CST) Tamper Guard:
- * 1) Tracks credit-based screen time minute-by-minute
- * 2) Auto-pauses YouTube / Spotify / Reels audio via AudioFocus takeover
- * 3) Engages LockTask Kiosk Mode to disable Home, Back & Recents when blocked
- */
-class ScreenTimeKioskGuard(private val context: Context) {
-  fun autoPauseBackgroundMedia() {
-    val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-      .setAudioAttributes(
-        AudioAttributes.Builder()
-          .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-          .build()
-      )
-      .build()
-    am.requestAudioFocus(req)
-  }
-
+      'Child Screen Time (CST) guard: requests transient AudioFocus to auto-pause background YouTube/Spotify/Reels playback and engages LockTask Mode on blocked apps.',
+    code: `class ScreenTimeKioskGuard(private val context: Context) {
+  fun autoPauseBackgroundMedia() { /* Requests AudioFocusRequest AUDIOFOCUS_GAIN_TRANSIENT */ }
   fun engageKioskBlock(activity: Activity) {
     autoPauseBackgroundMedia()
-    activity.startLockTask() // Disables Home, Back, and Recent Apps keys
+    if (dpm.isDeviceOwnerApp(context.packageName) || dpm.isLockTaskPermitted(context.packageName)) {
+      activity.startLockTask()
+    }
   }
 }`,
   },
@@ -158,20 +101,18 @@ class ScreenTimeKioskGuard(private val context: Context) {
     path: 'child-android/app/src/main/java/com/guardianshield/child/GuardianForegroundService.kt',
     title: 'GuardianForegroundService.kt (KidSafe)',
     summary:
-      'Persistent KidSafe foreground engine: live ±2m GNSS GPS, geofencing alerts, call/SMS log monitoring, and instant Socket.io remote lock/unlock.',
+      'Persistent foreground telemetry & command engine: live GNSS GPS + speedKmh, UsageStats appUsage reporting, LocalDnsVpnService policy sync, and Socket.IO remote lock/ring.',
     code: `class GuardianForegroundService : Service() {
   // Uses Priority.PRIORITY_HIGH_ACCURACY + 1m minUpdateDistanceMeters + REQUEST_GPS_PING
-  // Emits live telemetry:update (6-decimal GNSS lat/lng, accuracy, battery, activeApp)
-  // Listens for parent:command (LOCK_DEVICE, UNLOCK_DEVICE, RING_ALARM, BLOCK_APP, REQUEST_GPS_PING)
-  // Invokes ack?.call(JSONObject().put("ok", true).put("status", "DEVICE_LOCKED"))
-  // Runs foreground UsageStatsManager watcher -> triggers ScreenTimeKioskGuard
+  // Emits telemetry:update (lat, lng, accuracy, speedKmh, battery, activeApp, appUsage[])
+  // Syncs device:restrictions -> StealthLauncherHelper, LocalDnsVpnService, ScreenTimeKioskGuard, DeviceOwnerController
 }`,
   },
   {
     path: 'child-android/app/src/main/AndroidManifest.xml',
     title: 'AndroidManifest.xml',
     summary:
-      'Foreground location & media projection types, LocalDnsVpnService, NotificationListenerService, DeviceAdminReceiver, Call/SMS & boot recovery.',
+      'Foreground location & media projection types, LocalDnsVpnService (BIND_VPN_SERVICE), NotificationListenerService, DeviceAdminReceiver, Call/SMS & boot recovery.',
     code: `<manifest package="com.guardianshield.child">
   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
   <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
@@ -190,16 +131,8 @@ class ScreenTimeKioskGuard(private val context: Context) {
     path: 'child-android/app/src/main/java/com/guardianshield/child/StealthLauncherHelper.kt',
     title: 'StealthLauncherHelper.kt (App Hide)',
     summary:
-      'AirDroid-style Stealth Mode: hides Control+ icon from home/drawer while locking uninstall and reopening via secret dialer *#*#2468#*#*.',
-    code: `package com.guardianshield.child
-
-import android.app.admin.DevicePolicyManager
-import android.content.ComponentName
-import android.content.Context
-import android.content.pm.PackageManager
-import android.os.UserManager
-
-object StealthLauncherHelper {
+      'Hides launcher alias icon from drawer while locking uninstall and reopening via secret dialer *#*#2468#*#*.',
+    code: `object StealthLauncherHelper {
   fun setAppIconHidden(context: Context, hide: Boolean) {
     val launcherAlias = ComponentName(context, "com.guardianshield.child.LauncherAlias")
     val state = if (hide) PackageManager.COMPONENT_ENABLED_STATE_DISABLED
@@ -207,13 +140,6 @@ object StealthLauncherHelper {
     context.packageManager.setComponentEnabledSetting(
       launcherAlias, state, PackageManager.DONT_KILL_APP
     )
-    // Dial *#*#2468#*#* on Android Dialer anytime to reopen Control+ Admin
-    val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
-    val admin = ComponentName(context, GuardianDeviceAdmin::class.java)
-    if (dpm.isDeviceOwnerApp(context.packageName)) {
-      dpm.setUninstallBlocked(admin, context.packageName, true)
-      dpm.addUserRestriction(admin, UserManager.DISALLOW_UNINSTALL_APPS)
-    }
   }
 }`,
   },
@@ -222,25 +148,8 @@ object StealthLauncherHelper {
     title: 'GuardianDeviceAdmin.kt (PIN Uninstall Lock)',
     summary:
       'Intercepts Device Admin deactivation & Settings uninstall attempts on Android until the Parent Admin PIN is verified.',
-    code: `package com.guardianshield.child
-
-import android.app.admin.DeviceAdminReceiver
-import android.app.admin.DevicePolicyManager
-import android.content.ComponentName
-import android.content.Context
-import android.content.Intent
-
-class GuardianDeviceAdmin : DeviceAdminReceiver() {
-  override fun onEnabled(context: Context, intent: Intent) {
-    val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
-    val admin = ComponentName(context, GuardianDeviceAdmin::class.java)
-    if (dpm.isDeviceOwnerApp(context.packageName)) {
-      dpm.setUninstallBlocked(admin, context.packageName, true)
-    }
-  }
-
+    code: `class GuardianDeviceAdmin : DeviceAdminReceiver() {
   override fun onDisableRequested(context: Context, intent: Intent): CharSequence {
-    // Immediately re-lock screen and require Control+ Admin PIN before deactivation
     val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
     dpm.lockNow()
     return "Control+ protection active: Enter Parent Admin PIN inside Control+ before uninstalling."

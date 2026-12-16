@@ -2,7 +2,8 @@ import React from 'react';
 
 interface AppBrand3DIconProps {
   appName: string;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
+  goldRim?: boolean;
 }
 
 interface BrandSpec {
@@ -18,9 +19,9 @@ function getBrandSpec(appName: string): BrandSpec {
   // Control+: Official attached crystal orb emblem
   if (name.includes('control+') || name.includes('google 1') || name === 'google1') {
     return {
-      gradient: '#ffffff',
-      shadowColor: 'rgba(155, 38, 223, 0.36)',
-      borderColor: 'rgba(255, 255, 255, 0.95)',
+      gradient: 'radial-gradient(circle at 30% 20%, #1d7a58 0%, #0b3c2c 65%, #062118 100%)',
+      shadowColor: 'rgba(16, 185, 129, 0.42)',
+      borderColor: 'rgba(253, 224, 115, 0.92)',
       renderLogo: () => (
         <img
           src="/assets/aistudio/image_0a3bee6d.png"
@@ -32,13 +33,13 @@ function getBrandSpec(appName: string): BrandSpec {
     };
   }
 
-  // Official WhatsApp: Round Emerald orb + crisp white speech bubble + classic telephone receiver
+  // Official WhatsApp: Emerald jewel orb + crisp white speech bubble
   if (name.includes('whatsapp')) {
     return {
       gradient:
-        'radial-gradient(110% 70% at 28% 14%, rgba(255,255,255,0.5) 0%, transparent 56%), linear-gradient(145deg, #4df087 0%, #25D366 52%, #128C7E 100%)',
-      shadowColor: 'rgba(18, 140, 126, 0.46)',
-      borderColor: 'rgba(167, 243, 208, 0.9)',
+        'radial-gradient(110% 70% at 28% 14%, rgba(255,255,255,0.42) 0%, transparent 56%), linear-gradient(145deg, #4df087 0%, #25D366 52%, #128C7E 100%)',
+      shadowColor: 'rgba(18, 140, 126, 0.5)',
+      borderColor: 'rgba(253, 224, 130, 0.88)',
       renderLogo: () => (
         <svg viewBox="0 0 32 32" className="h-[64%] w-[64%] drop-shadow-sm" aria-hidden="true">
           <path
@@ -54,13 +55,13 @@ function getBrandSpec(appName: string): BrandSpec {
     };
   }
 
-  // Official YouTube: Round Luminous Ruby orb + white play rounded screen & ruby triangle
+  // Official YouTube: Ruby jewel orb + play symbol
   if (name.includes('youtube')) {
     return {
       gradient:
-        'radial-gradient(110% 70% at 28% 14%, rgba(255,255,255,0.48) 0%, transparent 56%), linear-gradient(145deg, #ff5f5f 0%, #FF0000 52%, #b91c1c 100%)',
-      shadowColor: 'rgba(220, 38, 38, 0.46)',
-      borderColor: 'rgba(254, 202, 202, 0.9)',
+        'radial-gradient(110% 70% at 28% 14%, rgba(255,255,255,0.44) 0%, transparent 56%), linear-gradient(145deg, #ff5f5f 0%, #e11d48 52%, #881337 100%)',
+      shadowColor: 'rgba(220, 38, 38, 0.48)',
+      borderColor: 'rgba(253, 224, 130, 0.88)',
       renderLogo: () => (
         <svg viewBox="0 0 32 32" className="h-[64%] w-[64%] drop-shadow-sm" aria-hidden="true">
           <path
@@ -73,13 +74,13 @@ function getBrandSpec(appName: string): BrandSpec {
     };
   }
 
-  // Official Instagram: Round Sunset-amber-magenta-indigo crystal orb + rounded camera frame + lens ring
+  // Official Instagram
   if (name.includes('instagram')) {
     return {
       gradient:
         'radial-gradient(circle at 26% 108%, #fdf497 0%, #fdf497 8%, #fd5949 44%, #d6249f 70%, #285AEB 100%)',
-      shadowColor: 'rgba(214, 36, 159, 0.46)',
-      borderColor: 'rgba(251, 207, 232, 0.9)',
+      shadowColor: 'rgba(214, 36, 159, 0.48)',
+      borderColor: 'rgba(253, 224, 130, 0.88)',
       renderLogo: () => (
         <svg viewBox="0 0 32 32" className="h-[60%] w-[60%] drop-shadow-sm" aria-hidden="true">
           <rect
@@ -99,13 +100,13 @@ function getBrandSpec(appName: string): BrandSpec {
     };
   }
 
-  // Official Google Chrome: Crisp 4-color wheel inside round white crystal orb
+  // Official Chrome
   if (name.includes('chrome') || name.includes('browser')) {
     return {
       gradient:
-        'radial-gradient(110% 70% at 28% 14%, rgba(255,255,255,0.98) 0%, rgba(235,245,255,0.85) 65%, rgba(212,232,255,0.92) 100%)',
-      shadowColor: 'rgba(37, 99, 235, 0.34)',
-      borderColor: 'rgba(255, 255, 255, 0.98)',
+        'radial-gradient(110% 70% at 28% 14%, rgba(255,255,255,0.98) 0%, rgba(235,245,255,0.88) 65%, rgba(212,232,255,0.94) 100%)',
+      shadowColor: 'rgba(37, 99, 235, 0.36)',
+      borderColor: 'rgba(253, 224, 130, 0.92)',
       renderLogo: () => (
         <svg viewBox="0 0 32 32" className="h-[74%] w-[74%] drop-shadow-xs" aria-hidden="true">
           <circle cx="16" cy="16" r="11" fill="#FFFFFF" />
@@ -128,18 +129,18 @@ function getBrandSpec(appName: string): BrandSpec {
     };
   }
 
-  // Official Snapchat: Round Luminous Yellow orb + classic Ghost silhouette
+  // Snapchat
   if (name.includes('snapchat')) {
     return {
       gradient:
-        'radial-gradient(110% 70% at 28% 14%, rgba(255,255,255,0.52) 0%, transparent 56%), linear-gradient(145deg, #FFF740 0%, #FFEB00 55%, #EAB308 100%)',
+        'radial-gradient(110% 70% at 28% 14%, rgba(255,255,255,0.5) 0%, transparent 56%), linear-gradient(145deg, #FFF740 0%, #FFEB00 55%, #CA8A04 100%)',
       shadowColor: 'rgba(234, 179, 8, 0.45)',
       borderColor: 'rgba(254, 240, 138, 0.94)',
       renderLogo: () => (
         <svg viewBox="0 0 32 32" className="h-[66%] w-[66%]" aria-hidden="true">
           <path
             fill="#FFFFFF"
-            stroke="#3b2069"
+            stroke="#1f2937"
             strokeWidth="1.6"
             strokeLinejoin="round"
             d="M16 5.2c-3.5 0-5.8 2.4-5.8 5.9v2.1c-.6-.2-1.4-.1-1.8.4-.4.5-.2 1.2.4 1.5.5.2 1 .4 1.2.8-.6 1.9-2.2 3.2-4 3.7-.5.1-.8.6-.7 1.1.1.4.4.7.9.8 1.2.2 2.2.7 2.8 1.4.3.3.8.5 1.3.4.9-.2 1.8.2 2.7.7.9.5 1.9 1 3 1s2.1-.5 3-1c.9-.5 1.8-.9 2.7-.7.5.1 1-.1 1.3-.4.6-.7 1.6-1.2 2.8-1.4.5-.1.8-.4.9-.8.1-.5-.2-1-.7-1.1-1.8-.5-3.4-1.8-4-3.7.2-.4.7-.6 1.2-.8.6-.3.8-1 .4-1.5-.4-.5-1.2-.6-1.8-.4v-2.1c0-3.5-2.3-5.9-5.8-5.9Z"
@@ -149,13 +150,13 @@ function getBrandSpec(appName: string): BrandSpec {
     };
   }
 
-  // Official Telegram: Round Sky-Cyan orb + crisp paper plane
+  // Telegram
   if (name.includes('telegram')) {
     return {
       gradient:
-        'radial-gradient(110% 70% at 28% 14%, rgba(255,255,255,0.48) 0%, transparent 56%), linear-gradient(145deg, #54C7FC 0%, #2AABEE 52%, #0088CC 100%)',
-      shadowColor: 'rgba(0, 136, 204, 0.46)',
-      borderColor: 'rgba(186, 230, 253, 0.92)',
+        'radial-gradient(110% 70% at 28% 14%, rgba(255,255,255,0.48) 0%, transparent 56%), linear-gradient(145deg, #54C7FC 0%, #2AABEE 52%, #0077B5 100%)',
+      shadowColor: 'rgba(0, 136, 204, 0.48)',
+      borderColor: 'rgba(253, 224, 130, 0.88)',
       renderLogo: () => (
         <svg viewBox="0 0 32 32" className="h-[60%] w-[60%] drop-shadow-sm" aria-hidden="true">
           <path
@@ -167,13 +168,13 @@ function getBrandSpec(appName: string): BrandSpec {
     };
   }
 
-  // Free Fire: Round Ember-Orange orb + stylized FF flame emblem
+  // Free Fire
   if (name.includes('free fire')) {
     return {
       gradient:
-        'radial-gradient(110% 70% at 28% 14%, rgba(255,255,255,0.48) 0%, transparent 56%), linear-gradient(145deg, #FFB347 0%, #FF6B00 52%, #C2410C 100%)',
-      shadowColor: 'rgba(234, 88, 12, 0.46)',
-      borderColor: 'rgba(254, 215, 170, 0.9)',
+        'radial-gradient(110% 70% at 28% 14%, rgba(255,255,255,0.48) 0%, transparent 56%), linear-gradient(145deg, #FFB347 0%, #FF6B00 52%, #9A3412 100%)',
+      shadowColor: 'rgba(234, 88, 12, 0.48)',
+      borderColor: 'rgba(253, 224, 130, 0.90)',
       renderLogo: () => (
         <svg viewBox="0 0 32 32" className="h-[64%] w-[64%] drop-shadow-sm" aria-hidden="true">
           <path
@@ -185,12 +186,12 @@ function getBrandSpec(appName: string): BrandSpec {
     };
   }
 
-  // Default Android App Round Sphere
+  // Default App Sphere
   return {
     gradient:
-      'radial-gradient(110% 70% at 28% 14%, rgba(255,255,255,0.48) 0%, transparent 56%), linear-gradient(145deg, #818CF8 0%, #4F46E5 52%, #3730A3 100%)',
-    shadowColor: 'rgba(79, 70, 229, 0.42)',
-    borderColor: 'rgba(199, 210, 254, 0.9)',
+      'radial-gradient(110% 70% at 28% 14%, rgba(255,255,255,0.44) 0%, transparent 56%), linear-gradient(145deg, #6366f1 0%, #4338ca 52%, #1e1b4b 100%)',
+    shadowColor: 'rgba(79, 70, 229, 0.44)',
+    borderColor: 'rgba(253, 224, 130, 0.88)',
     renderLogo: () => (
       <svg viewBox="0 0 32 32" className="h-[58%] w-[58%] drop-shadow-sm" aria-hidden="true">
         <rect
@@ -209,34 +210,50 @@ function getBrandSpec(appName: string): BrandSpec {
   };
 }
 
-export const AppBrand3DIcon: React.FC<AppBrand3DIconProps> = ({ appName, size = 'md' }) => {
+export const AppBrand3DIcon: React.FC<AppBrand3DIconProps> = ({
+  appName,
+  size = 'md',
+  goldRim = true,
+}) => {
   const spec = getBrandSpec(appName);
 
   const boxSize =
     size === 'sm'
-      ? 'h-9 w-9 rounded-full'
-      : size === 'lg'
-        ? 'h-12 w-12 rounded-full'
-        : 'h-10 w-10 rounded-full';
+      ? 'h-9 w-9'
+      : size === 'xl'
+        ? 'h-16 w-16'
+        : size === 'lg'
+          ? 'h-12 w-12'
+          : 'h-10 w-10';
+
+  const orb = (
+    <span
+      className={`icon-3d-cube relative inline-flex items-center justify-center overflow-hidden rounded-full ${
+        goldRim ? 'h-full w-full' : boxSize
+      }`}
+      style={{
+        background: spec.gradient,
+        border: goldRim ? '1px solid rgba(18, 14, 8, 0.7)' : `1.5px solid ${spec.borderColor}`,
+        boxShadow: `0 8px 20px -5px ${spec.shadowColor}, inset 0 2px 2px rgba(255,255,255,0.65), inset 0 -2px 4px rgba(0,0,0,0.3)`,
+      }}
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-2 top-0.5 h-2 rounded-full bg-white/45 blur-[0.5px]"
+      />
+      <span className="relative z-10 flex h-full w-full items-center justify-center">
+        {spec.renderLogo()}
+      </span>
+    </span>
+  );
+
+  if (!goldRim) {
+    return <span className="icon-3d-stage inline-flex shrink-0">{orb}</span>;
+  }
 
   return (
-    <span className="icon-3d-stage inline-flex shrink-0">
-      <span
-        className={`icon-3d-cube relative inline-flex items-center justify-center overflow-hidden ${boxSize}`}
-        style={{
-          background: spec.gradient,
-          border: `1.5px solid ${spec.borderColor}`,
-          boxShadow: `0 8px 20px -5px ${spec.shadowColor}, inset 0 2px 2px rgba(255,255,255,0.85), inset 0 -2px 4px rgba(116,40,175,0.2)`,
-        }}
-      >
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-2 top-0.5 h-2 rounded-full bg-white/45 blur-[0.5px]"
-        />
-        <span className="relative z-10 flex h-full w-full items-center justify-center">
-          {spec.renderLogo()}
-        </span>
-      </span>
+    <span className={`icon-3d-stage luxe-gold-ring-thin inline-flex shrink-0 rounded-full ${boxSize}`}>
+      {orb}
     </span>
   );
 };

@@ -989,8 +989,13 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       setSocketConnected(true);
       if (role === 'child' && activeChildId) {
         socket.emit('child:join', { deviceId: activeChildId });
+        socket.emit('mirror:join', { deviceIds: [activeChildId] });
       } else {
         socket.emit('parent:join');
+        const deviceIds = fleetRef.current.devices.map((d) => d.id);
+        if (deviceIds.length > 0) {
+          socket.emit('mirror:join', { deviceIds });
+        }
       }
     });
 
@@ -1058,6 +1063,14 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
       socketRef.current = null;
     };
   }, [role, activeChildId, needsAuth, user, isServerSession]);
+
+  useEffect(() => {
+    if (!socketConnected || !socketRef.current) return;
+    const deviceIds = fleet.devices.map((d) => d.id);
+    if (deviceIds.length > 0) {
+      socketRef.current.emit('mirror:join', { deviceIds });
+    }
+  }, [socketConnected, fleet.devices]);
 
   // ==================== GOOGLE DRIVE BACKUP ACTIONS ====================
 
@@ -1357,50 +1370,70 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
             body: JSON.stringify({ command, ...extra }),
           }
         );
-        setFleet((prev) => ({
-          ...prev,
-          devices: prev.devices.map((cur) =>
-            cur.id !== deviceId
-              ? cur
-              : {
-                  ...cur,
-                  screenLocked:
-                    command === 'LOCK_DEVICE'
-                      ? true
-                      : command === 'UNLOCK_DEVICE'
-                        ? false
-                        : cur.screenLocked,
-                  alarmRinging:
-                    command === 'RING_ALARM'
-                      ? true
-                      : command === 'STOP_ALARM'
-                        ? false
-                        : cur.alarmRinging,
-                  ambientAudioActive:
-                    command === 'START_AMBIENT_AUDIO'
-                      ? true
-                      : command === 'STOP_AMBIENT_AUDIO'
-                        ? false
-                        : cur.ambientAudioActive,
-                  castActive:
-                    command === 'START_CAST'
-                      ? true
-                      : command === 'STOP_CAST'
-                        ? false
-                        : cur.castActive,
-                  apps:
-                    command === 'BLOCK_APP' && extra?.packageName
-                      ? cur.apps.map((a) =>
-                          a.packageName === extra.packageName
-                            ? { ...a, blocked: extra.blocked ?? !a.blocked }
-                            : a
-                        )
-                      : cur.apps,
-                }
-          ),
-        }));
-        pushToast(`Command Executed: ${ack.status}`, ack.ok ? 'success' : 'warning');
+        if (ack.ok) {
+          setFleet((prev) => ({
+            ...prev,
+            devices: prev.devices.map((cur) =>
+              cur.id !== deviceId
+                ? cur
+                : {
+                    ...cur,
+                    screenLocked:
+                      command === 'LOCK_DEVICE'
+                        ? true
+                        : command === 'UNLOCK_DEVICE'
+                          ? false
+                          : cur.screenLocked,
+                    alarmRinging:
+                      command === 'RING_ALARM'
+                        ? true
+                        : command === 'STOP_ALARM'
+                          ? false
+                          : cur.alarmRinging,
+                    ambientAudioActive:
+                      command === 'STOP_AMBIENT_AUDIO' ? false : cur.ambientAudioActive,
+                    castActive:
+                      command === 'START_CAST'
+                        ? true
+                        : command === 'STOP_CAST'
+                          ? false
+                          : cur.castActive,
+                    apps:
+                      command === 'BLOCK_APP' && extra?.packageName
+                        ? cur.apps.map((a) =>
+                            a.packageName === extra.packageName
+                              ? { ...a, blocked: extra.blocked ?? !a.blocked }
+                              : a
+                          )
+                        : cur.apps,
+                  }
+            ),
+          }));
+        }
+        pushToast(
+          ack.ok ? `Command Synced: ${ack.status}` : ack.error || `Unavailable: ${ack.status}`,
+          ack.ok ? 'success' : 'warning'
+        );
         return ack;
+      }
+
+      if (command === 'START_AMBIENT_AUDIO' || command === 'CAPTURE_FRONT_CAM') {
+        const errorMsg =
+          command === 'START_AMBIENT_AUDIO'
+            ? 'Live one-way ambient audio requires a native Android Child APK WebRTC channel.'
+            : 'Remote front-camera capture requires a native Android Child APK camera service.';
+        pushToast(errorMsg, 'warning');
+        return {
+          ok: false,
+          deviceId,
+          command,
+          status:
+            command === 'START_AMBIENT_AUDIO'
+              ? 'REQUIRES_NATIVE_ANDROID_AUDIO_STREAM'
+              : 'REQUIRES_NATIVE_ANDROID_CAMERA_STREAM',
+          executedAt: Date.now(),
+          error: errorMsg,
+        };
       }
 
       const updated = await mutateDeviceInCloud(
@@ -1420,11 +1453,7 @@ export function useGuardianSocket(role: 'parent' | 'child', activeChildId: strin
                 ? false
                 : cur.alarmRinging,
           ambientAudioActive:
-            command === 'START_AMBIENT_AUDIO'
-              ? true
-              : command === 'STOP_AMBIENT_AUDIO'
-                ? false
-                : cur.ambientAudioActive,
+            command === 'STOP_AMBIENT_AUDIO' ? false : cur.ambientAudioActive,
           castActive:
             command === 'START_CAST'
               ? true
